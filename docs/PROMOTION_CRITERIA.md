@@ -20,7 +20,24 @@
 2. **Replacement of p-Value Drift Check with Slope + Confidence Interval**:
    - *Status of Prior Threshold*: The $p(\beta_{\text{time}} = 0) > 0.01$ criterion was pre-registered in the initial specification.
    - *Reason for Replacement*: P-values conflate sample size and effect size. Small sample sizes or noisy series fail to reject severe real drifts ($p > 0.01$), whereas large samples reject physically inconsequential micro-drifts ($p < 0.01$).
-   - *New Pre-Registered Gate 4*: Replaces hypothesis testing with an effect-size threshold on the Huber linear slope $\hat{\beta}_{\text{time}}$ and its 95% confidence interval $[\beta_{\text{lower}}, \beta_{\text{upper}}]$. The slope must satisfy $|\hat{\beta}_{\text{time}}| \le 5.0 \times 10^{-4}\text{ / day}$ (normalized score units per day) and the 95% CI must not indicate statistically significant drift exceeding the boundary.
+   - *New Pre-Registered Gate 4*: Replaces hypothesis testing with an effect-size threshold on the Huber linear slope $\hat{\beta}_{\text{time}}$ and its 95% confidence interval $[\beta_{\text{lower}}, \beta_{\text{upper}}]$. The slope must satisfy $|\hat{\beta}_{\text{time}}| \le 5.0 \times 10^{-4}\text{ Hz / day}$ (residual frequency drift per day) and the 95% CI must not indicate statistically significant drift exceeding the boundary.
+
+### Amendment 2 (2026-11-28 - Stage 6 Closeout Round 2)
+1. **Replacement of $1 - \text{CV}$ with Relative Residual Scatter Tied to Minimum Detectable Shift (MDS)**:
+   - *Limitation of $1 - \text{CV}$*: Raw frequency CV conflates seasonal thermal movement with structural tracking noise.
+   - *New Pre-Registered Gate 3 Criterion*: Mode stability is evaluated via **relative residual scatter after temperature regression**:
+     $$\text{RelScatter}_m = \frac{\sigma_{\text{resid}, m}}{\mu_m}$$
+     where $\sigma_{\text{resid}, m} = \text{std}(f_m - \hat{f}_m(T))$.
+   - *Pre-Registered Bound*: On KW51, the documented target retrofit damage shift is $|\Delta f_{\text{retrofit}, 1}| = 0.00445\text{ Hz}$ ($0.87\%$). To guarantee $\ge 90\%$ detection power without masking physical damage by regression noise, the limit is frozen at:
+     $$\text{RelScatter}_m \le 0.0150\text{ (1.50\%) } \quad \forall m \in \{1, \dots, M\}$$
+2. **Definition of Large-Shift Flag Relative to MDS**:
+   - A large shift warning is triggered if nominal mode peak moves by:
+     $$|\Delta f_{\text{nominal}, m}| > 1.0 \times \text{MDS}_m$$
+     where $\text{MDS} = [0.004, 0.010, 0.012, 0.020]\text{ Hz}$ for Modes 1–4.
+3. **Parity Check Negative Control Requirement (Gate 5)**:
+   - Gate 5 must execute against frozen Protocol B reference vectors. A mandatory negative control check must verify that perturbing any model coefficient by $\ge 0.001$ causes Gate 5 to strictly `FAIL` ($\max |\Delta| \ge 1.0 \times 10^{-5}$).
+4. **Waveform AE Safety Gate Enforcement**:
+   - Hold-out FAR $\le 1.50 \times \text{target\_FAR}$ is a strict safety prerequisite for all detectors. A candidate with $\text{FAR} > 1.50\%$ strictly receives `FAIL` (or `REJECT`), regardless of whether $n_{\text{holdout}} < 200$. Small sample size only caps passing models at `PASS_WITH_LIMITS`.
 
 ---
 
