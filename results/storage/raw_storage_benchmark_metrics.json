@@ -1,0 +1,139 @@
+{
+  "benchmark_date": "2026-11-27T11:03:35.323331+00:00",
+  "hardware": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "cores_physical": 6,
+    "cores_logical": 12,
+    "ram_gb": 7.2
+  },
+  "kw51_dataset": {
+    "recordings": 185,
+    "total_samples": 2775160,
+    "active_hours": 15.417555555555555
+  },
+  "insertion_and_compression": {
+    "option_1_wide": {
+      "total_samples": 2775160,
+      "total_rows": 2775160,
+      "insert_time_sec": 71.56228469999996,
+      "samples_per_sec": 38779.64505512778,
+      "rows_per_sec": 38779.64505512778,
+      "bytes_per_hour_uncompressed": 29857719.944075298,
+      "bytes_per_hour_compressed": 4086022.571671543,
+      "chunk_count": 6,
+      "all_chunks_compressed": true,
+      "size_uncompressed_bytes": 460333056,
+      "size_compressed_bytes": 62996480,
+      "stats_before_bytes": 460324864,
+      "stats_after_bytes": 62881792,
+      "compression_ratio": 7.307282184655397
+    },
+    "option_2a_sample_major_extended": {
+      "total_samples": 2775160,
+      "total_rows": 5710,
+      "insert_time_sec": 7.338187100000141,
+      "samples_per_sec": 378180.59994681063,
+      "rows_per_sec": 778.1213428041226,
+      "bytes_per_hour_uncompressed": 4657746.9263033485,
+      "bytes_per_hour_compressed": 3809193.2140849535,
+      "chunk_count": 6,
+      "all_chunks_compressed": true,
+      "size_uncompressed_bytes": 71811072,
+      "size_compressed_bytes": 58728448,
+      "stats_before_bytes": 71786496,
+      "stats_after_bytes": 58556416,
+      "compression_ratio": 1.2227646812665645
+    },
+    "option_2b_channel_major_external": {
+      "total_samples": 2775160,
+      "total_rows": 5710,
+      "insert_time_sec": 5.664335899999969,
+      "samples_per_sec": 489935.6339372485,
+      "rows_per_sec": 1008.061686454723,
+      "bytes_per_hour_uncompressed": 4655090.214618256,
+      "bytes_per_hour_compressed": 3809193.2140849535,
+      "chunk_count": 6,
+      "all_chunks_compressed": true,
+      "size_uncompressed_bytes": 71770112,
+      "size_compressed_bytes": 58728448,
+      "stats_before_bytes": 71745536,
+      "stats_after_bytes": 58556416,
+      "compression_ratio": 1.2220672339238388
+    },
+    "option_2b_24h_synthetic": {
+      "total_samples": 4320000,
+      "total_rows": 8640,
+      "insert_time_sec": 7.795858899999985,
+      "samples_per_sec": 554140.3526428639,
+      "bytes_per_hour_uncompressed": 4617557.333333333,
+      "bytes_per_hour_compressed": 74069.33333333333,
+      "chunk_count": 1,
+      "all_chunks_compressed": true,
+      "size_uncompressed_bytes": 110821376,
+      "size_compressed_bytes": 1777664,
+      "stats_before_bytes": 110796800,
+      "stats_after_bytes": 1728512,
+      "compression_ratio": 62.34101382488479
+    },
+    "option_3_parquet": {
+      "total_samples": 2775160,
+      "total_files": 185,
+      "insert_time_sec": 2.97649360000014,
+      "samples_per_sec": 932358.7996291575,
+      "size_uncompressed_bytes": 66726720,
+      "size_compressed_bytes": 80287319,
+      "compression_ratio": 0.8310991179067768,
+      "bytes_per_hour_uncompressed": 4327970.135055277,
+      "bytes_per_hour_compressed": 5207525.843554966
+    }
+  },
+  "reads_cold_cache": {
+    "option_1": {
+      "fetch_1m_1ch_ms": 65.26979999989635,
+      "rebuild_5m_ms": 74.90789999974368,
+      "fetch_1d_kw51_cal_ms": 246.78979999998774,
+      "fetch_1d_kw51_samples": 90006
+    },
+    "option_2a_sample_major": {
+      "fetch_1m_1ch_ms": 134.52000000006592,
+      "rebuild_5m_ms": 24.716200000057142
+    },
+    "option_2b_channel_major_external": {
+      "fetch_1m_1ch_ms": 73.54709999981424,
+      "rebuild_5m_ms": 16.048999999838998,
+      "synth_1h_1ch_ms": 31.72999999969761,
+      "synth_1h_all_ms": 116.23170000029859,
+      "synth_1d_1ch_ms": 659.2296999997416,
+      "synth_1d_all_ms": 3468.3383999999933,
+      "synth_1d_samples": 4320000
+    },
+    "option_3": {
+      "rebuild_5m_ms": 188.4079000001293
+    }
+  },
+  "reads_warm_cache": {
+    "option_1": {
+      "fetch_1m_1ch_ms": 7.209599999896454,
+      "rebuild_5m_ms": 62.30299999970157,
+      "fetch_1d_kw51_cal_ms": 250.24660000008225,
+      "fetch_1d_kw51_samples": 90006
+    },
+    "option_2a_sample_major": {
+      "fetch_1m_1ch_ms": 16.848799999934272,
+      "rebuild_5m_ms": 15.291900000192982
+    },
+    "option_2b_channel_major_external": {
+      "fetch_1m_1ch_ms": 12.033700000301906,
+      "rebuild_5m_ms": 15.952199999901495,
+      "synth_1h_1ch_ms": 25.206899999830057,
+      "synth_1h_all_ms": 133.67369999969014,
+      "synth_1d_1ch_ms": 661.0246000000188,
+      "synth_1d_all_ms": 2949.553300000389,
+      "synth_1d_samples": 4320000
+    },
+    "option_3": {
+      "rebuild_5m_ms": 47.7656000002753
+    }
+  }
+}

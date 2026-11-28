@@ -9,6 +9,7 @@ is explicitly emitted as a GAP lifecycle event (never treated as structural data
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 import struct
 import time
@@ -31,6 +32,7 @@ class StructureSpool:
         spool_dir: Path | str = "data/spool",
         max_bytes: int = 10 * 1024 * 1024,
         replay_minutes: float = 10.0,
+        fsync_policy: str = "per_flush",
     ) -> None:
         self.structure_id = structure_id
         self.base_dir = Path(spool_dir) / structure_id
@@ -38,6 +40,7 @@ class StructureSpool:
         self.max_bytes = max(65536, int(max_bytes))
         self.half_max = self.max_bytes // 2
         self.replay_minutes = float(replay_minutes)
+        self.fsync_policy = str(fsync_policy)
 
         self.active_path = self.base_dir / "spool_active.bin"
         self.backup_path = self.base_dir / "spool_prev.bin"
@@ -54,6 +57,21 @@ class StructureSpool:
 
         with open(self.active_path, "ab") as f:
             f.write(record)
+            if self.fsync_policy in ("per_flush", "per_chunk"):
+                f.flush()
+                os.fsync(f.fileno())
+
+    def size_bytes(self) -> int:
+        total = 0
+        for p in (self.active_path, self.backup_path):
+            if p.is_file():
+                total += p.stat().st_size
+        return total
+
+    def read_since(self, min_t0_ns: int = 0) -> List[Frame]:
+        """Read all spooled frames whose start time is >= min_t0_ns."""
+        all_frames = self._read_file(self.backup_path) + self._read_file(self.active_path)
+        return [f for f in all_frames if f.t0 >= min_t0_ns]
 
     def _read_file(self, path: Path) -> List[Frame]:
         if not path.is_file():

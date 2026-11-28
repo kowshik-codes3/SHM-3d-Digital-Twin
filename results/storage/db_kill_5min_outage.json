@@ -1,0 +1,19 @@
+{
+  "outage_duration_seconds": 305.01,
+  "nominal_rate_hz": 50.0,
+  "total_frames_sent": 1600,
+  "total_samples_sent": 16000,
+  "total_samples_recovered": 16000,
+  "sample_loss": 0,
+  "events_sent_during_outage": 30,
+  "structural_events_recovered": 30,
+  "outage_gap_events_recorded": 1,
+  "total_events_in_db": 31,
+  "event_loss": 0,
+  "spool_bytes_peak": 365189,
+  "spool_bytes_after_drain": 0,
+  "is_order_strictly_monotonic": true,
+  "chunk_count_recovered": 32,
+  "idempotency_verified": true,
+  "fsync_policy": "per_flush"
+}

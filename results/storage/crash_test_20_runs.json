@@ -1,0 +1,242 @@
+{
+  "crash_20_runs": {
+    "runs_count": 20,
+    "fsync_policy": "per_flush (os.fsync on every frame append to StructureSpool)",
+    "max_lost_raw_sec": 0.0,
+    "median_lost_raw_sec": 0.0,
+    "p95_lost_raw_sec": 0.0,
+    "total_states_lost": 0,
+    "runs_with_gap_event": 20,
+    "runs": [
+      {
+        "run": 1,
+        "duration_sec": 301.38,
+        "emitted_sec": 284.8,
+        "recovered_sec": 294.8,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 29,
+        "states_db": 29,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 6,
+        "duration_sec": 302.5,
+        "emitted_sec": 285.6,
+        "recovered_sec": 295.4,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 29,
+        "states_db": 29,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 9,
+        "duration_sec": 303.83,
+        "emitted_sec": 287.0,
+        "recovered_sec": 296.8,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 29,
+        "states_db": 29,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 2,
+        "duration_sec": 304.72,
+        "emitted_sec": 287.8,
+        "recovered_sec": 297.8,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 29,
+        "states_db": 29,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 7,
+        "duration_sec": 306.17,
+        "emitted_sec": 289.2,
+        "recovered_sec": 299.0,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 29,
+        "states_db": 29,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 8,
+        "duration_sec": 309.12,
+        "emitted_sec": 292.2,
+        "recovered_sec": 302.0,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 30,
+        "states_db": 30,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 3,
+        "duration_sec": 309.25,
+        "emitted_sec": 292.4,
+        "recovered_sec": 302.4,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 30,
+        "states_db": 30,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 4,
+        "duration_sec": 309.59,
+        "emitted_sec": 292.2,
+        "recovered_sec": 302.2,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 30,
+        "states_db": 30,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 10,
+        "duration_sec": 309.72,
+        "emitted_sec": 292.6,
+        "recovered_sec": 302.6,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 30,
+        "states_db": 30,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 5,
+        "duration_sec": 309.84,
+        "emitted_sec": 292.6,
+        "recovered_sec": 302.4,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 30,
+        "states_db": 30,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 13,
+        "duration_sec": 300.84,
+        "emitted_sec": 285.2,
+        "recovered_sec": 295.0,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 29,
+        "states_db": 29,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 19,
+        "duration_sec": 302.0,
+        "emitted_sec": 285.6,
+        "recovered_sec": 295.6,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 29,
+        "states_db": 29,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 16,
+        "duration_sec": 303.11,
+        "emitted_sec": 287.0,
+        "recovered_sec": 296.8,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 29,
+        "states_db": 29,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 11,
+        "duration_sec": 305.3,
+        "emitted_sec": 289.4,
+        "recovered_sec": 299.4,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 29,
+        "states_db": 29,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 20,
+        "duration_sec": 306.73,
+        "emitted_sec": 290.4,
+        "recovered_sec": 300.4,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 30,
+        "states_db": 30,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 14,
+        "duration_sec": 307.62,
+        "emitted_sec": 291.0,
+        "recovered_sec": 301.0,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 30,
+        "states_db": 30,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 17,
+        "duration_sec": 308.39,
+        "emitted_sec": 291.6,
+        "recovered_sec": 301.4,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 30,
+        "states_db": 30,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 12,
+        "duration_sec": 309.5,
+        "emitted_sec": 293.0,
+        "recovered_sec": 302.8,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 30,
+        "states_db": 30,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 15,
+        "duration_sec": 309.62,
+        "emitted_sec": 293.2,
+        "recovered_sec": 303.2,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 30,
+        "states_db": 30,
+        "states_lost": 0,
+        "gap_events": 1
+      },
+      {
+        "run": 18,
+        "duration_sec": 309.97,
+        "emitted_sec": 293.6,
+        "recovered_sec": 303.6,
+        "lost_raw_seconds": 0.0,
+        "states_sent": 30,
+        "states_db": 30,
+        "states_lost": 0,
+        "gap_events": 1
+      }
+    ]
+  },
+  "db_kill_test": {
+    "total_samples_sent": 600,
+    "total_samples_recovered": 600,
+    "events_sent_during_outage": 4,
+    "events_recovered": 4,
+    "db_healthy_during_outage": false,
+    "spool_bytes_peak": 620,
+    "spool_bytes_after_drain": 0
+  }
+}

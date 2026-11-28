@@ -1,0 +1,185 @@
+{
+  "item3_compression": {
+    "raw_chunks": {
+      "chunks": 6,
+      "all_compressed": true,
+      "uncompressed_bytes": 72507392,
+      "compressed_bytes": 58843136,
+      "ratio": 1.23
+    },
+    "spectral_estimates": {
+      "chunks": 4,
+      "all_compressed": true,
+      "uncompressed_bytes": 7282688,
+      "compressed_bytes": 827392,
+      "ratio": 8.8
+    },
+    "compressed_chunk_reinsert_test": {
+      "duplicate_on_conflict_status": "OK",
+      "count_before": 5710,
+      "count_after_duplicate": 5710,
+      "new_row_into_compressed_chunk_status": "OK",
+      "count_after_new_row": 5711
+    }
+  },
+  "item4_backup_restore": {
+    "pg_restore_returncode": 0,
+    "all_table_counts_match": true,
+    "table_counts": {
+      "orgs": {
+        "source": 1,
+        "restored": 1,
+        "match": true
+      },
+      "users": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      },
+      "structures": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      },
+      "sensors": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      },
+      "structure_configs": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      },
+      "detector_versions": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      },
+      "recordings": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      },
+      "events": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      },
+      "alerts": {
+        "source": 567,
+        "restored": 567,
+        "match": true
+      },
+      "audit_log": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      },
+      "raw_chunks": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      },
+      "quality_blocks": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      },
+      "spectral_estimates": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      },
+      "detector_outputs": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      },
+      "structure_states": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      },
+      "drift_advisory": {
+        "source": 0,
+        "restored": 0,
+        "match": true
+      }
+    },
+    "restored_raw_chunks_checksums": {
+      "sampled_chunks": 0,
+      "corrupted_count": 0,
+      "corrupted": [],
+      "status": "OK"
+    }
+  },
+  "item6_writer_saturation": {
+    "10_rps (~3_struct)": {
+      "offered_rps": 16.6,
+      "enqueued_rows": 51,
+      "committed_rows": 51,
+      "achieved_rps": 16.6,
+      "max_queue_depth": 11,
+      "end_queue_depth_before_drain": 3,
+      "spool_bytes_triggered": 0,
+      "p95_flush_latency_ms": 129.71,
+      "drops": 0
+    },
+    "100_rps (~33_struct)": {
+      "offered_rps": 81.2,
+      "enqueued_rows": 250,
+      "committed_rows": 250,
+      "achieved_rps": 81.2,
+      "max_queue_depth": 50,
+      "end_queue_depth_before_drain": 10,
+      "spool_bytes_triggered": 0,
+      "p95_flush_latency_ms": 124.68,
+      "drops": 0
+    },
+    "500_rps (~167_struct)": {
+      "offered_rps": 363.2,
+      "enqueued_rows": 1175,
+      "committed_rows": 1175,
+      "achieved_rps": 363.2,
+      "max_queue_depth": 300,
+      "end_queue_depth_before_drain": 100,
+      "spool_bytes_triggered": 0,
+      "p95_flush_latency_ms": 268.47,
+      "drops": 0
+    },
+    "1500_rps (~500_struct)": {
+      "offered_rps": 1040.7,
+      "enqueued_rows": 3300,
+      "committed_rows": 3300,
+      "achieved_rps": 1040.7,
+      "max_queue_depth": 550,
+      "end_queue_depth_before_drain": 300,
+      "spool_bytes_triggered": 0,
+      "p95_flush_latency_ms": 370.14,
+      "drops": 0
+    },
+    "3000_rps (~1000_struct)": {
+      "offered_rps": 1249.5,
+      "enqueued_rows": 6150,
+      "committed_rows": 6150,
+      "achieved_rps": 1249.5,
+      "max_queue_depth": 1550,
+      "end_queue_depth_before_drain": 1150,
+      "spool_bytes_triggered": 0,
+      "p95_flush_latency_ms": 366.74,
+      "drops": 0
+    },
+    "6000_rps (~2000_struct)": {
+      "offered_rps": 1251.7,
+      "enqueued_rows": 13200,
+      "committed_rows": 13200,
+      "achieved_rps": 1251.7,
+      "max_queue_depth": 2000,
+      "end_queue_depth_before_drain": 1950,
+      "spool_bytes_triggered": 0,
+      "p95_flush_latency_ms": 389.87,
+      "drops": 0
+    }
+  }
+}

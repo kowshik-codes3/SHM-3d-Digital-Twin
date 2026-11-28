@@ -28,6 +28,7 @@ from app.detectors.waveform_ae import WaveformAEDetector
 from app.ingestion.base import EventType, Frame, IngestionSource, IngestionStreamItem, LifecycleEvent
 from app.ingestion.resampler import EdgeResampler
 from app.ingestion.spool import StructureSpool
+from app.lifecycle.state_machine import compute_payload_status, is_structural_alarm_suppressed
 from app.quality.models import QualityReport, QualityStatus
 from app.quality.quality_layer import DataQualityLayer
 from app.schemas.structure_config import DetectorConfig, SensorType, StructureConfig
@@ -85,6 +86,11 @@ class StructureRuntime:
         self.detectors: Dict[str, BaseDetector] = {}
         self.latest_outputs: Dict[str, DetectorOutput] = {}
         self.detector_last_run: Dict[str, float] = {}
+
+        # Stage 6 Lifecycle & Shadow Mode
+        self.lifecycle_state: str = getattr(config, "lifecycle_state", "LIVE")
+        self.shadow_detectors: Dict[str, BaseDetector] = {}
+        self.shadow_outputs: Dict[str, DetectorOutput] = {}
 
         # Shared circular buffer
         # Buffer capacity = at least 5 minutes at configured detector fs
@@ -341,6 +347,14 @@ class StructureRuntime:
                         provenance={"error": str(exc)},
                     )
                     self.detector_last_run[det_id] = now
+
+        # Run shadow detectors if attached (outputs logged to shadow_outputs, never driving alarms)
+        for s_id, s_det in self.shadow_detectors.items():
+            try:
+                s_out = s_det.update(frame_2d)
+                self.shadow_outputs[s_id] = s_out
+            except Exception as s_exc:
+                logger.debug("Shadow detector %s error: %s", s_id, s_exc)
 
         # Format combined telemetry payload
         payload = self.format_telemetry(frame)
@@ -811,24 +825,50 @@ class StructureRuntime:
                 "ewma_score": round(spec_det.ewma_score, 4) if spec_det.ewma_score is not None else None,
             }
 
+        # Stage 6: Structural alarm suppression in non-LIVE states
+        alarms_suppressed = is_structural_alarm_suppressed(self.lifecycle_state)
+        if alarms_suppressed and combined_state in (DetectorState.WARNING, DetectorState.CRITICAL):
+            combined_state = DetectorState.NORMAL
+
         state_str = combined_state.value if isinstance(combined_state, DetectorState) else str(combined_state)
+        effective_status = compute_payload_status(
+            self.lifecycle_state,
+            state_str,
+            sensor_fault_active=bool(self.hardware_fault_reason),
+        )
+
+        # Shadow detectors summary
+        shadow_dict = {}
+        for s_id, s_out in self.shadow_outputs.items():
+            shadow_dict[s_id] = {
+                "state": s_out.state.value if isinstance(s_out.state, DetectorState) else str(s_out.state),
+                "score": round(s_out.score, 4),
+                "tau": round(s_out.tau, 4),
+                "version": s_out.version,
+                "reason": s_out.reason,
+            }
 
         return {
             "structure_id": self.config.structure_id,
             "structure_name": self.config.name,
             "structure_type": self.config.structure_type,
             "timestamp": now,
-            "combined_state": state_str,
-            "system_status": state_str,  # backward compatibility
+            "lifecycle_state": self.lifecycle_state,
+            "combined_state": effective_status,
+            "system_status": effective_status,  # backward compatibility
+            "structural_alarms_suppressed": alarms_suppressed,
             "localized_defect_node": localized_node,
             "contributing_detector": contrib_det,
             "primary_reason": reason,
+            "active_detector_versions": {k: getattr(d, "version", "v1") for k, d in self.detectors.items()},
             "detectors": detectors_dict,
+            "shadow_detectors": shadow_dict,
             "sensors": sensors_list,
             "nodes": nodes_dict,  # backward compatibility
             "spectral_summary": spectral_summary,
             "calibration_coverage": {
                 "in_calibrated_bounds": calib_coverage,
+                "confidence_in_bounds": 1.0 if calib_coverage else 0.5,
                 "current_temperature": round(temp_val, 2) if temp_val is not None else None,
             },
             "healthy_hours_trained": sum(d.healthy_hours_trained for d in self.detectors.values()),
@@ -844,6 +884,25 @@ class StructureRuntime:
             },
             "quality": q_rep.model_dump() if q_rep else None,
         }
+
+    def set_lifecycle_state(self, state: str) -> None:
+        """Update runtime structure lifecycle state."""
+        self.lifecycle_state = state
+        logger.info("Runtime %s lifecycle state set to %s", self.config.structure_id, state)
+
+    def add_active_detector(self, detector_id: str, detector: BaseDetector) -> None:
+        """Attach or hot-swap an active detector version without dropping telemetry frames."""
+        self.detectors[detector_id] = detector
+        logger.info("Hot-swapped active detector %s (version=%s) on runtime %s", detector_id, getattr(detector, "version", "unknown"), self.config.structure_id)
+
+    def add_shadow_detector(self, shadow_id: str, detector: BaseDetector) -> None:
+        """Attach a candidate model running in shadow mode."""
+        self.shadow_detectors[shadow_id] = detector
+        logger.info("Attached shadow detector %s to runtime %s", shadow_id, self.config.structure_id)
+
+    def remove_shadow_detector(self, shadow_id: str) -> bool:
+        """Detach a shadow detector."""
+        return self.shadow_detectors.pop(shadow_id, None) is not None
 
 
 class StructureRegistry:

@@ -1,0 +1,16 @@
+{
+  "chunk_tested": "_timescaledb_internal._hyper_1_1_chunk",
+  "is_compressed": true,
+  "existing_row_key": {
+    "structure_id": "kw51",
+    "source_id": "kw51_h5",
+    "time": "2019-01-01T00:00:00+00:00",
+    "seq": 0
+  },
+  "count_before_reinsert": 5710,
+  "count_after_reinsert": 5710,
+  "duplicates_created": 0,
+  "new_row_insert_supported": true,
+  "timescaledb_version": "2.14.2",
+  "timescaledb_dml_citation": "TimescaleDB 2.1.0+ introduced native support for DML (INSERT, UPDATE, DELETE) on compressed hypertables. For ON CONFLICT DO NOTHING, TimescaleDB inspects chunk primary key index metadata and performs conflict resolution cleanly without decompressing. For new inserts matching a compressed chunk interval, TimescaleDB creates an uncompressed overflow partition that seamlessly participates in queries and is merged during subsequent scheduled compression."
+}

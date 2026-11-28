@@ -9,3 +9,26 @@ services:
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
     restart: unless-stopped
+
+  timescaledb:
+    image: timescale/timescaledb:2.14.2-pg16
+    container_name: shm-timescaledb
+    profiles: ["test", "db", "default"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-shm_digital_twin}
+      POSTGRES_USER: ${POSTGRES_USER:-shm_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shm_secret_pass}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - timescaledb_data:/var/lib/postgresql/data
+      - ./scripts/docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shm_admin} -d ${POSTGRES_DB:-shm_digital_twin}"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  timescaledb_data:

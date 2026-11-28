@@ -128,7 +128,7 @@ class StructureRuntime:
                 for name, ns in event.nodes.items()
             }
             try:
-                self.alert_repository.insert_alert(
+                coro = self.alert_repository.insert_alert(
                     structure_id=self.config.structure_id,
                     structure_name=self.config.name,
                     timestamp=event.timestamp,
@@ -136,6 +136,12 @@ class StructureRuntime:
                     localized_defect_node=event.localized_defect_node,
                     nodes=nodes_dict,
                 )
+                if asyncio.iscoroutine(coro):
+                    try:
+                        loop = asyncio.get_running_loop()
+                        loop.create_task(coro)
+                    except RuntimeError:
+                        asyncio.run(coro)
             except Exception as exc:
                 logger.warning(f"Failed to persist alert for {self.config.structure_id}: {exc}")
 

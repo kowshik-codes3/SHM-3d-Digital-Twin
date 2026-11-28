@@ -1,0 +1,92 @@
+{
+  "pg_restore_returncode": 0,
+  "all_table_counts_match": true,
+  "table_counts": {
+    "orgs": {
+      "source": 1,
+      "restored": 1,
+      "match": true
+    },
+    "users": {
+      "source": 0,
+      "restored": 0,
+      "match": true
+    },
+    "structures": {
+      "source": 1,
+      "restored": 1,
+      "match": true
+    },
+    "sensors": {
+      "source": 0,
+      "restored": 0,
+      "match": true
+    },
+    "structure_configs": {
+      "source": 0,
+      "restored": 0,
+      "match": true
+    },
+    "detector_versions": {
+      "source": 0,
+      "restored": 0,
+      "match": true
+    },
+    "recordings": {
+      "source": 185,
+      "restored": 185,
+      "match": true
+    },
+    "events": {
+      "source": 5,
+      "restored": 5,
+      "match": true
+    },
+    "alerts": {
+      "source": 567,
+      "restored": 567,
+      "match": true
+    },
+    "audit_log": {
+      "source": 0,
+      "restored": 0,
+      "match": true
+    },
+    "raw_chunks": {
+      "source": 5710,
+      "restored": 5710,
+      "match": true
+    },
+    "quality_blocks": {
+      "source": 0,
+      "restored": 0,
+      "match": true
+    },
+    "spectral_estimates": {
+      "source": 488,
+      "restored": 488,
+      "match": true
+    },
+    "detector_outputs": {
+      "source": 185,
+      "restored": 185,
+      "match": true
+    },
+    "structure_states": {
+      "source": 185,
+      "restored": 185,
+      "match": true
+    },
+    "drift_advisory": {
+      "source": 0,
+      "restored": 0,
+      "match": true
+    }
+  },
+  "restored_raw_chunks_checksums": {
+    "sampled_chunks": 500,
+    "corrupted_count": 0,
+    "corrupted": [],
+    "status": "OK"
+  }
+}

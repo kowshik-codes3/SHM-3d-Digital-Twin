@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { WS_BASE_URL } from '../config';
+import { API_BASE_URL, WS_BASE_URL } from '../config';
 
 const HISTORY_SIZE = 100;
 
@@ -102,13 +102,45 @@ export function useTelemetryStream(urlOrStructureId = 'kw51') {
 
   useEffect(() => {
     mounted.current = true;
-    connect();
+    const structureId = (typeof urlOrStructureId === 'string' && !urlOrStructureId.startsWith('ws'))
+      ? (urlOrStructureId || 'kw51')
+      : 'kw51';
+
+    async function hydrateAndConnect() {
+      try {
+        const toDt = new Date();
+        const fromDt = new Date(toDt.getTime() - 10 * 60 * 1000);
+        const res = await fetch(
+          `${API_BASE_URL}/api/v1/structures/${structureId}/residuals?from=${encodeURIComponent(fromDt.toISOString())}&to=${encodeURIComponent(toDt.toISOString())}&agg=raw&limit=100`
+        );
+        if (res.ok && mounted.current) {
+          const data = await res.json();
+          const items = data.items || [];
+          if (items.length > 0) {
+            const hydrated = {};
+            items.forEach((it) => {
+              const ch = it.detector_id || 'default';
+              if (!hydrated[ch]) hydrated[ch] = [];
+              hydrated[ch].push({ t: new Date(it.time).getTime(), mse: it.score ?? 0, tau: 0 });
+            });
+            setNodeHistory((prev) => ({ ...hydrated, ...prev }));
+          }
+        }
+      } catch {
+        // Proceed to live WebSocket even if history hydration is empty/unavailable
+      }
+      if (mounted.current) {
+        connect();
+      }
+    }
+
+    hydrateAndConnect();
     return () => {
       mounted.current = false;
       clearTimers();
       wsRef.current?.close();
     };
-  }, [connect, clearTimers]);
+  }, [connect, clearTimers, urlOrStructureId]);
 
   const disconnect = useCallback(() => {
     mounted.current = false;

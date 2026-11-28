@@ -38,8 +38,12 @@ from app.core.structures import (
     StructureConfig,
     StructureType,
 )
-from app.db.database import DatabaseManager
-from app.db.alert_repository import AlertRepository
+from app.api.history_router import router as history_router
+from app.api.lifecycle_router import router as lifecycle_router
+from app.db.repositories.alert_repository import AlertRepository
+from app.db.repositories.config_repository import StructureConfigRepository
+from app.db.session import check_db_health, close_database, get_async_engine
+from app.db.writer import DatabaseWriter
 from app.ingestion.base import Frame
 from app.ingestion.factory import IngestionFactory
 from app.ingestion.http_source import HTTPSource
@@ -63,8 +67,9 @@ class AppState:
     http_ingest_sources: Dict[str, HTTPSource] = {}
     model_job_manager: ModelJobManager = ModelJobManager()
     conn_manager: ConnectionManager = ConnectionManager()
-    db: DatabaseManager = DatabaseManager()
-    alert_repo: AlertRepository = AlertRepository(db)
+    alert_repo: AlertRepository = AlertRepository()
+    config_repo: StructureConfigRepository = StructureConfigRepository()
+    db_writer: DatabaseWriter = DatabaseWriter()
     device: torch.device = torch.device("cpu")
     start_time: float = time.time()
 
@@ -93,13 +98,24 @@ async def lifespan(app: FastAPI):
         app_state.device = torch.device("cpu")
     logger.info(f"PyTorch Execution Device: {app_state.device} (configured: {settings.DEVICE})")
 
-    # 2. Initialise persistence layer
-    app_state.db.init()
-    logger.info("✅ SQLite database initialised.")
+    # 2. Verify PostgreSQL / TimescaleDB persistence layer & sync structure configs
+    db_ok = await check_db_health()
+    if db_ok:
+        logger.info("✅ PostgreSQL / TimescaleDB database pool online.")
+    else:
+        logger.warning("⚠️ PostgreSQL / TimescaleDB health probe failed at startup.")
 
-    # 3. Load YAML structure configurations into PluggableRegistry & recover crash spools
+    # 3. Load YAML structure configurations into PluggableRegistry & record DB snapshot
     configs_dir = Path(__file__).resolve().parent.parent.parent / "configs"
     loaded_cnt = app_state.pluggable_registry.load_from_configs_dir(configs_dir)
+    if configs_dir.is_dir():
+        for yaml_path in configs_dir.glob("*.yaml"):
+            try:
+                sid = yaml_path.stem
+                raw_yaml = yaml_path.read_text(encoding="utf-8")
+                await app_state.config_repo.sync_structure_config(sid, raw_yaml)
+            except Exception as exc:
+                logger.warning(f"Failed to record config snapshot for {yaml_path.name}: {exc}")
     for sid, p_rt in app_state.pluggable_registry.runtimes.items():
         p_rt.broadcast_fn = broadcast_telemetry
         app_state.http_ingest_sources[sid] = HTTPSource(
@@ -156,9 +172,10 @@ async def lifespan(app: FastAPI):
     )
     logger.info("✅ Default bridge registered in StructureRegistry.")
 
-    # 5. Start ingestion for all structures
+    # 5. Start batched database writer & ingestion for all structures
+    await app_state.db_writer.start()
     await app_state.structure_registry.start_all()
-    logger.info("✅ Ingestion pipelines active.")
+    logger.info("✅ Ingestion pipelines and DatabaseWriter active.")
 
     yield
 
@@ -167,7 +184,8 @@ async def lifespan(app: FastAPI):
     for p_rt in app_state.pluggable_registry.runtimes.values():
         await p_rt.stop_pipeline()
     await app_state.structure_registry.stop_all_async()
-    app_state.db.close()
+    await app_state.db_writer.stop()
+    await close_database()
     logger.info("FastAPI Server shutdown complete.")
 
 
@@ -178,6 +196,8 @@ app = FastAPI(
     version="2.0.0",
     lifespan=lifespan,
 )
+app.include_router(history_router)
+app.include_router(lifecycle_router)
 
 # Enable CORS for WebGL Frontend Access
 app.add_middleware(
@@ -276,10 +296,15 @@ class TelemetryPushRequest(BaseModel):
 # REST Endpoints
 @app.get("/health", summary="System Health & Diagnostic Status")
 async def health_check() -> Dict[str, Any]:
-    """Returns backend system status, device configuration, and WebSocket subscriber count."""
+    """Returns backend system status, device configuration, database health, and WebSocket subscriber count."""
     default_rt = app_state.structure_registry.get("bridge_demo_01")
+    db_ok = await check_db_health()
+    writer_metrics = app_state.db_writer.get_metrics()
+    overall_ok = db_ok and writer_metrics["db_healthy"]
     return {
-        "status": "online",
+        "status": "online" if overall_ok else "degraded",
+        "database": "online" if overall_ok else "degraded",
+        "writer_metrics": writer_metrics,
         "device": str(app_state.device),
         "structures_count": len(app_state.structure_registry.list_structures()),
         "active_websockets": app_state.conn_manager.active_count(),
@@ -1068,7 +1093,7 @@ async def list_alerts(
     offset: int = Query(0, ge=0, description="Pagination offset"),
 ) -> AlertListResponse:
     """Returns paginated list of alert records with optional filters."""
-    records, total = app_state.alert_repo.get_alerts(
+    records, total = await app_state.alert_repo.get_alerts(
         structure_id=structure_id,
         status=status,
         acknowledged=acknowledged,
@@ -1088,14 +1113,14 @@ async def get_alert_stats(
     structure_id: Optional[str] = Query(None, description="Filter by structure ID"),
 ) -> List[AlertStatsResponse]:
     """Returns alert count breakdown (total, critical, warning, acknowledged) per structure."""
-    stats = app_state.alert_repo.get_stats(structure_id=structure_id)
+    stats = await app_state.alert_repo.get_stats(structure_id=structure_id)
     return [AlertStatsResponse(**s.__dict__) for s in stats]
 
 
 @app.get("/api/v1/alerts/{alert_id}", response_model=AlertDetailResponse, summary="Get Alert Detail")
 async def get_alert_detail(alert_id: int) -> AlertDetailResponse:
     """Returns full alert detail including per-sensor node snapshot."""
-    detail = app_state.alert_repo.get_alert(alert_id)
+    detail = await app_state.alert_repo.get_alert(alert_id)
     if detail is None:
         raise HTTPException(status_code=404, detail=f"Alert #{alert_id} not found.")
     return AlertDetailResponse(**detail.__dict__)
@@ -1104,7 +1129,7 @@ async def get_alert_detail(alert_id: int) -> AlertDetailResponse:
 @app.post("/api/v1/alerts/{alert_id}/acknowledge", summary="Acknowledge Alert")
 async def acknowledge_alert(alert_id: int) -> Dict[str, Any]:
     """Marks an alert as acknowledged (operator reviewed)."""
-    ok = app_state.alert_repo.acknowledge_alert(alert_id)
+    ok = await app_state.alert_repo.acknowledge_alert(alert_id)
     if not ok:
         raise HTTPException(status_code=404, detail=f"Alert #{alert_id} not found.")
     return {"status": "success", "alert_id": alert_id, "acknowledged": True}

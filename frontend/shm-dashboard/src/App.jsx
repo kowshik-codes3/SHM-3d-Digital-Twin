@@ -19,6 +19,7 @@ import FleetGrid from './components/FleetGrid';
 import AlertsInbox from './components/AlertsInbox';
 import AlertDetailModal from './components/AlertDetailModal';
 import SettingsPage from './components/SettingsPage';
+import HistoryView from './components/HistoryView';
 import SensorPlacementEditor from './components/SensorPlacementEditor';
 import AddStructureModal from './components/AddStructureModal';
 import { useTelemetryStream } from './hooks/useTelemetryStream';
@@ -165,6 +166,11 @@ export default function App() {
       {/* ── View 4: Settings & System Configuration ── */}
       {activeView === 'settings' && (
         <SettingsPage />
+      )}
+
+      {/* ── View 5: Historical Telemetry & Thermal Compensation ── */}
+      {activeView === 'history' && (
+        <HistoryView structureId={activeStructureId} />
       )}
 
       {/* ── Modal: Add Structure Commissioning Wizard ── */}

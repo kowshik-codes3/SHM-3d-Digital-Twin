@@ -49,6 +49,18 @@ class AppSettings(BaseSettings):
     SPOOL_DIR: str = "data/spool"
     SPOOL_MAX_BYTES: int = 10 * 1024 * 1024
     SPOOL_REPLAY_MINUTES: float = 10.0
+    SPOOL_FSYNC_POLICY: str = "per_flush"  # per_flush | per_chunk | none
+    DB_SPOOL_DIR: str = "data/spool/_db_fallback"
+    DB_SPOOL_MAX_BYTES: int = 200 * 1024 * 1024
+
+    # Batched Database Writer & TimescaleDB Policies
+    RAW_CHUNK_SECONDS: float = 10.0
+    RAW_RETENTION_DAYS: int = 30
+    RAW_COMPRESSION_AFTER_DAYS: int = 3
+    DERIVED_COMPRESSION_AFTER_DAYS: int = 7
+    WRITER_QUEUE_MAX_SIZE: int = 5000
+    WRITER_BATCH_SIZE: int = 500
+    WRITER_FLUSH_INTERVAL_SEC: float = 1.0
 
     # Backpressure & Queue Sizing
     INGESTION_QUEUE_MAXSIZE: int = 512
@@ -58,6 +70,14 @@ class AppSettings(BaseSettings):
         """Resolve per-structure HTTP ingestion API key from env."""
         env_key = f"SHM_API_KEY_{structure_id.upper().replace('-', '_')}"
         return os.environ.get(env_key, "") or os.environ.get("SHM_API_KEY_DEFAULT", self.SHM_API_KEY_DEFAULT)
+
+    # Database & Persistence (PostgreSQL + TimescaleDB)
+    DATABASE_URL: str = "postgresql+asyncpg://shm_admin:shm_secret_pass@127.0.0.1:5433/shm_digital_twin"
+    DATABASE_URL_TEST: str = "postgresql+asyncpg://shm_admin:shm_secret_pass@127.0.0.1:5433/shm_digital_twin_test"
+    DATABASE_POOL_SIZE: int = 10
+    DATABASE_MAX_OVERFLOW: int = 10
+    DATABASE_POOL_TIMEOUT: float = 30.0
+    DATABASE_POOL_RECYCLE: int = 1800
 
     # Paths
     BASE_DIR: Path = Path(__file__).resolve().parent.parent.parent

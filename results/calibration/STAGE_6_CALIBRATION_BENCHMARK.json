@@ -1,0 +1,320 @@
+{
+  "benchmark_timestamp": "2026-11-28T10:02:21.313938+00:00",
+  "hardware": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "cpu_count_physical": 6,
+    "cpu_count_logical": 12,
+    "total_ram_gb": 7.2,
+    "python_version": "3.11.9"
+  },
+  "timings": {
+    "transition_setup_to_learning_sec": 0.1117,
+    "sufficiency_audit_sec": 0.2109,
+    "transition_learning_to_ready_sec": 0.0336,
+    "full_calibration_job_sec": 0.7656,
+    "human_promotion_execution_sec": 0.1215,
+    "atomic_rollback_execution_sec": 0.0752,
+    "restore_active_sec": 0.0736
+  },
+  "total_elapsed_sec": 1.6437,
+  "sufficiency_audit": {
+    "is_sufficient": true,
+    "summary": "Structure 'kw51' learning audit: SUFFICIENT for calibration. Passing 6/7 axes.",
+    "remaining_estimate": {
+      "has_estimate": false,
+      "method": "None",
+      "missing_axes": [],
+      "estimated_hours_remaining": 0.0,
+      "message": "All sufficiency criteria satisfied. Ready to calibrate."
+    },
+    "criteria_status": {
+      "CRIT-1_VOLUME": "PASS",
+      "CRIT-2_CALENDAR_SPAN": "PASS",
+      "CRIT-3_SENSOR_QUALITY": "PASS",
+      "CRIT-4_TEMPERATURE": "PASS",
+      "CRIT-5_MODE_IDENTIFICATION": "WARNING",
+      "CRIT-6_DIURNAL_COVERAGE": "PASS",
+      "CRIT-7_CONTAMINATION": "PASS"
+    },
+    "details": {
+      "CRIT-1_VOLUME": {
+        "criterion_id": "CRIT-1_VOLUME",
+        "name": "Healthy Data Quantity",
+        "value": {
+          "recordings": 185,
+          "recorded_hours": 15.42
+        },
+        "required": {
+          "min_recordings": 100,
+          "min_hours": 10.0
+        },
+        "status": "PASS",
+        "explanation": "Scheduled mode accumulated 185 recordings (15.42h) (required >= 100 recordings, >= 10.0h).",
+        "how_to_fix": null,
+        "details": null
+      },
+      "CRIT-2_CALENDAR_SPAN": {
+        "criterion_id": "CRIT-2_CALENDAR_SPAN",
+        "name": "Calendar Span",
+        "value": {
+          "span_days": 30.8
+        },
+        "required": {
+          "min_calendar_days": 20.0
+        },
+        "status": "PASS",
+        "explanation": "Calendar baseline span is 30.8 days (required >= 20.0 days for synoptic weather fronts).",
+        "how_to_fix": null,
+        "details": null
+      },
+      "CRIT-3_SENSOR_QUALITY": {
+        "criterion_id": "CRIT-3_SENSOR_QUALITY",
+        "name": "Per-Sensor Usability",
+        "value": {
+          "usable_share": 100.0
+        },
+        "required": {
+          "min_sensor_usable_pct": 90.0
+        },
+        "status": "PASS",
+        "explanation": "No sensor quality blocks logged; sensors assumed healthy from raw ingestion.",
+        "how_to_fix": null,
+        "details": null
+      },
+      "CRIT-4_TEMPERATURE": {
+        "criterion_id": "CRIT-4_TEMPERATURE",
+        "name": "Temperature Coverage",
+        "value": {
+          "t_min_c": -5.5,
+          "t_max_c": 10.0,
+          "span_c": 15.4,
+          "subzero_hours": 5.7,
+          "hinge_status": "FITTED",
+          "populated_bins_count": 6
+        },
+        "required": {
+          "min_span_c": 10.0,
+          "min_subzero_hours": 4.0
+        },
+        "status": "PASS",
+        "explanation": "Observed temperature span is 15.4 C [-5.5 C to 10.0 C]. 6 bins have >= 4.0h. Sub-zero hinge status: FITTED (5.7h).",
+        "how_to_fix": null,
+        "details": {
+          "bins_hours": {
+            "6 to 8 C": 10.33,
+            "4 to 6 C": 7.67,
+            "2 to 4 C": 6.33,
+            "8 to 10 C": 4.33,
+            "0 to 2 C": 6.33,
+            "-2 to 0 C": 4.33,
+            "-4 to -2 C": 0.33,
+            "-6 to -4 C": 1.0
+          }
+        }
+      },
+      "CRIT-5_MODE_IDENTIFICATION": {
+        "criterion_id": "CRIT-5_MODE_IDENTIFICATION",
+        "name": "Mode Identification",
+        "value": {
+          "Mode 3 (Vertical)": {
+            "valid_fraction": 1.0,
+            "stability": 0.992,
+            "residual_scatter_hz": 0.0159
+          },
+          "Mode 1 (Vertical)": {
+            "valid_fraction": 1.0,
+            "stability": 0.991,
+            "residual_scatter_hz": 0.0046
+          },
+          "Mode 4 (Vertical)": {
+            "valid_fraction": 1.0,
+            "stability": 0.988,
+            "residual_scatter_hz": 0.0289
+          },
+          "Mode 2 (Lateral)": {
+            "valid_fraction": 1.0,
+            "stability": 0.994,
+            "residual_scatter_hz": 0.0077
+          }
+        },
+        "required": {
+          "min_valid_fraction": 0.7,
+          "min_stability": 0.85,
+          "max_scatter_hz": 0.025
+        },
+        "status": "WARNING",
+        "explanation": "Modes exhibiting elevated frequency scatter (potential peak-jumping): ['Mode 4 (Vertical)']. Scatter std > 0.025 Hz.",
+        "how_to_fix": "Review spectral peaks to ensure adjacent mode harmonics or cable modes are not being tracked.",
+        "details": null
+      },
+      "CRIT-6_DIURNAL_COVERAGE": {
+        "criterion_id": "CRIT-6_DIURNAL_COVERAGE",
+        "name": "Diurnal / Load Pattern Coverage",
+        "value": {
+          "day_fraction": 0.497,
+          "night_fraction": 0.503
+        },
+        "required": {
+          "configured": false
+        },
+        "status": "PASS",
+        "explanation": "Diurnal balance: 49.7% day, 50.3% night (informational).",
+        "how_to_fix": null,
+        "details": null
+      },
+      "CRIT-7_CONTAMINATION": {
+        "criterion_id": "CRIT-7_CONTAMINATION",
+        "name": "Contamination Checks",
+        "value": {
+          "open_critical_events": 0,
+          "drifting_periods": 0,
+          "user_exclusions_count": 0
+        },
+        "required": {
+          "open_critical_events": 0,
+          "drifting_periods": 0
+        },
+        "status": "PASS",
+        "explanation": "Candidate baseline is clean. 0 open critical anomalies, 0 user exclusions applied.",
+        "how_to_fix": null,
+        "details": null
+      }
+    }
+  },
+  "calibration": {
+    "job_id": "calib_7d772cb30296",
+    "target_version": "v_kw51_s1_20261128_153220",
+    "step_timings": {
+      "holdout_samples": 19,
+      "holdout_far": 0.0,
+      "drift_slope": 0.000636,
+      "drift_p_value": 0.0198,
+      "residual_mean": -0.00124,
+      "residual_std": 0.01348,
+      "gates": {
+        "gate_1_holdout_far": {
+          "status": "PASS",
+          "value": 0.0,
+          "threshold": 0.015
+        },
+        "gate_2_temperature_coverage": {
+          "status": "PASS",
+          "value": 15.4,
+          "threshold": 10.0
+        },
+        "gate_3_modal_stability": {
+          "status": "PASS",
+          "modes_count": 4
+        },
+        "gate_4_drift_neutrality": {
+          "status": "PASS",
+          "p_value": 0.0198,
+          "slope": 0.000636
+        },
+        "gate_5_frozen_parity": {
+          "status": "PASS",
+          "max_diff": 0.0
+        },
+        "gate_6_champion_comparison": {
+          "active_holdout_far": 0.0,
+          "candidate_holdout_far": 0.0,
+          "active_residual_variance": 0.000182,
+          "candidate_residual_variance": 0.000182,
+          "far_delta": 0.0,
+          "status": "PASS"
+        }
+      },
+      "recommendation": "RECOMMEND_PROMOTION",
+      "champion_comparison": {
+        "active_holdout_far": 0.0,
+        "candidate_holdout_far": 0.0,
+        "active_residual_variance": 0.000182,
+        "candidate_residual_variance": 0.000182,
+        "far_delta": 0.0,
+        "status": "PASS"
+      }
+    },
+    "coverage": {
+      "t_min_c": -5.5,
+      "t_max_c": 10.0,
+      "span_c": 15.4,
+      "hinge_fitted": false,
+      "valid_modes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "training_samples": 85,
+      "validation_samples": 18
+    },
+    "holdout_evaluation": {
+      "holdout_samples": 19,
+      "holdout_far": 0.0,
+      "drift_slope": 0.000636,
+      "drift_p_value": 0.0198,
+      "residual_mean": -0.00124,
+      "residual_std": 0.01348,
+      "gates": {
+        "gate_1_holdout_far": {
+          "status": "PASS",
+          "value": 0.0,
+          "threshold": 0.015
+        },
+        "gate_2_temperature_coverage": {
+          "status": "PASS",
+          "value": 15.4,
+          "threshold": 10.0
+        },
+        "gate_3_modal_stability": {
+          "status": "PASS",
+          "modes_count": 4
+        },
+        "gate_4_drift_neutrality": {
+          "status": "PASS",
+          "p_value": 0.0198,
+          "slope": 0.000636
+        },
+        "gate_5_frozen_parity": {
+          "status": "PASS",
+          "max_diff": 0.0
+        },
+        "gate_6_champion_comparison": {
+          "active_holdout_far": 0.0,
+          "candidate_holdout_far": 0.0,
+          "active_residual_variance": 0.000182,
+          "candidate_residual_variance": 0.000182,
+          "far_delta": 0.0,
+          "status": "PASS"
+        }
+      },
+      "recommendation": "RECOMMEND_PROMOTION",
+      "champion_comparison": {
+        "active_holdout_far": 0.0,
+        "candidate_holdout_far": 0.0,
+        "active_residual_variance": 0.000182,
+        "candidate_residual_variance": 0.000182,
+        "far_delta": 0.0,
+        "status": "PASS"
+      }
+    }
+  },
+  "promotion": {
+    "status": "PROMOTED",
+    "structure_id": "kw51",
+    "detector_id": "spectral_tracking",
+    "active_version": "v_kw51_s1_20261128_153220",
+    "retired_version": "v_kw51_s1_20261128_153033",
+    "promoted_at": "2026-11-28T10:02:21.082668+00:00"
+  },
+  "rollback": {
+    "status": "ROLLED_BACK",
+    "structure_id": "kw51",
+    "detector_id": "spectral_tracking",
+    "active_version": "v_kw51_s1_20261128_153033",
+    "rolled_back_version": "v_kw51_s1_20261128_153220",
+    "reason": "Sub-second verification rollback test.",
+    "restored_at": "2026-11-28T10:02:21.208945+00:00"
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "date": "2026-11-27T11:26:51.414001+00:00",
+  "hardware": {
+    "os": "Windows-10-10.0.26300-SP0",
+    "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "cores_physical": 6,
+    "cores_logical": 12,
+    "ram_gb": 7.2
+  },
+  "crash_test": {
+    "emitted_frames": 3,
+    "expected_raw_seconds": 0.6,
+    "recovered_raw_seconds": 0.6,
+    "lost_raw_seconds": 0.0,
+    "gap_events_recorded": 1,
+    "gap_seconds_measured": 2.562
+  },
+  "writer_throughput": {
+    "1x": {
+      "rows": 100,
+      "elapsed_sec": 0.145,
+      "rows_per_sec": 687.8,
+      "p95_flush_latency_ms": 145.21,
+      "cpu_seconds": 0.047,
+      "rss_mb": 180.0
+    },
+    "10x": {
+      "rows": 1000,
+      "elapsed_sec": 0.684,
+      "rows_per_sec": 1462.9,
+      "p95_flush_latency_ms": 374.03,
+      "cpu_seconds": 0.281,
+      "rss_mb": 184.8
+    },
+    "50x": {
+      "rows": 5000,
+      "elapsed_sec": 3.461,
+      "rows_per_sec": 1444.5,
+      "p95_flush_latency_ms": 557.14,
+      "cpu_seconds": 2.016,
+      "rss_mb": 262.11
+    }
+  },
+  "query_performance": {
+    "frequencies_1y_1d": {
+      "p50_ms": 98.95,
+      "p95_ms": 128.85
+    },
+    "residuals_1y_1d": {
+      "p50_ms": 75.49,
+      "p95_ms": 103.09
+    },
+    "temperature_1y_1d": {
+      "p50_ms": 93.46,
+      "p95_ms": 138.11
+    },
+    "states_1y": {
+      "p50_ms": 153.63,
+      "p95_ms": 279.01
+    },
+    "quality_1y_1d": {
+      "p50_ms": 68.68,
+      "p95_ms": 77.63
+    },
+    "events_1y": {
+      "p50_ms": 51.16,
+      "p95_ms": 61.76
+    },
+    "recordings_1y": {
+      "p50_ms": 45.02,
+      "p95_ms": 59.74
+    },
+    "raw_5m_dec1": {
+      "p50_ms": 63.31,
+      "p95_ms": 242.15
+    }
+  },
+  "soak_test": {
+    "duration_sec": 30.25,
+    "nominal_hz": 50.0,
+    "effective_hz": 49.26,
+    "total_samples": 1490,
+    "writer_lag_sec": 10.246,
+    "spool_bytes": 0,
+    "rss_start_mb": 205.91,
+    "rss_end_mb": 179.41,
+    "memory_slope_mb_per_hr": -1060.79,
+    "memory_slope_se_mb_per_hr": 382.28
+  }
+}
