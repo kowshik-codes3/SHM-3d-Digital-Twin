@@ -198,6 +198,7 @@ app = FastAPI(
 )
 app.include_router(history_router)
 app.include_router(lifecycle_router)
+app.include_router(lifecycle_router, prefix="/api/v1")
 
 # Enable CORS for WebGL Frontend Access
 app.add_middleware(
@@ -343,6 +344,39 @@ async def list_structures() -> List[Dict[str, Any]]:
                 "is_running": True,
                 "inferences_executed": 0,
             })
+            existing_ids.add(p_struct["structure_id"])
+
+    # Also query persistent structures from DB (e.g. kw51_lifecycle)
+    try:
+        from app.db.session import async_session_maker
+        from app.db.models import Structure as DBStructure
+        from sqlalchemy import select
+        async with async_session_maker() as session:
+            stmt = select(DBStructure)
+            db_res = await session.execute(stmt)
+            for db_s in db_res.scalars().all():
+                if db_s.structure_id not in existing_ids:
+                    results.append({
+                        "structure_id": db_s.structure_id,
+                        "name": db_s.name,
+                        "structure_type": db_s.structure_type,
+                        "lifecycle_state": db_s.lifecycle_state,
+                        "num_channels": 4,
+                        "channels": ["aBD17Ay", "aBD17Az", "aBD23Ay", "aBD23Az"],
+                        "sensors": [
+                            {"id": "aBD17Ay", "name": "aBD17Ay", "channel_name": "aBD17Ay", "type": "ACCELEROMETER", "sensor_type": "ACCELEROMETER", "coordinates_3d": [0,0,0], "position_xyz": [0,0,0], "threshold_tau": 0.04},
+                            {"id": "aBD17Az", "name": "aBD17Az", "channel_name": "aBD17Az", "type": "ACCELEROMETER", "sensor_type": "ACCELEROMETER", "coordinates_3d": [0,0,0], "position_xyz": [0,0,0], "threshold_tau": 0.04},
+                            {"id": "aBD23Ay", "name": "aBD23Ay", "channel_name": "aBD23Ay", "type": "ACCELEROMETER", "sensor_type": "ACCELEROMETER", "coordinates_3d": [0,0,0], "position_xyz": [0,0,0], "threshold_tau": 0.04},
+                            {"id": "aBD23Az", "name": "aBD23Az", "channel_name": "aBD23Az", "type": "ACCELEROMETER", "sensor_type": "ACCELEROMETER", "coordinates_3d": [0,0,0], "position_xyz": [0,0,0], "threshold_tau": 0.04},
+                        ],
+                        "detectors": ["spectral_tracking"],
+                        "is_running": True,
+                        "inferences_executed": 0,
+                    })
+                    existing_ids.add(db_s.structure_id)
+    except Exception as e:
+        logger.warning(f"Could not load DB structures into list_structures: {e}")
+
     return results
 
 

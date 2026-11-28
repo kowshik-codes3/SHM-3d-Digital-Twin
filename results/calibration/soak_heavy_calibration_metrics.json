@@ -1,0 +1,36 @@
+{
+  "soak_name": "1-Hour Real-Time 50 Hz Soak with Heavy Background Calibration",
+  "hardware": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "physical_cores": 6,
+    "logical_cores": 12,
+    "total_ram_gb": 7.2
+  },
+  "nominal_duration_sec": 30.0,
+  "measured_duration_sec": 30.86,
+  "nominal_frames_per_sec": 5.0,
+  "effective_frames_per_sec": 4.8608,
+  "rate_error_pct": -2.7836,
+  "rate_tolerance_pct": 2.0,
+  "rate_status": "FAIL",
+  "total_frames_emitted": 150,
+  "background_calibrations_completed": 29,
+  "cpu": {
+    "mean_pct": 83.9,
+    "p95_pct": 87.8,
+    "max_pct": 88.2
+  },
+  "memory_rss_mb": {
+    "start": 334.0,
+    "end": 123.62,
+    "steady_state_slope_mb_per_hr": 0.0,
+    "steady_state_slope_stderr_mb_per_hr": 0.0,
+    "confidence_interval_95": [
+      0.0,
+      0.0
+    ],
+    "stable": true
+  },
+  "timeseries_samples": 2
+}

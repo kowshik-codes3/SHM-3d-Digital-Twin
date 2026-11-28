@@ -118,7 +118,7 @@ def calibrate_spectral_tracker_s1(
     val_t = np.asarray(val_data["temperatures"], dtype=np.float64)
     val_f = np.asarray(val_data["frequencies"], dtype=np.float64)
 
-    # 1. Mode band refinement & large shift check
+    # 1. Mode band refinement & initial nominal frequencies
     t0 = time.perf_counter()
     initial_modes = structure_config.get("tracked_modes", [
         {"mode_id": 1, "band": (0.48, 0.55), "channel_type": "az"},
@@ -126,25 +126,11 @@ def calibrate_spectral_tracker_s1(
         {"mode_id": 3, "band": (1.80, 2.00), "channel_type": "az"},
         {"mode_id": 4, "band": (2.35, 2.52), "channel_type": "az"},
     ])
-    # Compute mean nominal from training
     mean_f = np.mean(train_f, axis=0)
     std_f = np.std(train_f, axis=0)
     refined_modes = []
-    large_shifts = []
     for idx, mode in enumerate(initial_modes):
         nom = float(mean_f[idx]) if idx < len(mean_f) else float(np.mean(mode["band"]))
-        band_center = float(np.mean(mode["band"]))
-        shift_hz = abs(nom - band_center)
-        mode_std = float(std_f[idx]) if idx < len(std_f) else 0.01
-
-        # Check for large shift (> 3*sigma or > 0.05 Hz)
-        if shift_hz > max(0.05, 3.0 * mode_std):
-            large_shifts.append({
-                "mode_id": mode["mode_id"],
-                "shift_hz": round(shift_hz, 4),
-                "threshold_hz": round(max(0.05, 3.0 * mode_std), 4),
-            })
-
         refined_modes.append({
             "mode_id": mode["mode_id"],
             "band": mode["band"],
@@ -165,6 +151,25 @@ def calibrate_spectral_tracker_s1(
         min_subzero_hours=min_subzero_hours,
     )
     step_timings["temperature_regression"] = time.perf_counter() - t0
+
+    # Large Shift Evaluation (relative to Minimum Detectable Shift: MDS_m = 3 * sigma_resid)
+    large_shifts = []
+    for idx, mode in enumerate(refined_modes):
+        nom = mode["nominal_frequency"]
+        band_center = float(np.mean(mode["band"]))
+        shift_hz = abs(nom - band_center)
+        mode_key = f"mode_{mode['mode_id']}"
+        res_std = reg_diagnostics["per_mode"].get(mode_key, {}).get("residual_std_hz", 0.01)
+        mds_hz = 3.0 * res_std  # Pre-registered Minimum Detectable Shift definition
+
+        # Check for large shift (> 1.0 * MDS_m)
+        if shift_hz > mds_hz:
+            large_shifts.append({
+                "mode_id": mode["mode_id"],
+                "shift_hz": round(shift_hz, 4),
+                "mds_threshold_hz": round(mds_hz, 4),
+                "ratio_to_mds": round(shift_hz / max(1e-6, mds_hz), 2),
+            })
 
     # 3. Covariance & Regularization
     t0 = time.perf_counter()

@@ -1,0 +1,302 @@
+[
+  {
+    "mesh_name": "Foundation",
+    "part_id": "part_1",
+    "ifc_class": null,
+    "triangle_count": 12,
+    "vertex_count": 8,
+    "bounding_box_meters": {
+      "min": [
+        -10.0,
+        0.0,
+        -7.0
+      ],
+      "max": [
+        10.0,
+        0.6,
+        7.0
+      ],
+      "dimensions": [
+        20.0,
+        0.6,
+        14.0
+      ]
+    },
+    "center": [
+      0.0,
+      0.3,
+      0.0
+    ],
+    "assigned_sensor_id": null
+  },
+  {
+    "mesh_name": "Floor_1",
+    "part_id": "part_2",
+    "ifc_class": null,
+    "triangle_count": 12,
+    "vertex_count": 8,
+    "bounding_box_meters": {
+      "min": [
+        -9.0,
+        3.1,
+        -6.0
+      ],
+      "max": [
+        9.0,
+        3.5,
+        6.0
+      ],
+      "dimensions": [
+        18.0,
+        0.4,
+        12.0
+      ]
+    },
+    "center": [
+      0.0,
+      3.3,
+      0.0
+    ],
+    "assigned_sensor_id": null
+  },
+  {
+    "mesh_name": "Columns_Level_1",
+    "part_id": "part_3",
+    "ifc_class": null,
+    "triangle_count": 144,
+    "vertex_count": 96,
+    "bounding_box_meters": {
+      "min": [
+        -9.25,
+        0.6,
+        -6.25
+      ],
+      "max": [
+        9.25,
+        3.7,
+        6.25
+      ],
+      "dimensions": [
+        18.5,
+        3.1,
+        12.5
+      ]
+    },
+    "center": [
+      0.0,
+      2.15,
+      0.0
+    ],
+    "assigned_sensor_id": null
+  },
+  {
+    "mesh_name": "Floor_2",
+    "part_id": "part_4",
+    "ifc_class": null,
+    "triangle_count": 12,
+    "vertex_count": 8,
+    "bounding_box_meters": {
+      "min": [
+        -9.0,
+        6.6,
+        -6.0
+      ],
+      "max": [
+        9.0,
+        7.0,
+        6.0
+      ],
+      "dimensions": [
+        18.0,
+        0.4,
+        12.0
+      ]
+    },
+    "center": [
+      0.0,
+      6.8,
+      0.0
+    ],
+    "assigned_sensor_id": null
+  },
+  {
+    "mesh_name": "Columns_Level_2",
+    "part_id": "part_5",
+    "ifc_class": null,
+    "triangle_count": 144,
+    "vertex_count": 96,
+    "bounding_box_meters": {
+      "min": [
+        -9.25,
+        4.1,
+        -6.25
+      ],
+      "max": [
+        9.25,
+        7.2,
+        6.25
+      ],
+      "dimensions": [
+        18.5,
+        3.1,
+        12.5
+      ]
+    },
+    "center": [
+      0.0,
+      5.65,
+      0.0
+    ],
+    "assigned_sensor_id": null
+  },
+  {
+    "mesh_name": "Floor_3",
+    "part_id": "part_6",
+    "ifc_class": null,
+    "triangle_count": 12,
+    "vertex_count": 8,
+    "bounding_box_meters": {
+      "min": [
+        -9.0,
+        10.1,
+        -6.0
+      ],
+      "max": [
+        9.0,
+        10.5,
+        6.0
+      ],
+      "dimensions": [
+        18.0,
+        0.4,
+        12.0
+      ]
+    },
+    "center": [
+      0.0,
+      10.3,
+      0.0
+    ],
+    "assigned_sensor_id": null
+  },
+  {
+    "mesh_name": "Columns_Level_3",
+    "part_id": "part_7",
+    "ifc_class": null,
+    "triangle_count": 144,
+    "vertex_count": 96,
+    "bounding_box_meters": {
+      "min": [
+        -9.25,
+        7.6,
+        -6.25
+      ],
+      "max": [
+        9.25,
+        10.7,
+        6.25
+      ],
+      "dimensions": [
+        18.5,
+        3.1,
+        12.5
+      ]
+    },
+    "center": [
+      0.0,
+      9.15,
+      0.0
+    ],
+    "assigned_sensor_id": null
+  },
+  {
+    "mesh_name": "Floor_4",
+    "part_id": "part_8",
+    "ifc_class": null,
+    "triangle_count": 12,
+    "vertex_count": 8,
+    "bounding_box_meters": {
+      "min": [
+        -9.0,
+        13.6,
+        -6.0
+      ],
+      "max": [
+        9.0,
+        14.0,
+        6.0
+      ],
+      "dimensions": [
+        18.0,
+        0.4,
+        12.0
+      ]
+    },
+    "center": [
+      0.0,
+      13.8,
+      0.0
+    ],
+    "assigned_sensor_id": null
+  },
+  {
+    "mesh_name": "Columns_Level_4",
+    "part_id": "part_9",
+    "ifc_class": null,
+    "triangle_count": 144,
+    "vertex_count": 96,
+    "bounding_box_meters": {
+      "min": [
+        -9.25,
+        11.1,
+        -6.25
+      ],
+      "max": [
+        9.25,
+        14.2,
+        6.25
+      ],
+      "dimensions": [
+        18.5,
+        3.1,
+        12.5
+      ]
+    },
+    "center": [
+      0.0,
+      12.65,
+      0.0
+    ],
+    "assigned_sensor_id": null
+  },
+  {
+    "mesh_name": "Roof",
+    "part_id": "part_10",
+    "ifc_class": null,
+    "triangle_count": 12,
+    "vertex_count": 8,
+    "bounding_box_meters": {
+      "min": [
+        -9.4,
+        14.0,
+        -6.4
+      ],
+      "max": [
+        9.4,
+        14.4,
+        6.4
+      ],
+      "dimensions": [
+        18.8,
+        0.4,
+        12.8
+      ]
+    },
+    "center": [
+      0.0,
+      14.2,
+      0.0
+    ],
+    "assigned_sensor_id": null
+  }
+]

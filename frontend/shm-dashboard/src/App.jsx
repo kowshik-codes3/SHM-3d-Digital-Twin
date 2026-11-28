@@ -20,6 +20,7 @@ import AlertsInbox from './components/AlertsInbox';
 import AlertDetailModal from './components/AlertDetailModal';
 import SettingsPage from './components/SettingsPage';
 import HistoryView from './components/HistoryView';
+import LifecycleView from './components/LifecycleView';
 import SensorPlacementEditor from './components/SensorPlacementEditor';
 import AddStructureModal from './components/AddStructureModal';
 import { useTelemetryStream } from './hooks/useTelemetryStream';
@@ -28,7 +29,7 @@ import './index.css';
 
 export default function App() {
   const [activeView, setActiveView] = useState('twin'); // 'twin' | 'fleet' | 'alerts' | 'settings'
-  const [activeStructureId, setActiveStructureId] = useState('kw51');
+  const [activeStructureId, setActiveStructureId] = useState('kw51_lifecycle');
   const [structures, setStructures] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [selectedAlertForDetail, setSelectedAlertForDetail] = useState(null);
@@ -171,6 +172,15 @@ export default function App() {
       {/* ── View 5: Historical Telemetry & Thermal Compensation ── */}
       {activeView === 'history' && (
         <HistoryView structureId={activeStructureId} />
+      )}
+
+      {/* ── View 6: Structure Lifecycle & Calibration Console ── */}
+      {activeView === 'lifecycle' && (
+        <LifecycleView
+          activeStructureId={activeStructureId}
+          structures={structures}
+          onRefreshStructures={fetchStructures}
+        />
       )}
 
       {/* ── Modal: Add Structure Commissioning Wizard ── */}
