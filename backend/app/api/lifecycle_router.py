@@ -318,6 +318,50 @@ async def get_version_evaluation_report(
             detail=f"Version '{version}' for detector '{detector_id}' not found",
         )
 
+    # Fetch per-month recording availability (valid spectral estimates / total recordings per month)
+    from sqlalchemy import func as sa_func
+    from app.db.models import Recording, SpectralEstimate
+    stmt_rec_months = (
+        select(
+            sa_func.to_char(Recording.start_time, "YYYY-MM").label("month"),
+            sa_func.count(Recording.recording_id).label("total"),
+        )
+        .where(Recording.structure_id == structure_id)
+        .group_by("month")
+        .order_by("month")
+    )
+    stmt_spec_months = (
+        select(
+            sa_func.to_char(SpectralEstimate.time, "YYYY-MM").label("month"),
+            sa_func.count(sa_func.distinct(SpectralEstimate.time)).label("valid"),
+        )
+        .where(
+            SpectralEstimate.structure_id == structure_id,
+            SpectralEstimate.available == True,
+        )
+        .group_by("month")
+    )
+    rec_m_rows = (await session.execute(stmt_rec_months)).all()
+    spec_m_map = {r[0]: r[1] for r in (await session.execute(stmt_spec_months)).all()}
+    per_month_availability = [
+        {
+            "month": m,
+            "total_recordings": int(tot),
+            "informative_recordings": int(spec_m_map.get(m, 0)),
+            "availability_pct": round(100.0 * spec_m_map.get(m, 0) / max(1, tot), 2),
+        }
+        for m, tot in rec_m_rows
+    ]
+
+    metrics_sum = v.metrics_summary or {}
+    calib_bundle = metrics_sum.get("calibration_bundle", {})
+    holdout_metrics = v.holdout_metrics or {}
+    mds_summary = (
+        holdout_metrics.get("minimum_detectable_shift")
+        or calib_bundle.get("sensitivity_report")
+        or metrics_sum.get("minimum_detectable_shift")
+    )
+
     return {
         "structure_id": structure_id,
         "detector_id": detector_id,
@@ -330,7 +374,9 @@ async def get_version_evaluation_report(
             "training_hours": v.training_hours,
         },
         "holdout_evaluation": v.holdout_metrics,
-        "diagnostics": (v.metrics_summary or {}).get("calibration_bundle", {}).get("diagnostics", {}),
+        "minimum_detectable_shift": mds_summary,
+        "per_month_availability": per_month_availability,
+        "diagnostics": calib_bundle.get("diagnostics", {}),
         "promoted_by": v.promoted_by,
         "promoted_at": v.promoted_at.isoformat() if v.promoted_at else None,
         "promotion_justification": v.promotion_justification,

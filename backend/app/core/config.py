@@ -15,6 +15,9 @@ class AppSettings(BaseSettings):
         extra="ignore",
     )
 
+    # Runtime Environment ('production' by default; pytest sets 'test')
+    ENVIRONMENT: str = "production"
+
     # Server Network
     BACKEND_HOST: str = "0.0.0.0"
     BACKEND_PORT: int = 8000

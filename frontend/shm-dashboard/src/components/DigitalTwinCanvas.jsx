@@ -29,6 +29,7 @@ const NODE_POSITIONS = {
 
 const STATUS_COLORS = {
   NORMAL:   { color: '#64748b', emissive: '#000000', emissiveIntensity: 0 },
+  TRANSIENT_LOAD: { color: '#818cf8', emissive: '#312e81', emissiveIntensity: 0.7 },
   WARNING:  { color: '#f59e0b', emissive: '#331c00', emissiveIntensity: 0.6 },
   CRITICAL: { color: '#ef4444', emissive: '#7f1d1d', emissiveIntensity: 1.2 },
   LOW_CONFIDENCE: { color: '#38bdf8', emissive: '#0c4a6e', emissiveIntensity: 0.8 },

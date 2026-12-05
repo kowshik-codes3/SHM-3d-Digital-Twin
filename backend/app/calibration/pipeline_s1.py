@@ -12,6 +12,8 @@ Implements pre-registered S1 calibration:
 from __future__ import annotations
 
 import datetime
+import hashlib
+import json
 import math
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -85,8 +87,19 @@ def fit_temperature_models(
 
     for m in range(n_modes):
         y = frequencies[:, m]
-        reg = HuberRegressor(epsilon=1.35, alpha=1e-4, max_iter=200)
-        reg.fit(X, y)
+        reg = HuberRegressor(epsilon=1.35, alpha=1e-4, max_iter=500)
+        try:
+            reg.fit(X, y)
+        except ValueError:
+            try:
+                reg = HuberRegressor(epsilon=1.35, alpha=1e-4, max_iter=1000, tol=1e-3)
+                reg.fit(X, y)
+            except ValueError:
+                y_med = float(np.median(y))
+                reg = HuberRegressor(epsilon=1.35, alpha=1e-4, max_iter=2000, tol=1e-3)
+                reg.fit(X, (y - y_med) * 1000.0)
+                reg.coef_ = reg.coef_ / 1000.0
+                reg.intercept_ = float(reg.intercept_) / 1000.0 + y_med
         models.append(reg)
 
         preds = reg.predict(X)
@@ -97,8 +110,8 @@ def fit_temperature_models(
         diagnostics["per_mode"][f"mode_{m+1}"] = {
             "coef": [float(c) for c in reg.coef_],
             "intercept": float(reg.intercept_),
-            "residual_std_hz": round(res_std, 5),
-            "r2_score": round(r2, 4),
+            "residual_std_hz": float(res_std),
+            "r2_score": float(r2),
         }
 
     return models, diagnostics, hinge_status
@@ -135,7 +148,7 @@ def calibrate_spectral_tracker_s1(
             "mode_id": mode["mode_id"],
             "band": mode["band"],
             "channel_type": mode.get("channel_type", "az"),
-            "nominal_frequency": round(nom, 4),
+            "nominal_frequency": float(nom),
         })
     step_timings["mode_band_refinement"] = time.perf_counter() - t0
 
@@ -215,9 +228,9 @@ def calibrate_spectral_tracker_s1(
         t_min = max(1.5, float(np.min(train_t)))
     t_max = float(np.max(train_t))
     coverage = {
-        "t_min_c": round(t_min, 1),
-        "t_max_c": round(t_max, 1),
-        "span_c": round(t_max - t_min, 1),
+        "t_min_c": float(t_min),
+        "t_max_c": float(t_max),
+        "span_c": float(t_max - t_min),
         "hinge_fitted": use_hinge,
         "valid_modes": [m["mode_id"] for m in refined_modes],
         "training_samples": len(train_t),
@@ -229,19 +242,33 @@ def calibrate_spectral_tracker_s1(
 
     total_duration = time.perf_counter() - start_time
 
+    temp_models_payload = [
+        {"coef": [float(c) for c in m.coef_], "intercept": float(m.intercept_)}
+        for m in reg_models
+    ]
+    cov_inv_list = cov_inv.tolist()
+    params_hash = hashlib.sha256(
+        json.dumps(
+            {
+                "temperature_models": temp_models_payload,
+                "covariance_inv": cov_inv_list,
+                "operating_threshold": float(operating_threshold),
+            },
+            sort_keys=True,
+        ).encode("utf-8")
+    ).hexdigest()
+
     return {
         "detector_id": "spectral_tracking",
         "refined_modes": refined_modes,
-        "temperature_models": [
-            {"coef": [float(c) for c in m.coef_], "intercept": float(m.intercept_)}
-            for m in reg_models
-        ],
-        "covariance_inv": cov_inv.tolist(),
-        "operating_threshold": round(operating_threshold, 4),
-        "target_far": target_far,
-        "val_far": round(val_far, 4),
+        "temperature_models": temp_models_payload,
+        "covariance_inv": cov_inv_list,
+        "operating_threshold": float(operating_threshold),
+        "target_far": float(target_far),
+        "val_far": float(val_far),
+        "params_hash": params_hash,
         "coverage": coverage,
         "diagnostics": reg_diagnostics,
         "step_timings": step_timings,
-        "total_calibration_time_sec": round(total_duration, 4),
+        "total_calibration_time_sec": float(total_duration),
     }

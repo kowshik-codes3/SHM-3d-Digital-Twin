@@ -1,0 +1,308 @@
+{
+  "db_kw51_lifecycle_candidate": {
+    "candidate_label": "DB kw51_lifecycle (401 recs split)",
+    "changed_val": {
+      "total_recordings": 205,
+      "valid_recordings": 129,
+      "status_breakdown": {
+        "OK": 129,
+        "SENSOR_FAULT_SPIKE": 76
+      },
+      "tau_inst": 16.55813,
+      "tau_ewma": 6.629438,
+      "inst_k1_recall": 0.0775,
+      "inst_k1_alerts": 10,
+      "persistence_k2_recall": 0.0078,
+      "persistence_k2_alerts": 1,
+      "ewma_span20_recall": 1.0,
+      "ewma_span20_alerts": 129,
+      "roc_auc_vs_healthy_val": 0.9379,
+      "per_temperature_bin": [
+        {
+          "bin_c": "[0.0, 5.0)",
+          "n_valid": 6,
+          "inst_k1_recall": 0.1667,
+          "ewma_recall": 1.0
+        },
+        {
+          "bin_c": "[5.0, 10.0)",
+          "n_valid": 17,
+          "inst_k1_recall": 0.1176,
+          "ewma_recall": 1.0
+        },
+        {
+          "bin_c": "[10.0, 15.0)",
+          "n_valid": 72,
+          "inst_k1_recall": 0.0833,
+          "ewma_recall": 1.0
+        },
+        {
+          "bin_c": "[15.0, 20.0)",
+          "n_valid": 32,
+          "inst_k1_recall": 0.0312,
+          "ewma_recall": 1.0
+        },
+        {
+          "bin_c": "[20.0, 25.0)",
+          "n_valid": 2,
+          "inst_k1_recall": 0.0,
+          "ewma_recall": 1.0
+        }
+      ]
+    },
+    "f3_resampling_mds": {
+      "n_valid_base_recordings": 84,
+      "sweep_rows": [
+        {
+          "delta_pct": 0.1,
+          "delta_hz_at_4_06hz": 0.00406,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 80,
+          "raw_resamp_inst_recall": 0.05,
+          "raw_resamp_ewma_recall": 0.0125,
+          "analytical_spectral_inst_recall": 0.0357,
+          "analytical_spectral_ewma_recall": 0.0238
+        },
+        {
+          "delta_pct": 0.25,
+          "delta_hz_at_4_06hz": 0.01015,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 78,
+          "raw_resamp_inst_recall": 0.0513,
+          "raw_resamp_ewma_recall": 0.0,
+          "analytical_spectral_inst_recall": 0.0357,
+          "analytical_spectral_ewma_recall": 0.131
+        },
+        {
+          "delta_pct": 0.5,
+          "delta_hz_at_4_06hz": 0.0203,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 80,
+          "raw_resamp_inst_recall": 0.05,
+          "raw_resamp_ewma_recall": 0.075,
+          "analytical_spectral_inst_recall": 0.0357,
+          "analytical_spectral_ewma_recall": 0.7738
+        },
+        {
+          "delta_pct": 0.77,
+          "delta_hz_at_4_06hz": 0.03126,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 79,
+          "raw_resamp_inst_recall": 0.0886,
+          "raw_resamp_ewma_recall": 0.2658,
+          "analytical_spectral_inst_recall": 0.1905,
+          "analytical_spectral_ewma_recall": 1.0
+        },
+        {
+          "delta_pct": 1.0,
+          "delta_hz_at_4_06hz": 0.0406,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 81,
+          "raw_resamp_inst_recall": 0.1481,
+          "raw_resamp_ewma_recall": 0.6049,
+          "analytical_spectral_inst_recall": 0.4881,
+          "analytical_spectral_ewma_recall": 1.0
+        },
+        {
+          "delta_pct": 2.0,
+          "delta_hz_at_4_06hz": 0.0812,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 78,
+          "raw_resamp_inst_recall": 1.0,
+          "raw_resamp_ewma_recall": 1.0,
+          "analytical_spectral_inst_recall": 1.0,
+          "analytical_spectral_ewma_recall": 1.0
+        },
+        {
+          "delta_pct": 3.0,
+          "delta_hz_at_4_06hz": 0.1218,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 81,
+          "raw_resamp_inst_recall": 1.0,
+          "raw_resamp_ewma_recall": 1.0,
+          "analytical_spectral_inst_recall": 1.0,
+          "analytical_spectral_ewma_recall": 1.0
+        },
+        {
+          "delta_pct": 5.0,
+          "delta_hz_at_4_06hz": 0.203,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 80,
+          "raw_resamp_inst_recall": 1.0,
+          "raw_resamp_ewma_recall": 1.0,
+          "analytical_spectral_inst_recall": 1.0,
+          "analytical_spectral_ewma_recall": 1.0
+        },
+        {
+          "delta_pct": 10.0,
+          "delta_hz_at_4_06hz": 0.406,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 79,
+          "raw_resamp_inst_recall": 0.9747,
+          "raw_resamp_ewma_recall": 1.0,
+          "analytical_spectral_inst_recall": 1.0,
+          "analytical_spectral_ewma_recall": 1.0
+        }
+      ],
+      "mds_80pct_pct": {
+        "raw_resampling_inst_k1": 2.0,
+        "raw_resampling_ewma_span20": 2.0,
+        "analytical_spectral_inst_k1": 2.0,
+        "analytical_spectral_ewma_span20": 0.77
+      }
+    }
+  },
+  "protocol_b_s1_candidate": {
+    "candidate_label": "Protocol B S1 (healthy-train 343 / val 124)",
+    "changed_val": {
+      "total_recordings": 205,
+      "valid_recordings": 129,
+      "status_breakdown": {
+        "OK": 129,
+        "SENSOR_FAULT_SPIKE": 76
+      },
+      "tau_inst": 28.91508,
+      "tau_ewma": 7.082494,
+      "inst_k1_recall": 0.0078,
+      "inst_k1_alerts": 1,
+      "persistence_k2_recall": 0.0,
+      "persistence_k2_alerts": 0,
+      "ewma_span20_recall": 1.0,
+      "ewma_span20_alerts": 129,
+      "roc_auc_vs_healthy_val": 0.9065,
+      "per_temperature_bin": [
+        {
+          "bin_c": "[0.0, 5.0)",
+          "n_valid": 6,
+          "inst_k1_recall": 0.0,
+          "ewma_recall": 1.0
+        },
+        {
+          "bin_c": "[5.0, 10.0)",
+          "n_valid": 17,
+          "inst_k1_recall": 0.0588,
+          "ewma_recall": 1.0
+        },
+        {
+          "bin_c": "[10.0, 15.0)",
+          "n_valid": 72,
+          "inst_k1_recall": 0.0,
+          "ewma_recall": 1.0
+        },
+        {
+          "bin_c": "[15.0, 20.0)",
+          "n_valid": 32,
+          "inst_k1_recall": 0.0,
+          "ewma_recall": 1.0
+        },
+        {
+          "bin_c": "[20.0, 25.0)",
+          "n_valid": 2,
+          "inst_k1_recall": 0.0,
+          "ewma_recall": 1.0
+        }
+      ]
+    },
+    "f3_resampling_mds": {
+      "n_valid_base_recordings": 84,
+      "sweep_rows": [
+        {
+          "delta_pct": 0.1,
+          "delta_hz_at_4_06hz": 0.00406,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 80,
+          "raw_resamp_inst_recall": 0.025,
+          "raw_resamp_ewma_recall": 0.0,
+          "analytical_spectral_inst_recall": 0.0238,
+          "analytical_spectral_ewma_recall": 0.0714
+        },
+        {
+          "delta_pct": 0.25,
+          "delta_hz_at_4_06hz": 0.01015,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 78,
+          "raw_resamp_inst_recall": 0.0256,
+          "raw_resamp_ewma_recall": 0.0,
+          "analytical_spectral_inst_recall": 0.0238,
+          "analytical_spectral_ewma_recall": 0.3095
+        },
+        {
+          "delta_pct": 0.5,
+          "delta_hz_at_4_06hz": 0.0203,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 80,
+          "raw_resamp_inst_recall": 0.025,
+          "raw_resamp_ewma_recall": 0.025,
+          "analytical_spectral_inst_recall": 0.0238,
+          "analytical_spectral_ewma_recall": 0.9762
+        },
+        {
+          "delta_pct": 0.77,
+          "delta_hz_at_4_06hz": 0.03126,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 79,
+          "raw_resamp_inst_recall": 0.0253,
+          "raw_resamp_ewma_recall": 0.038,
+          "analytical_spectral_inst_recall": 0.0357,
+          "analytical_spectral_ewma_recall": 1.0
+        },
+        {
+          "delta_pct": 1.0,
+          "delta_hz_at_4_06hz": 0.0406,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 81,
+          "raw_resamp_inst_recall": 0.0247,
+          "raw_resamp_ewma_recall": 0.2716,
+          "analytical_spectral_inst_recall": 0.131,
+          "analytical_spectral_ewma_recall": 1.0
+        },
+        {
+          "delta_pct": 2.0,
+          "delta_hz_at_4_06hz": 0.0812,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 78,
+          "raw_resamp_inst_recall": 0.641,
+          "raw_resamp_ewma_recall": 1.0,
+          "analytical_spectral_inst_recall": 1.0,
+          "analytical_spectral_ewma_recall": 1.0
+        },
+        {
+          "delta_pct": 3.0,
+          "delta_hz_at_4_06hz": 0.1218,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 81,
+          "raw_resamp_inst_recall": 1.0,
+          "raw_resamp_ewma_recall": 1.0,
+          "analytical_spectral_inst_recall": 1.0,
+          "analytical_spectral_ewma_recall": 1.0
+        },
+        {
+          "delta_pct": 5.0,
+          "delta_hz_at_4_06hz": 0.203,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 80,
+          "raw_resamp_inst_recall": 1.0,
+          "raw_resamp_ewma_recall": 1.0,
+          "analytical_spectral_inst_recall": 1.0,
+          "analytical_spectral_ewma_recall": 1.0
+        },
+        {
+          "delta_pct": 10.0,
+          "delta_hz_at_4_06hz": 0.406,
+          "n_base_valid": 84,
+          "n_resampled_extracted": 79,
+          "raw_resamp_inst_recall": 0.9747,
+          "raw_resamp_ewma_recall": 1.0,
+          "analytical_spectral_inst_recall": 1.0,
+          "analytical_spectral_ewma_recall": 1.0
+        }
+      ],
+      "mds_80pct_pct": {
+        "raw_resampling_inst_k1": 3.0,
+        "raw_resampling_ewma_span20": 2.0,
+        "analytical_spectral_inst_k1": 2.0,
+        "analytical_spectral_ewma_span20": 0.5
+      }
+    }
+  }
+}

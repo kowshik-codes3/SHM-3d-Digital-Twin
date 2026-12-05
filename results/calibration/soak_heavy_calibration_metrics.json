@@ -7,30 +7,43 @@
     "logical_cores": 12,
     "total_ram_gb": 7.2
   },
-  "nominal_duration_sec": 30.0,
-  "measured_duration_sec": 30.86,
+  "process": {
+    "pid": 7096,
+    "name": "python.exe",
+    "cmdline": "C:\\Users\\gvair\\AppData\\Local\\Programs\\Python\\Python311\\python.exe scripts/run_soak_with_heavy_calibration_3600s.py --duration 3600.0 --fps 5.0",
+    "architecture_note": "RSS measures this Python ingestion + thread-offloaded calibration + TimeseriesWriter process. TimescaleDB runs out-of-process in Docker container shm-timescaledb."
+  },
+  "nominal_duration_sec": 3600.0,
+  "measured_duration_sec": 3600.2,
+  "total_wall_with_drain_sec": 3600.3,
   "nominal_frames_per_sec": 5.0,
-  "effective_frames_per_sec": 4.8608,
-  "rate_error_pct": -2.7836,
+  "effective_frames_per_sec": 5.0,
+  "rate_error_pct": -0.0001,
   "rate_tolerance_pct": 2.0,
-  "rate_status": "FAIL",
-  "total_frames_emitted": 150,
-  "background_calibrations_completed": 29,
+  "rate_status": "PASS",
+  "total_frames_emitted": 18001,
+  "background_calibrations_completed": 4825,
   "cpu": {
-    "mean_pct": 83.9,
-    "p95_pct": 87.8,
-    "max_pct": 88.2
+    "mean_pct": 19.6,
+    "p95_pct": 27.2,
+    "max_pct": 40.7,
+    "process_mean_pct": 80.9,
+    "process_p95_pct": 84.0,
+    "process_max_pct": 87.0
   },
   "memory_rss_mb": {
-    "start": 334.0,
-    "end": 123.62,
-    "steady_state_slope_mb_per_hr": 0.0,
-    "steady_state_slope_stderr_mb_per_hr": 0.0,
+    "start": 344.25,
+    "peak": 419.82,
+    "end": 53.45,
+    "steady_state_slope_mb_per_hr": -0.597,
+    "steady_state_slope_stderr_mb_per_hr": 0.4529,
     "confidence_interval_95": [
-      0.0,
-      0.0
+      -1.4846,
+      0.2906
     ],
     "stable": true
   },
-  "timeseries_samples": 2
+  "timeseries_samples": 359,
+  "timeseries_file": "results/calibration/soak_heavy_calibration_timeseries.json",
+  "rss_plot_file": "results/calibration/soak_heavy_calibration_rss_3600s.png"
 }

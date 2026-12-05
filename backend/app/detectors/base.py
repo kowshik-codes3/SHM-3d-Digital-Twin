@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 class DetectorState(str, Enum):
     """Standardized operating states for anomaly detectors."""
     NORMAL = "NORMAL"
+    TRANSIENT_LOAD = "TRANSIENT_LOAD"
     WARNING = "WARNING"
     CRITICAL = "CRITICAL"
     SENSOR_FAULT = "SENSOR_FAULT"

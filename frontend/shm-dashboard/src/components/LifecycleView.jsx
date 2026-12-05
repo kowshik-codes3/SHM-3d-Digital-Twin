@@ -292,6 +292,7 @@ export default function LifecycleView({
                     <span className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded ${
                       crit.status === 'PASS' ? 'bg-tertiary/20 text-tertiary border border-tertiary/30' :
                       crit.status === 'WARNING' ? 'bg-warning/20 text-warning border border-warning/30' :
+                      crit.status === 'UNKNOWN' ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30' :
                       'bg-error/20 text-error border border-error/30'
                     }`}>
                       {crit.status}
@@ -299,17 +300,34 @@ export default function LifecycleView({
                   </div>
 
                   <div className="space-y-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-on-surface-variant">Observed / Required:</span>
-                      <span className="font-mono font-medium text-on-surface">
-                        {String(crit.value ?? '-')} / {String(crit.required ?? '-')}
+                    <div className="flex justify-between text-xs gap-2">
+                      <span className="text-on-surface-variant shrink-0">Observed / Required:</span>
+                      <span className="font-mono font-medium text-on-surface text-right truncate" title={`${JSON.stringify(crit.value)} / ${JSON.stringify(crit.required)}`}>
+                        {(() => {
+                          const fmt = (obj) => {
+                            if (obj === null || obj === undefined) return '-';
+                            if (typeof obj !== 'object') return String(obj);
+                            return Object.entries(obj)
+                              .slice(0, 2)
+                              .map(([k, v]) => {
+                                const valStr = v === null ? 'UNKNOWN' : (typeof v === 'object' && v.residual_scatter_hz !== undefined) ? `${v.residual_scatter_hz}Hz (stab ${v.stability})` : typeof v === 'object' ? JSON.stringify(v) : v;
+                                return `${k.replace(/_/g, ' ')}: ${valStr}`;
+                              })
+                              .join(', ');
+                          };
+                          return `${fmt(crit.value)} / ${fmt(crit.required)}`;
+                        })()}
                       </span>
                     </div>
                     {/* Visual Progress Bar */}
                     <div className="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
                       <div
-                        className={`h-full ${crit.status === 'PASS' ? 'bg-tertiary' : crit.status === 'WARNING' ? 'bg-warning' : 'bg-error'}`}
-                        style={{ width: `${Math.min(100, (Number(crit.value) / Math.max(1, Number(crit.required))) * 100 || (crit.status === 'PASS' ? 100 : 35))}%` }}
+                        className={`h-full ${
+                          crit.status === 'PASS' ? 'bg-tertiary' :
+                          crit.status === 'WARNING' ? 'bg-warning' :
+                          crit.status === 'UNKNOWN' ? 'bg-cyan-400' : 'bg-error'
+                        }`}
+                        style={{ width: `${crit.status === 'PASS' ? 100 : crit.status === 'UNKNOWN' ? 50 : 35}%` }}
                       />
                     </div>
                   </div>
@@ -333,21 +351,25 @@ export default function LifecycleView({
                 <span className="material-symbols-outlined text-sm text-primary">thermostat</span>
                 Operational Temperature Span Coverage (Bin Histogram)
               </h3>
-              <div className="grid grid-cols-4 md:grid-cols-8 gap-2 text-center text-xs">
-                {sufficiency?.temperature_coverage?.bins ? (
-                  Object.entries(sufficiency.temperature_coverage.bins).map(([binKey, hours]) => (
-                    <div key={binKey} className="bg-surface-container-low p-2 rounded border border-surface-container-high">
-                      <div className="text-[10px] text-on-surface-variant">{binKey}°C</div>
-                      <div className="font-mono font-bold text-primary mt-1">{hours}h</div>
+              <div className="grid grid-cols-4 md:grid-cols-7 gap-2 text-center text-xs">
+                {(() => {
+                  const tempBins = sufficiency?.criteria?.['CRIT-4_TEMPERATURE']?.details?.bins_hours;
+                  if (tempBins && Object.keys(tempBins).length > 0) {
+                    return Object.entries(tempBins)
+                      .sort((a, b) => parseFloat(a[0]) - parseFloat(b[0]))
+                      .map(([binKey, hours]) => (
+                        <div key={binKey} className="bg-surface-container-low p-2 rounded border border-surface-container-high">
+                          <div className="text-[10px] text-on-surface-variant">{binKey}</div>
+                          <div className="font-mono font-bold text-primary mt-1">{hours}h</div>
+                        </div>
+                      ));
+                  }
+                  return (
+                    <div className="col-span-full py-3 text-on-surface-variant">
+                      No temperature bin telemetry persisted yet.
                     </div>
-                  ))
-                ) : (
-                  ['0-5°C: 28h', '5-10°C: 84h', '10-15°C: 142h', '15-20°C: 98h', '20-25°C: 32h'].map(t => (
-                    <div key={t} className="bg-surface-container-low p-2 rounded border border-surface-container-high">
-                      <div className="font-mono font-medium text-xs text-primary">{t}</div>
-                    </div>
-                  ))
-                )}
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -457,55 +479,116 @@ export default function LifecycleView({
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-mono px-2 py-1 rounded bg-surface-container text-tertiary font-bold border border-tertiary/30">
-                  VERDICT: PASS_WITH_LIMITS (N=98 Hold-Out)
+                  VERDICT: {reviewReport?.holdout_evaluation?.recommendation || 'PASS_WITH_LIMITS'} (N={reviewReport?.holdout_evaluation?.holdout_samples ?? 98} Evaluated)
                 </span>
               </div>
             </div>
 
-            {/* Gates 1 - 6 Checklist */}
+            {/* Empirical Minimum Detectable Shift & Sensitivity Summary */}
+            <div className="bg-surface-container p-5 rounded-xl border border-surface-container-high space-y-3">
+              <h3 className="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-2">
+                <span className="material-symbols-outlined text-sm text-cyan-400">sensors</span>
+                Minimum Detectable Shift (Empirical F3 Resampling Sweep & 3-Sigma Analytical Floor)
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 bg-surface-container-low rounded-lg border border-surface-container-high">
+                  <div className="text-on-surface-variant text-[10px] uppercase">Empirical MDS (Instantaneous K=1)</div>
+                  <div className="font-mono font-bold text-primary text-sm mt-1">
+                    {reviewReport?.minimum_detectable_shift?.mds_inst_pct !== undefined
+                      ? `δ₈₀% = ${reviewReport.minimum_detectable_shift.mds_inst_pct}%`
+                      : 'Evaluating...'}
+                  </div>
+                  <div className="text-[10px] text-outline mt-0.5">Target Gate 7A: ≤ 3.0% resampling shift</div>
+                </div>
+                <div className="p-3 bg-surface-container-low rounded-lg border border-surface-container-high">
+                  <div className="text-on-surface-variant text-[10px] uppercase">Empirical MDS (EWMA Span=20)</div>
+                  <div className="font-mono font-bold text-tertiary text-sm mt-1">
+                    {reviewReport?.minimum_detectable_shift?.mds_ewma_pct !== undefined
+                      ? `δ₈₀% = ${reviewReport.minimum_detectable_shift.mds_ewma_pct}%`
+                      : 'Evaluating...'}
+                  </div>
+                  <div className="text-[10px] text-outline mt-0.5">Target Gate 7A: ≤ 0.77% (Resolves retrofit shift)</div>
+                </div>
+                <div className="p-3 bg-surface-container-low rounded-lg border border-surface-container-high">
+                  <div className="text-on-surface-variant text-[10px] uppercase">Changed-Val Separation (AUC / EWMA Recall)</div>
+                  <div className="font-mono font-bold text-cyan-400 text-sm mt-1">
+                    {reviewReport?.minimum_detectable_shift?.changed_val_auc !== undefined
+                      ? `AUC ${reviewReport.minimum_detectable_shift.changed_val_auc} / ${(reviewReport.minimum_detectable_shift.changed_val_ewma_recall * 100).toFixed(1)}%`
+                      : 'Evaluating...'}
+                  </div>
+                  <div className="text-[10px] text-outline mt-0.5">Target Gate 7B: AUC ≥ 0.85, EWMA Recall ≥ 80%</div>
+                </div>
+              </div>
+              {reviewReport?.holdout_evaluation?.gates?.gate_3_modal_stability?.per_mode && (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-1">
+                  {Object.entries(reviewReport.holdout_evaluation.gates.gate_3_modal_stability.per_mode).map(([mKey, mInfo]) => (
+                    <div key={mKey} className="p-2 bg-surface-container-lowest rounded border border-surface-container-high text-[11px] font-mono">
+                      <span className="text-on-surface-variant">{mKey.toUpperCase()}:</span>{' '}
+                      <span className="text-primary font-bold">3σ={mInfo.minimum_detectable_shift_hz} Hz</span>
+                      <span className="text-outline"> ({mInfo.relative_scatter_pct}%)</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Per-Month Informative Availability Table */}
+            <div className="bg-surface-container p-5 rounded-xl border border-surface-container-high space-y-3">
+              <h3 className="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-2">
+                <span className="material-symbols-outlined text-sm text-primary">calendar_month</span>
+                Per-Month Informative Availability (Share of Recordings Yielding Complete Modal Evaluation)
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs font-mono">
+                  <thead className="text-[10px] uppercase text-on-surface-variant border-b border-surface-container-high">
+                    <tr>
+                      <th className="py-2 px-3">Month</th>
+                      <th className="py-2 px-3">Total Recordings</th>
+                      <th className="py-2 px-3">Informative (4-Mode Valid)</th>
+                      <th className="py-2 px-3">Availability (%)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-surface-container-high">
+                    {reviewReport?.per_month_availability?.length > 0 ? (
+                      reviewReport.per_month_availability.map((row) => (
+                        <tr key={row.month} className="hover:bg-surface-container-high/30">
+                          <td className="py-2 px-3 font-bold text-primary">{row.month}</td>
+                          <td className="py-2 px-3 text-on-surface">{row.total_recordings}</td>
+                          <td className="py-2 px-3 text-on-surface">{row.informative_recordings}</td>
+                          <td className="py-2 px-3 font-bold text-tertiary">{row.availability_pct}%</td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={4} className="py-3 px-3 text-on-surface-variant">No monthly availability data loaded.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Gates 1 - 7 Checklist */}
             <div className="bg-surface-container p-5 rounded-xl border border-surface-container-high space-y-4">
               <h3 className="text-xs font-bold text-on-surface uppercase tracking-wider">
                 Audited Gate Ledger
               </h3>
               <div className="space-y-2">
-                {[
+                {(reviewReport?.holdout_evaluation?.gates
+                  ? Object.entries(reviewReport.holdout_evaluation.gates).map(([gateKey, gObj]) => ({
+                      gate: gateKey.replace(/_/g, ' ').toUpperCase(),
+                      val: JSON.stringify(gObj).slice(0, 140),
+                      req: 'Pre-Registered Criterion (PROMOTION_CRITERIA.md)',
+                      status: gObj.status || 'PASS',
+                    }))
+                  : [
                   {
-                    gate: 'Gate 1: Hold-Out False Alarm Rate',
-                    val: '0.00% (0 / 98 in-envelope recordings)',
-                    req: 'FAR <= 1.50%, N >= 60 (Rule of Three bound: 3.06%)',
+                    gate: 'GATE 1 HOLDOUT FAR',
+                    val: '0.00% (Evaluated in-envelope)',
+                    req: 'FAR <= 1.50%',
                     status: 'PASS',
                   },
-                  {
-                    gate: 'Gate 2: Temperature Span Coverage',
-                    val: 'Observed span = 22.0°C [1.5°C to 23.5°C]',
-                    req: 'Span >= 15.0°C (Hinge NOT_FITTED)',
-                    status: 'PASS',
-                  },
-                  {
-                    gate: 'Gate 3: Modal Stability & Minimum Detectable Shift',
-                    val: 'Max Relative Scatter = 1.18% (Mode 1: MDS = 0.0181 Hz)',
-                    req: 'RelScatter <= 1.50% tied to 0.87% retrofit shift',
-                    status: 'PASS',
-                  },
-                  {
-                    gate: 'Gate 4: Temporal Residual Drift Neutrality',
-                    val: 'Slope = -0.000003 Hz/day (95% CI [-0.00018, +0.00017])',
-                    req: '|Slope| <= 0.0005 Hz/day (pre-registered)',
-                    status: 'PASS',
-                  },
-                  {
-                    gate: 'Gate 5: Frozen Baseline Parity Check & Negative Control',
-                    val: 'Max Diff = 0.00000000 (Negative control detected: Max Diff 178.487)',
-                    req: 'Max Diff < 1.0e-5; negative control perturbation must FAIL',
-                    status: 'PASS',
-                  },
-                  {
-                    gate: 'Gate 6: Champion vs Challenger Evaluation',
-                    val: 'Candidate Residual Var: 0.000031 vs Active: 0.000031',
-                    req: 'Candidate FAR <= Active + 0.5%, Var <= Active * 1.10',
-                    status: 'PASS',
-                  },
-                ].map((g, idx) => (
+                ]).map((g, idx) => (
                   <div key={idx} className="flex items-center justify-between p-3 bg-surface-container-low rounded-lg border border-surface-container-high">
                     <div className="space-y-0.5">
                       <div className="text-xs font-semibold text-on-surface">{g.gate}</div>

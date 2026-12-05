@@ -1,0 +1,859 @@
+{
+  "db_state": {
+    "spectral_estimates_rows": 1604,
+    "complete_4mode_recordings": 401,
+    "raw_chunks_rows": 0,
+    "quality_blocks_rows": 0,
+    "sql_fetch_latencies_ms": [
+      164.248,
+      8.977,
+      9.362,
+      10.889,
+      9.346
+    ],
+    "sql_fetch_median_ms": 9.362
+  },
+  "canonical_holdout_definition": {
+    "definition": "Last 15% chronologically of Oct 10, 2018 - Jan 31, 2019 ingested corpus (98 raw recordings of 652 total).",
+    "reconciliation_of_n60_n91_n98": [
+      {
+        "sample_count": 98,
+        "origin": "15% chronological holdout of full 652 Oct 2018 - Jan 2019 H5 recordings (total ingested target).",
+        "in_envelope_valid": 31
+      },
+      {
+        "sample_count": 91,
+        "origin": "Valid S1/Production recordings in Jan 2019 healthy-test-cold (185 total -> 122 prod valid -> 91 in [1.5, 23.5] C).",
+        "in_envelope_valid": 91
+      },
+      {
+        "sample_count": 60,
+        "origin": "15% chronological holdout of the 401 complete 4-mode spectral_estimates rows persisted in PostgreSQL kw51_lifecycle (401 -> 280 train, 61 val, 60 holdout).",
+        "in_envelope_valid": 60
+      }
+    ]
+  },
+  "h5_canonical_holdout_98": {
+    "funnel": {
+      "total": 98,
+      "transient_load_gated": 34,
+      "missing_peak_gated": 3,
+      "other_fault": 0,
+      "valid_all_temps": 61,
+      "out_of_envelope": 30,
+      "in_envelope_evaluated": 31
+    },
+    "in_envelope_evaluation": {
+      "holdout_samples": 31,
+      "holdout_samples_total": 31,
+      "holdout_far": 0.0,
+      "drift_slope": -6.9e-05,
+      "drift_slope_unit": "Hz/day",
+      "drift_p_value": 0.75,
+      "residual_mean": -0.00444,
+      "residual_std": 0.01262,
+      "gates": {
+        "gate_1_holdout_far": {
+          "status": "PASS",
+          "value": 0.0,
+          "threshold": 0.015,
+          "holdout_samples": 31,
+          "holdout_samples_total": 31,
+          "out_of_envelope_excluded": 0,
+          "rule_of_three_95pct_upper_bound": 0.0968,
+          "power_status": "INSUFFICIENT"
+        },
+        "gate_2_temperature_coverage": {
+          "status": "PASS",
+          "value": 22.0,
+          "threshold": 15.0
+        },
+        "gate_3_modal_stability": {
+          "status": "PASS",
+          "modes_count": 4,
+          "scatter_limit": 0.015,
+          "per_mode": {
+            "mode_1": {
+              "nominal_hz": 0.5123,
+              "residual_std_hz": 0.0062,
+              "relative_scatter": 0.0121,
+              "relative_scatter_pct": 1.21,
+              "minimum_detectable_shift_hz": 0.01859,
+              "stable": true
+            },
+            "mode_2": {
+              "nominal_hz": 1.2423,
+              "residual_std_hz": 0.01204,
+              "relative_scatter": 0.0097,
+              "relative_scatter_pct": 0.97,
+              "minimum_detectable_shift_hz": 0.03613,
+              "stable": true
+            },
+            "mode_3": {
+              "nominal_hz": 1.8972,
+              "residual_std_hz": 0.00734,
+              "relative_scatter": 0.0039,
+              "relative_scatter_pct": 0.39,
+              "minimum_detectable_shift_hz": 0.02202,
+              "stable": true
+            },
+            "mode_4": {
+              "nominal_hz": 2.4753,
+              "residual_std_hz": 0.02852,
+              "relative_scatter": 0.0115,
+              "relative_scatter_pct": 1.15,
+              "minimum_detectable_shift_hz": 0.08557,
+              "stable": true
+            }
+          }
+        },
+        "gate_4_drift_neutrality": {
+          "status": "PASS",
+          "slope": -6.9e-05,
+          "slope_unit": "Hz/day",
+          "time_source": "timestamps",
+          "slope_limit": 0.0005,
+          "ci_95": [
+            -0.00051,
+            0.000371
+          ],
+          "std_err": 0.000216,
+          "p_value_legacy": 0.75
+        },
+        "gate_5_frozen_parity": {
+          "status": "PASS",
+          "negative_control_tested": false,
+          "max_diff": 0.0,
+          "mean_diff": 0.0,
+          "tolerance": 1e-05
+        }
+      },
+      "minimum_detectable_shift": {
+        "per_mode_3sigma_hz": {
+          "mode_1": 0.01859,
+          "mode_2": 0.03613,
+          "mode_3": 0.02202,
+          "mode_4": 0.08557
+        }
+      },
+      "recommendation": "PASS_WITH_LIMITS",
+      "champion_comparison": null
+    },
+    "all_valid_evaluation": {
+      "holdout_samples": 31,
+      "holdout_samples_total": 61,
+      "holdout_far": 0.0,
+      "drift_slope": -0.000124,
+      "drift_slope_unit": "Hz/day",
+      "drift_p_value": 0.6438,
+      "residual_mean": 0.00208,
+      "residual_std": 0.01662,
+      "gates": {
+        "gate_1_holdout_far": {
+          "status": "PASS",
+          "value": 0.0,
+          "threshold": 0.015,
+          "holdout_samples": 31,
+          "holdout_samples_total": 61,
+          "out_of_envelope_excluded": 30,
+          "rule_of_three_95pct_upper_bound": 0.0968,
+          "power_status": "INSUFFICIENT"
+        },
+        "gate_2_temperature_coverage": {
+          "status": "PASS",
+          "value": 22.0,
+          "threshold": 15.0
+        },
+        "gate_3_modal_stability": {
+          "status": "PASS",
+          "modes_count": 4,
+          "scatter_limit": 0.015,
+          "per_mode": {
+            "mode_1": {
+              "nominal_hz": 0.5123,
+              "residual_std_hz": 0.0062,
+              "relative_scatter": 0.0121,
+              "relative_scatter_pct": 1.21,
+              "minimum_detectable_shift_hz": 0.01859,
+              "stable": true
+            },
+            "mode_2": {
+              "nominal_hz": 1.2423,
+              "residual_std_hz": 0.01204,
+              "relative_scatter": 0.0097,
+              "relative_scatter_pct": 0.97,
+              "minimum_detectable_shift_hz": 0.03613,
+              "stable": true
+            },
+            "mode_3": {
+              "nominal_hz": 1.8972,
+              "residual_std_hz": 0.00734,
+              "relative_scatter": 0.0039,
+              "relative_scatter_pct": 0.39,
+              "minimum_detectable_shift_hz": 0.02202,
+              "stable": true
+            },
+            "mode_4": {
+              "nominal_hz": 2.4753,
+              "residual_std_hz": 0.02852,
+              "relative_scatter": 0.0115,
+              "relative_scatter_pct": 1.15,
+              "minimum_detectable_shift_hz": 0.08557,
+              "stable": true
+            }
+          }
+        },
+        "gate_4_drift_neutrality": {
+          "status": "PASS",
+          "slope": -0.000124,
+          "slope_unit": "Hz/day",
+          "time_source": "timestamps",
+          "slope_limit": 0.0005,
+          "ci_95": [
+            -0.000657,
+            0.000409
+          ],
+          "std_err": 0.000266,
+          "p_value_legacy": 0.6438
+        },
+        "gate_5_frozen_parity": {
+          "status": "PASS",
+          "negative_control_tested": false,
+          "max_diff": 0.0,
+          "mean_diff": 0.0,
+          "tolerance": 1e-05
+        }
+      },
+      "minimum_detectable_shift": {
+        "per_mode_3sigma_hz": {
+          "mode_1": 0.01859,
+          "mode_2": 0.03613,
+          "mode_3": 0.02202,
+          "mode_4": 0.08557
+        }
+      },
+      "recommendation": "PASS_WITH_LIMITS",
+      "champion_comparison": null
+    },
+    "cross_split_comparison_vs_protocol_b": {
+      "holdout_samples": 31,
+      "holdout_samples_total": 31,
+      "holdout_far": 0.0,
+      "drift_slope": -6.9e-05,
+      "drift_slope_unit": "Hz/day",
+      "drift_p_value": 0.75,
+      "residual_mean": -0.00444,
+      "residual_std": 0.01262,
+      "gates": {
+        "gate_1_holdout_far": {
+          "status": "PASS",
+          "value": 0.0,
+          "threshold": 0.015,
+          "holdout_samples": 31,
+          "holdout_samples_total": 31,
+          "out_of_envelope_excluded": 0,
+          "rule_of_three_95pct_upper_bound": 0.0968,
+          "power_status": "INSUFFICIENT"
+        },
+        "gate_2_temperature_coverage": {
+          "status": "PASS",
+          "value": 22.0,
+          "threshold": 15.0
+        },
+        "gate_3_modal_stability": {
+          "status": "PASS",
+          "modes_count": 4,
+          "scatter_limit": 0.015,
+          "per_mode": {
+            "mode_1": {
+              "nominal_hz": 0.5123,
+              "residual_std_hz": 0.0062,
+              "relative_scatter": 0.0121,
+              "relative_scatter_pct": 1.21,
+              "minimum_detectable_shift_hz": 0.01859,
+              "stable": true
+            },
+            "mode_2": {
+              "nominal_hz": 1.2423,
+              "residual_std_hz": 0.01204,
+              "relative_scatter": 0.0097,
+              "relative_scatter_pct": 0.97,
+              "minimum_detectable_shift_hz": 0.03613,
+              "stable": true
+            },
+            "mode_3": {
+              "nominal_hz": 1.8972,
+              "residual_std_hz": 0.00734,
+              "relative_scatter": 0.0039,
+              "relative_scatter_pct": 0.39,
+              "minimum_detectable_shift_hz": 0.02202,
+              "stable": true
+            },
+            "mode_4": {
+              "nominal_hz": 2.4753,
+              "residual_std_hz": 0.02852,
+              "relative_scatter": 0.0115,
+              "relative_scatter_pct": 1.15,
+              "minimum_detectable_shift_hz": 0.08557,
+              "stable": true
+            }
+          }
+        },
+        "gate_4_drift_neutrality": {
+          "status": "PASS",
+          "slope": -6.9e-05,
+          "slope_unit": "Hz/day",
+          "time_source": "timestamps",
+          "slope_limit": 0.0005,
+          "ci_95": [
+            -0.00051,
+            0.000371
+          ],
+          "std_err": 0.000216,
+          "p_value_legacy": 0.75
+        },
+        "gate_5_frozen_parity": {
+          "status": "FAIL",
+          "negative_control_tested": false,
+          "max_diff": 1.657915802473065,
+          "mean_diff": 0.6607335959684492,
+          "tolerance": 1e-05
+        }
+      },
+      "minimum_detectable_shift": {
+        "per_mode_3sigma_hz": {
+          "mode_1": 0.01859,
+          "mode_2": 0.03613,
+          "mode_3": 0.02202,
+          "mode_4": 0.08557
+        }
+      },
+      "recommendation": "REJECT",
+      "champion_comparison": null
+    },
+    "negative_control_evaluation": {
+      "holdout_samples": 31,
+      "holdout_samples_total": 31,
+      "holdout_far": 0.0,
+      "drift_slope": -6.9e-05,
+      "drift_slope_unit": "Hz/day",
+      "drift_p_value": 0.75,
+      "residual_mean": -0.00444,
+      "residual_std": 0.01262,
+      "gates": {
+        "gate_1_holdout_far": {
+          "status": "PASS",
+          "value": 0.0,
+          "threshold": 0.015,
+          "holdout_samples": 31,
+          "holdout_samples_total": 31,
+          "out_of_envelope_excluded": 0,
+          "rule_of_three_95pct_upper_bound": 0.0968,
+          "power_status": "INSUFFICIENT"
+        },
+        "gate_2_temperature_coverage": {
+          "status": "PASS",
+          "value": 22.0,
+          "threshold": 15.0
+        },
+        "gate_3_modal_stability": {
+          "status": "PASS",
+          "modes_count": 4,
+          "scatter_limit": 0.015,
+          "per_mode": {
+            "mode_1": {
+              "nominal_hz": 0.5123,
+              "residual_std_hz": 0.0062,
+              "relative_scatter": 0.0121,
+              "relative_scatter_pct": 1.21,
+              "minimum_detectable_shift_hz": 0.01859,
+              "stable": true
+            },
+            "mode_2": {
+              "nominal_hz": 1.2423,
+              "residual_std_hz": 0.01204,
+              "relative_scatter": 0.0097,
+              "relative_scatter_pct": 0.97,
+              "minimum_detectable_shift_hz": 0.03613,
+              "stable": true
+            },
+            "mode_3": {
+              "nominal_hz": 1.8972,
+              "residual_std_hz": 0.00734,
+              "relative_scatter": 0.0039,
+              "relative_scatter_pct": 0.39,
+              "minimum_detectable_shift_hz": 0.02202,
+              "stable": true
+            },
+            "mode_4": {
+              "nominal_hz": 2.4753,
+              "residual_std_hz": 0.02852,
+              "relative_scatter": 0.0115,
+              "relative_scatter_pct": 1.15,
+              "minimum_detectable_shift_hz": 0.08557,
+              "stable": true
+            }
+          }
+        },
+        "gate_4_drift_neutrality": {
+          "status": "PASS",
+          "slope": -6.9e-05,
+          "slope_unit": "Hz/day",
+          "time_source": "timestamps",
+          "slope_limit": 0.0005,
+          "ci_95": [
+            -0.00051,
+            0.000371
+          ],
+          "std_err": 0.000216,
+          "p_value_legacy": 0.75
+        },
+        "gate_5_frozen_parity": {
+          "status": "FAIL",
+          "negative_control_tested": true,
+          "perturbation_detected": true,
+          "max_diff": 143.8401152288569,
+          "mean_diff": 54.96273728872392,
+          "tolerance": 1e-05,
+          "note": "Negative control perturbation correctly triggered Gate 5 failure."
+        }
+      },
+      "minimum_detectable_shift": {
+        "per_mode_3sigma_hz": {
+          "mode_1": 0.01859,
+          "mode_2": 0.03613,
+          "mode_3": 0.02202,
+          "mode_4": 0.08557
+        }
+      },
+      "recommendation": "REJECT",
+      "champion_comparison": null
+    },
+    "all_98_far_breakdown": {
+      "in_envelope_far": "0/31 (0.00%)",
+      "all_valid_far": "0/31 (0.00%)",
+      "conservative_flag_all_98": "67/98"
+    }
+  },
+  "protocol_b_same_baseline_parity": {
+    "holdout_samples": 91,
+    "holdout_samples_total": 122,
+    "holdout_far": 0.0,
+    "drift_slope": 0.000124,
+    "drift_slope_unit": "Hz/day",
+    "drift_p_value": 0.1849,
+    "residual_mean": -0.0007,
+    "residual_std": 0.01665,
+    "gates": {
+      "gate_1_holdout_far": {
+        "status": "PASS",
+        "value": 0.0,
+        "threshold": 0.015,
+        "holdout_samples": 91,
+        "holdout_samples_total": 122,
+        "out_of_envelope_excluded": 31,
+        "rule_of_three_95pct_upper_bound": 0.033,
+        "power_status": "LIMITED"
+      },
+      "gate_2_temperature_coverage": {
+        "status": "PASS",
+        "value": 22.0,
+        "threshold": 15.0
+      },
+      "gate_3_modal_stability": {
+        "status": "PASS",
+        "modes_count": 4,
+        "scatter_limit": 0.015,
+        "per_mode": {
+          "mode_1": {
+            "nominal_hz": 0.5119,
+            "residual_std_hz": 0.00662,
+            "relative_scatter": 0.0129,
+            "relative_scatter_pct": 1.29,
+            "minimum_detectable_shift_hz": 0.01987,
+            "stable": true
+          },
+          "mode_2": {
+            "nominal_hz": 1.2413,
+            "residual_std_hz": 0.01355,
+            "relative_scatter": 0.0109,
+            "relative_scatter_pct": 1.09,
+            "minimum_detectable_shift_hz": 0.04065,
+            "stable": true
+          },
+          "mode_3": {
+            "nominal_hz": 1.899,
+            "residual_std_hz": 0.0072,
+            "relative_scatter": 0.0038,
+            "relative_scatter_pct": 0.38,
+            "minimum_detectable_shift_hz": 0.02159,
+            "stable": true
+          },
+          "mode_4": {
+            "nominal_hz": 2.4763,
+            "residual_std_hz": 0.02925,
+            "relative_scatter": 0.0118,
+            "relative_scatter_pct": 1.18,
+            "minimum_detectable_shift_hz": 0.08776,
+            "stable": true
+          }
+        }
+      },
+      "gate_4_drift_neutrality": {
+        "status": "PASS",
+        "slope": 0.000124,
+        "slope_unit": "Hz/day",
+        "time_source": "timestamps",
+        "slope_limit": 0.0005,
+        "ci_95": [
+          -6e-05,
+          0.000309
+        ],
+        "std_err": 9.3e-05,
+        "p_value_legacy": 0.1849
+      },
+      "gate_5_frozen_parity": {
+        "status": "FAIL",
+        "negative_control_tested": false,
+        "max_diff": 19.51978259177917,
+        "mean_diff": 0.86162251200574,
+        "tolerance": 1e-05
+      }
+    },
+    "minimum_detectable_shift": {
+      "per_mode_3sigma_hz": {
+        "mode_1": 0.01987,
+        "mode_2": 0.04065,
+        "mode_3": 0.02159,
+        "mode_4": 0.08776
+      }
+    },
+    "recommendation": "REJECT",
+    "champion_comparison": null
+  },
+  "db_kw51_lifecycle_holdout_60": {
+    "holdout_samples": 31,
+    "holdout_samples_total": 61,
+    "holdout_far": 0.0,
+    "drift_slope": -0.000124,
+    "drift_slope_unit": "Hz/day",
+    "drift_p_value": 0.6439,
+    "residual_mean": 0.00203,
+    "residual_std": 0.01668,
+    "gates": {
+      "gate_1_holdout_far": {
+        "status": "PASS",
+        "value": 0.0,
+        "threshold": 0.015,
+        "holdout_samples": 31,
+        "holdout_samples_total": 61,
+        "out_of_envelope_excluded": 30,
+        "rule_of_three_95pct_upper_bound": 0.0968,
+        "power_status": "INSUFFICIENT"
+      },
+      "gate_2_temperature_coverage": {
+        "status": "PASS",
+        "value": 22.0,
+        "threshold": 15.0
+      },
+      "gate_3_modal_stability": {
+        "status": "PASS",
+        "modes_count": 4,
+        "scatter_limit": 0.015,
+        "per_mode": {
+          "mode_1": {
+            "nominal_hz": 0.5122,
+            "residual_std_hz": 0.0065,
+            "relative_scatter": 0.0127,
+            "relative_scatter_pct": 1.27,
+            "minimum_detectable_shift_hz": 0.01949,
+            "stable": true
+          },
+          "mode_2": {
+            "nominal_hz": 1.2425,
+            "residual_std_hz": 0.01213,
+            "relative_scatter": 0.0098,
+            "relative_scatter_pct": 0.98,
+            "minimum_detectable_shift_hz": 0.03639,
+            "stable": true
+          },
+          "mode_3": {
+            "nominal_hz": 1.897,
+            "residual_std_hz": 0.00737,
+            "relative_scatter": 0.0039,
+            "relative_scatter_pct": 0.39,
+            "minimum_detectable_shift_hz": 0.02211,
+            "stable": true
+          },
+          "mode_4": {
+            "nominal_hz": 2.4756,
+            "residual_std_hz": 0.02859,
+            "relative_scatter": 0.0115,
+            "relative_scatter_pct": 1.15,
+            "minimum_detectable_shift_hz": 0.08578,
+            "stable": true
+          }
+        }
+      },
+      "gate_4_drift_neutrality": {
+        "status": "PASS",
+        "slope": -0.000124,
+        "slope_unit": "Hz/day",
+        "time_source": "timestamps",
+        "slope_limit": 0.0005,
+        "ci_95": [
+          -0.000657,
+          0.000409
+        ],
+        "std_err": 0.000266,
+        "p_value_legacy": 0.6439
+      },
+      "gate_5_frozen_parity": {
+        "status": "PASS",
+        "negative_control_tested": false,
+        "max_diff": 0.0,
+        "mean_diff": 0.0,
+        "tolerance": 1e-05
+      }
+    },
+    "minimum_detectable_shift": {
+      "per_mode_3sigma_hz": {
+        "mode_1": 0.01949,
+        "mode_2": 0.03639,
+        "mode_3": 0.02211,
+        "mode_4": 0.08578
+      }
+    },
+    "recommendation": "PASS_WITH_LIMITS",
+    "champion_comparison": null
+  },
+  "db_kw51_lifecycle_vs_protocol_b": {
+    "holdout_samples": 31,
+    "holdout_samples_total": 61,
+    "holdout_far": 0.0,
+    "drift_slope": -0.000124,
+    "drift_slope_unit": "Hz/day",
+    "drift_p_value": 0.6439,
+    "residual_mean": 0.00203,
+    "residual_std": 0.01668,
+    "gates": {
+      "gate_1_holdout_far": {
+        "status": "PASS",
+        "value": 0.0,
+        "threshold": 0.015,
+        "holdout_samples": 31,
+        "holdout_samples_total": 61,
+        "out_of_envelope_excluded": 30,
+        "rule_of_three_95pct_upper_bound": 0.0968,
+        "power_status": "INSUFFICIENT"
+      },
+      "gate_2_temperature_coverage": {
+        "status": "PASS",
+        "value": 22.0,
+        "threshold": 15.0
+      },
+      "gate_3_modal_stability": {
+        "status": "PASS",
+        "modes_count": 4,
+        "scatter_limit": 0.015,
+        "per_mode": {
+          "mode_1": {
+            "nominal_hz": 0.5122,
+            "residual_std_hz": 0.0065,
+            "relative_scatter": 0.0127,
+            "relative_scatter_pct": 1.27,
+            "minimum_detectable_shift_hz": 0.01949,
+            "stable": true
+          },
+          "mode_2": {
+            "nominal_hz": 1.2425,
+            "residual_std_hz": 0.01213,
+            "relative_scatter": 0.0098,
+            "relative_scatter_pct": 0.98,
+            "minimum_detectable_shift_hz": 0.03639,
+            "stable": true
+          },
+          "mode_3": {
+            "nominal_hz": 1.897,
+            "residual_std_hz": 0.00737,
+            "relative_scatter": 0.0039,
+            "relative_scatter_pct": 0.39,
+            "minimum_detectable_shift_hz": 0.02211,
+            "stable": true
+          },
+          "mode_4": {
+            "nominal_hz": 2.4756,
+            "residual_std_hz": 0.02859,
+            "relative_scatter": 0.0115,
+            "relative_scatter_pct": 1.15,
+            "minimum_detectable_shift_hz": 0.08578,
+            "stable": true
+          }
+        }
+      },
+      "gate_4_drift_neutrality": {
+        "status": "PASS",
+        "slope": -0.000124,
+        "slope_unit": "Hz/day",
+        "time_source": "timestamps",
+        "slope_limit": 0.0005,
+        "ci_95": [
+          -0.000657,
+          0.000409
+        ],
+        "std_err": 0.000266,
+        "p_value_legacy": 0.6439
+      },
+      "gate_5_frozen_parity": {
+        "status": "FAIL",
+        "negative_control_tested": false,
+        "max_diff": 21.708534463209254,
+        "mean_diff": 2.4574526126946457,
+        "tolerance": 1e-05
+      }
+    },
+    "minimum_detectable_shift": {
+      "per_mode_3sigma_hz": {
+        "mode_1": 0.01949,
+        "mode_2": 0.03639,
+        "mode_3": 0.02211,
+        "mode_4": 0.08578
+      }
+    },
+    "recommendation": "REJECT",
+    "champion_comparison": null
+  },
+  "db_kw51_lifecycle_negative_control": {
+    "holdout_samples": 31,
+    "holdout_samples_total": 61,
+    "holdout_far": 0.0,
+    "drift_slope": -0.000124,
+    "drift_slope_unit": "Hz/day",
+    "drift_p_value": 0.6439,
+    "residual_mean": 0.00203,
+    "residual_std": 0.01668,
+    "gates": {
+      "gate_1_holdout_far": {
+        "status": "PASS",
+        "value": 0.0,
+        "threshold": 0.015,
+        "holdout_samples": 31,
+        "holdout_samples_total": 61,
+        "out_of_envelope_excluded": 30,
+        "rule_of_three_95pct_upper_bound": 0.0968,
+        "power_status": "INSUFFICIENT"
+      },
+      "gate_2_temperature_coverage": {
+        "status": "PASS",
+        "value": 22.0,
+        "threshold": 15.0
+      },
+      "gate_3_modal_stability": {
+        "status": "PASS",
+        "modes_count": 4,
+        "scatter_limit": 0.015,
+        "per_mode": {
+          "mode_1": {
+            "nominal_hz": 0.5122,
+            "residual_std_hz": 0.0065,
+            "relative_scatter": 0.0127,
+            "relative_scatter_pct": 1.27,
+            "minimum_detectable_shift_hz": 0.01949,
+            "stable": true
+          },
+          "mode_2": {
+            "nominal_hz": 1.2425,
+            "residual_std_hz": 0.01213,
+            "relative_scatter": 0.0098,
+            "relative_scatter_pct": 0.98,
+            "minimum_detectable_shift_hz": 0.03639,
+            "stable": true
+          },
+          "mode_3": {
+            "nominal_hz": 1.897,
+            "residual_std_hz": 0.00737,
+            "relative_scatter": 0.0039,
+            "relative_scatter_pct": 0.39,
+            "minimum_detectable_shift_hz": 0.02211,
+            "stable": true
+          },
+          "mode_4": {
+            "nominal_hz": 2.4756,
+            "residual_std_hz": 0.02859,
+            "relative_scatter": 0.0115,
+            "relative_scatter_pct": 1.15,
+            "minimum_detectable_shift_hz": 0.08578,
+            "stable": true
+          }
+        }
+      },
+      "gate_4_drift_neutrality": {
+        "status": "PASS",
+        "slope": -0.000124,
+        "slope_unit": "Hz/day",
+        "time_source": "timestamps",
+        "slope_limit": 0.0005,
+        "ci_95": [
+          -0.000657,
+          0.000409
+        ],
+        "std_err": 0.000266,
+        "p_value_legacy": 0.6439
+      },
+      "gate_5_frozen_parity": {
+        "status": "FAIL",
+        "negative_control_tested": true,
+        "perturbation_detected": true,
+        "max_diff": 144.06898234439745,
+        "mean_diff": 30.935738371584055,
+        "tolerance": 1e-05,
+        "note": "Negative control perturbation correctly triggered Gate 5 failure."
+      }
+    },
+    "minimum_detectable_shift": {
+      "per_mode_3sigma_hz": {
+        "mode_1": 0.01949,
+        "mode_2": 0.03639,
+        "mode_3": 0.02211,
+        "mode_4": 0.08578
+      }
+    },
+    "recommendation": "REJECT",
+    "champion_comparison": null
+  },
+  "per_month_availability_oct_jan": [
+    {
+      "month": "2018-10",
+      "total_recordings": 105,
+      "informative_recordings": 66,
+      "availability_pct": 62.86,
+      "transient_load_gated": 38,
+      "missing_peak_gated": 1
+    },
+    {
+      "month": "2018-11",
+      "total_recordings": 179,
+      "informative_recordings": 96,
+      "availability_pct": 53.63,
+      "transient_load_gated": 80,
+      "missing_peak_gated": 3
+    },
+    {
+      "month": "2018-12",
+      "total_recordings": 183,
+      "informative_recordings": 117,
+      "availability_pct": 63.93,
+      "transient_load_gated": 63,
+      "missing_peak_gated": 3
+    },
+    {
+      "month": "2019-01",
+      "total_recordings": 185,
+      "informative_recordings": 122,
+      "availability_pct": 65.95,
+      "transient_load_gated": 59,
+      "missing_peak_gated": 4
+    }
+  ],
+  "mode1_plot_path": "results/calibration/kw51_stored_mode1_plot.png"
+}

@@ -561,7 +561,7 @@ class DetectorOutputRecord(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "state IN ('NORMAL', 'WARNING', 'CRITICAL', 'SENSOR_FAULT', 'LOW_CONFIDENCE')",
+            "state IN ('NORMAL', 'TRANSIENT_LOAD', 'WARNING', 'CRITICAL', 'SENSOR_FAULT', 'LOW_CONFIDENCE')",
             name="ck_detector_outputs_state",
         ),
         Index("idx_detector_outputs_org_struct", "org_id", "structure_id"),
@@ -584,7 +584,7 @@ class StructureStateRecord(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "combined_state IN ('NORMAL', 'WARNING', 'CRITICAL', 'SENSOR_FAULT', 'LOW_CONFIDENCE')",
+            "combined_state IN ('NORMAL', 'TRANSIENT_LOAD', 'WARNING', 'CRITICAL', 'SENSOR_FAULT', 'LOW_CONFIDENCE')",
             name="ck_structure_states_state",
         ),
         Index("idx_structure_states_org_struct", "org_id", "structure_id"),

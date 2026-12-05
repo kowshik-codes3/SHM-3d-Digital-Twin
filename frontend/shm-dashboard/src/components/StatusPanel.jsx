@@ -15,6 +15,7 @@ import { API_BASE_URL } from '../config';
 export function StatusBadge({ status, reason }) {
   const styles = {
     NORMAL:         { bg: 'bg-emerald-500/10', text: 'text-emerald-400', border: 'border-emerald-500/30', icon: <CheckCircle2 size={12} />, pulse: '' },
+    TRANSIENT_LOAD: { bg: 'bg-indigo-500/10',  text: 'text-indigo-400',  border: 'border-indigo-500/30',  icon: <Activity size={12} />,      pulse: '' },
     WARNING:        { bg: 'bg-amber-500/10',   text: 'text-amber-400',   border: 'border-amber-500/30',   icon: <AlertTriangle size={12} />, pulse: 'pulse-warning' },
     CRITICAL:       { bg: 'bg-red-500/10',     text: 'text-red-400',     border: 'border-red-500/30',     icon: <Zap size={12} />,           pulse: 'pulse-critical' },
     LOW_CONFIDENCE: { bg: 'bg-sky-500/10',     text: 'text-sky-400',     border: 'border-sky-500/30',     icon: <Activity size={12} />,      pulse: '' },

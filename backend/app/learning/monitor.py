@@ -81,10 +81,9 @@ class LearningPhaseMonitor:
             "CRIT-7_CONTAMINATION": c7,
         }
 
-        # Determine overall sufficiency
-        # Mandatory: C1, C2, C3, C4, C5, C7 must PASS (or C4/C5 WARNING where acceptable)
-        has_failure = any(c.status == "FAIL" for c in criteria.values())
-        is_sufficient = not has_failure
+        # Determine overall sufficiency: any FAIL or UNKNOWN blocks automatic readiness
+        has_blocker = any(c.status in ("FAIL", "UNKNOWN") for c in criteria.values())
+        is_sufficient = not has_blocker
 
         # Formulate justified remaining estimate
         estimate = self._formulate_remaining_estimate(criteria)
@@ -236,27 +235,18 @@ class LearningPhaseMonitor:
         rows = res.all()
 
         if not rows:
-            # Query configured sensors
+            # No quality blocks persisted: report UNKNOWN instead of fabricating 100% healthy
             stmt_sensors = select(Sensor.sensor_id).where(Sensor.structure_id == structure_id)
             sensors_res = await self.session.execute(stmt_sensors)
             sensor_ids = sensors_res.scalars().all()
-            if not sensor_ids:
-                return CriterionResult(
-                    criterion_id="CRIT-3_SENSOR_QUALITY",
-                    name="Per-Sensor Usability",
-                    value={"usable_share": 100.0},
-                    required={"min_sensor_usable_pct": self.config.min_sensor_usable_pct},
-                    status="PASS",
-                    explanation="No sensor quality blocks logged; sensors assumed healthy from raw ingestion.",
-                )
             return CriterionResult(
                 criterion_id="CRIT-3_SENSOR_QUALITY",
                 name="Per-Sensor Usability",
-                value={"sensors": {s: 0.0 for s in sensor_ids}},
+                value={"usable_share": None, "quality_status": "UNKNOWN", "registered_sensors": len(sensor_ids)},
                 required={"min_sensor_usable_pct": self.config.min_sensor_usable_pct},
-                status="FAIL",
-                explanation="No quality blocks logged for registered sensors.",
-                how_to_fix="Ensure quality layer is active and recording quality_blocks.",
+                status="UNKNOWN",
+                explanation="Sensor quality is UNKNOWN: zero quality_blocks persisted for this structure.",
+                how_to_fix="Ensure DataQualityLayer is active and persisting quality_blocks to TimescaleDB.",
             )
 
         sensor_pcts: Dict[str, float] = {}
@@ -291,24 +281,33 @@ class LearningPhaseMonitor:
         self, structure_id: str, exclusions: List[Tuple[datetime.datetime, datetime.datetime]]
     ) -> CriterionResult:
         """Axis 4: Temperature range, bin density, and sub-zero hinge coverage."""
-        # Query temperatures from spectral_estimates or recordings
-        stmt = select(SpectralEstimate.temperature_c).where(
-            SpectralEstimate.structure_id == structure_id,
-            SpectralEstimate.temperature_c.is_not(None),
+        # Query ONE temperature per distinct recording timestamp (avoid 4x mode-row double counting)
+        stmt = (
+            select(
+                SpectralEstimate.time,
+                func.avg(SpectralEstimate.temperature_c).label("temp_c"),
+            )
+            .where(
+                SpectralEstimate.structure_id == structure_id,
+                SpectralEstimate.temperature_c.is_not(None),
+            )
+            .group_by(SpectralEstimate.time)
         )
         res = await self.session.execute(stmt)
-        temps = [row[0] for row in res.all() if row[0] is not None]
+        temps = [float(row[1]) for row in res.all() if row[1] is not None]
 
         if not temps:
-            # Fallback to recordings temperature summary
+            # Check recordings temperature_summary as non-mode fallback
             stmt_rec = select(Recording.temperature_summary).where(
                 Recording.structure_id == structure_id,
                 Recording.temperature_summary.is_not(None),
             )
             rec_res = await self.session.execute(stmt_rec)
             for r in rec_res.scalars().all():
-                if isinstance(r, dict) and "mean" in r:
-                    temps.append(r["mean"])
+                if isinstance(r, dict):
+                    t_val = r.get("mean_c", r.get("mean"))
+                    if t_val is not None:
+                        temps.append(float(t_val))
 
         if not temps:
             return CriterionResult(
@@ -324,23 +323,20 @@ class LearningPhaseMonitor:
         t_min, t_max = float(min(temps)), float(max(temps))
         span_c = t_max - t_min
 
-        # Binning into 2.0 deg C intervals
+        # Binning into 2.0 deg C intervals (5 min = 5/60 h per distinct timestamp)
         bin_width = self.config.temp_bin_width_c
-        min_bin = math.floor(t_min / bin_width) * bin_width
-        max_bin = math.ceil(t_max / bin_width) * bin_width
-
         bins: Dict[str, float] = {}
         for t in temps:
             b_idx = math.floor(t / bin_width) * bin_width
             b_key = f"{b_idx:.0f} to {b_idx + bin_width:.0f} C"
-            bins[b_key] = bins.get(b_key, 0.0) + (5.0 / 60.0)  # Each est is ~5 min (0.083h)
+            bins[b_key] = bins.get(b_key, 0.0) + (5.0 / 60.0)
 
         # Count bins with >= min_hours
         min_h = self.config.min_hours_per_temp_bin
         populated_bins = [k for k, h in bins.items() if h >= min_h]
 
-        # Sub-zero region check
-        subzero_hours = sum(h for k, h in bins.items() if float(k.split()[0]) < 0.0)
+        # Exact sub-zero hours check (T <= 0.0 C per unique recording timestamp)
+        subzero_hours = float(sum(1 for t in temps if t <= 0.0)) * (5.0 / 60.0)
         hinge_status = "FITTED" if subzero_hours >= self.config.min_subzero_hours else "NOT_FITTED"
 
         span_pass = span_c >= self.config.min_temperature_span_c

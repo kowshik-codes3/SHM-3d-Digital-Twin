@@ -239,9 +239,14 @@ class CalibrationJobManager:
                     structure_config=job.config_snapshot,
                 )
             elif job.detector_id == "waveform_ae":
+                if "waveforms" not in train_data or "waveforms" not in val_data:
+                    raise ValueError(
+                        "Cannot calibrate waveform_ae: missing real vibration waveform windows in snapshot. "
+                        "Synthetic random fallback is strictly prohibited."
+                    )
                 model_bundle = calibrate_waveform_ae(
-                    train_waveforms=train_data.get("waveforms", np.random.randn(20, 4, 50)),
-                    val_waveforms=val_data.get("waveforms", np.random.randn(10, 4, 50)),
+                    train_waveforms=train_data["waveforms"],
+                    val_waveforms=val_data["waveforms"],
                     target_far=job.config_snapshot.get("target_far", 0.01),
                 )
             else:
@@ -282,6 +287,11 @@ class CalibrationJobManager:
                 git_hash="HEAD",
             )
 
+            params_hash = model_bundle.get("params_hash")
+            if not params_hash:
+                import hashlib, json
+                params_hash = hashlib.sha256(json.dumps(model_bundle, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
             # ── Step 7: Register Detector Version ──
             det_version = DetectorVersion(
                 org_id=job.org_id,
@@ -296,7 +306,7 @@ class CalibrationJobManager:
                 temperature_max_c=model_bundle.get("coverage", {}).get("t_max_c"),
                 calibration_coverage=model_bundle.get("coverage", {}).get("span_c"),
                 training_hours=float(snapshot["counts"]["train"]) * (5.0 / 60.0),
-                params_hash=model_bundle.get("params_hash", "hash_placeholder"),
+                params_hash=params_hash,
                 git_hash="HEAD",
                 metrics_summary={
                     "calibration_bundle": model_bundle,
@@ -390,72 +400,65 @@ class CalibrationJobManager:
         res = await session.execute(stmt)
         rows = res.all()
 
-        if rows:
-            # Group by timestamp
-            time_groups: Dict[datetime.datetime, Dict[str, Any]] = {}
-            for t_time, temp_c, freq_hz, mode_name in rows:
-                if t_time not in time_groups:
-                    time_groups[t_time] = {"temp": temp_c or 10.0, "freqs": {}}
-                time_groups[t_time]["freqs"][mode_name] = freq_hz
-
-            sorted_times = sorted(time_groups.keys())
-            temps = [time_groups[t]["temp"] for t in sorted_times]
-
-            # Collect modes
-            modes = sorted(list({m for g in time_groups.values() for m in g["freqs"].keys()}))
-            if not modes:
-                modes = ["mode_1", "mode_2", "mode_3", "mode_4"]
-
-            freq_matrix = []
-            for t in sorted_times:
-                row = [time_groups[t]["freqs"].get(m, 0.5) for m in modes]
-                freq_matrix.append(row)
-
-            temps_arr = np.array(temps, dtype=np.float64)
-            freqs_arr = np.array(freq_matrix, dtype=np.float64)
-
-            # Split according to available feature matrix length and split ratios
-            n_rows = len(temps_arr)
-            train_ratio = snapshot.get("split_ratios", {}).get("train", 0.70)
-            val_ratio = snapshot.get("split_ratios", {}).get("val", 0.15)
-
-            n_train = max(1, int(round(n_rows * train_ratio)))
-            n_val = max(1, int(round(n_rows * val_ratio)))
-            if n_train + n_val >= n_rows:
-                n_train = max(1, n_rows - 2)
-                n_val = 1
-
-            train_t = temps_arr[:n_train]
-            train_f = freqs_arr[:n_train]
-            val_t = temps_arr[n_train : n_train + n_val]
-            val_f = freqs_arr[n_train : n_train + n_val]
-            hold_t = temps_arr[n_train + n_val :]
-            hold_f = freqs_arr[n_train + n_val :]
-
-            # Fallback if matrix is too short
-            if len(hold_t) == 0:
-                hold_t = val_t[-2:]
-                hold_f = val_f[-2:]
-
-            return (
-                {"temperatures": train_t, "frequencies": train_f},
-                {"temperatures": val_t, "frequencies": val_f},
-                {"temperatures": hold_t, "frequencies": hold_f},
+        if not rows:
+            raise ValueError(
+                f"Cannot calibrate detector '{detector_id}' for structure '{structure_id}': "
+                "no rows found in spectral_estimates. Fabricated synthetic fallback has been removed."
             )
 
-        # Fallback to synthetic standard KW51 baseline vectors for self-contained testing
-        t_span = np.linspace(-5.0, 25.0, 200)
-        # S1 linear with cold hinge slope: f(T) = f0 - alpha*T + hinge*(T < 0)
-        f1 = 0.515 - 0.00045 * t_span + 0.00025 * np.maximum(0.0, -t_span) + np.random.normal(0, 0.001, 200)
-        f2 = 1.230 - 0.00080 * t_span + 0.00030 * np.maximum(0.0, -t_span) + np.random.normal(0, 0.002, 200)
-        f3 = 1.910 - 0.00110 * t_span + 0.00040 * np.maximum(0.0, -t_span) + np.random.normal(0, 0.003, 200)
-        f4 = 2.440 - 0.00140 * t_span + 0.00050 * np.maximum(0.0, -t_span) + np.random.normal(0, 0.004, 200)
-        f_matrix = np.column_stack([f1, f2, f3, f4])
+        # Group by timestamp, keeping only rows with real temperature and complete modes
+        time_groups: Dict[datetime.datetime, Dict[str, Any]] = {}
+        for t_time, temp_c, freq_hz, mode_name in rows:
+            if temp_c is None or freq_hz is None:
+                continue
+            if t_time not in time_groups:
+                time_groups[t_time] = {"temp": float(temp_c), "freqs": {}}
+            time_groups[t_time]["freqs"][mode_name] = float(freq_hz)
 
-        n_train = 140
-        n_val = 30
+        sorted_times = sorted(time_groups.keys())
+        modes = sorted(list({m for g in time_groups.values() for m in g["freqs"].keys()}))
+        if not modes:
+            raise ValueError(
+                f"Cannot calibrate detector '{detector_id}' for structure '{structure_id}': "
+                "no valid modal frequency peaks found."
+            )
+
+        valid_times = []
+        temps = []
+        freq_matrix = []
+        for t in sorted_times:
+            if all(m in time_groups[t]["freqs"] for m in modes):
+                valid_times.append(t.isoformat())
+                temps.append(time_groups[t]["temp"])
+                freq_matrix.append([time_groups[t]["freqs"][m] for m in modes])
+
+        temps_arr = np.array(temps, dtype=np.float64)
+        freqs_arr = np.array(freq_matrix, dtype=np.float64)
+        times_arr = np.array(valid_times, dtype=object)
+
+        n_rows = len(temps_arr)
+        if n_rows < 5:
+            raise ValueError(
+                f"Insufficient complete multi-mode estimates for '{structure_id}' "
+                f"(found {n_rows}, minimum 5 required)."
+            )
+
+        train_ratio = snapshot.get("split_ratios", {}).get("train", 0.70)
+        val_ratio = snapshot.get("split_ratios", {}).get("val", 0.15)
+
+        n_train = max(1, int(round(n_rows * train_ratio)))
+        n_val = max(1, int(round(n_rows * val_ratio)))
+        if n_train + n_val >= n_rows:
+            raise ValueError(
+                f"Insufficient rows ({n_rows}) to produce non-overlapping train/val/holdout splits."
+            )
+
+        train_t, val_t, hold_t = temps_arr[:n_train], temps_arr[n_train : n_train + n_val], temps_arr[n_train + n_val :]
+        train_f, val_f, hold_f = freqs_arr[:n_train], freqs_arr[n_train : n_train + n_val], freqs_arr[n_train + n_val :]
+        train_ts, val_ts, hold_ts = times_arr[:n_train], times_arr[n_train : n_train + n_val], times_arr[n_train + n_val :]
+
         return (
-            {"temperatures": t_span[:n_train], "frequencies": f_matrix[:n_train]},
-            {"temperatures": t_span[n_train : n_train + n_val], "frequencies": f_matrix[n_train : n_train + n_val]},
-            {"temperatures": t_span[n_train + n_val :], "frequencies": f_matrix[n_train + n_val :]},
+            {"temperatures": train_t, "frequencies": train_f, "timestamps": train_ts},
+            {"temperatures": val_t, "frequencies": val_f, "timestamps": val_ts},
+            {"temperatures": hold_t, "frequencies": hold_f, "timestamps": hold_ts},
         )

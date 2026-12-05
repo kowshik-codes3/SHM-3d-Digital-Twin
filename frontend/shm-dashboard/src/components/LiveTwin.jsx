@@ -25,6 +25,7 @@ function LiveDetectorCard({ detectorId, data }) {
 
   const badgeColor = {
     NORMAL: '#68f5b8',
+    TRANSIENT_LOAD: '#818cf8',
     WARNING: '#f59e0b',
     CRITICAL: '#ef4444',
     LOW_CONFIDENCE: '#38bdf8',
@@ -68,6 +69,7 @@ function NodeCard({ channelName, nodeData, sensorMeta }) {
 
   const statusStyle = {
     NORMAL:         { badge: 'badge-normal',   dot: '#68f5b8', label: 'NOMINAL' },
+    TRANSIENT_LOAD: { badge: 'badge-warning',  dot: '#818cf8', label: 'TRANSIENT' },
     DEGRADED:       { badge: 'badge-warning',  dot: '#94a3b8', label: 'DEGRADED' },
     WARNING:        { badge: 'badge-warning',  dot: '#f59e0b', label: 'WARNING' },
     CRITICAL:       { badge: 'badge-critical', dot: '#ef4444', label: 'CRITICAL' },

@@ -1,0 +1,104 @@
+{
+  "architecture": "LightweightWaveformAE (1D Conv Autoencoder, 4 channels x 50 samples = 1.0s window)",
+  "hardware": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "physical_cores": 6,
+    "logical_cores": 12
+  },
+  "training_total_sec": 9.9938,
+  "window_counts": {
+    "train": 5145,
+    "val": 1860,
+    "holdout": 2775
+  },
+  "recording_counts": {
+    "train": 343,
+    "val": 124,
+    "holdout": 185
+  },
+  "window_level_holdout": {
+    "tau_window": 4.95098,
+    "holdout_far": 0.00757,
+    "holdout_alerts": 21,
+    "holdout_windows": 2775,
+    "verdict": "PASS"
+  },
+  "recording_level_holdout": {
+    "p95_aggregation": {
+      "tau_rec_p95": 12.93970474338529,
+      "holdout_alerts": 1,
+      "holdout_recordings": 185,
+      "holdout_far": 0.00541,
+      "verdict": "PASS_WITH_LIMITS"
+    },
+    "mean_aggregation": {
+      "tau_rec_mean": 3.3724751734733545,
+      "holdout_alerts": 1,
+      "holdout_recordings": 185,
+      "holdout_far": 0.00541
+    }
+  },
+  "injected_impulse_sensitivity": {
+    "impulse_model": "Damped 12 Hz sinusoid (exp(-8t)*sin(2pi*12t)) across all 4 channels in 1.0s window",
+    "baseline_rms": 0.004098794423043728,
+    "sweep": [
+      {
+        "impulse_amplitude_x_rms": 0.5,
+        "peak_accel": 0.00205,
+        "window_level_recall_at_1pct_far": 0.0919,
+        "recording_p95_recall_at_1pct_far": 0.0054,
+        "mean_mse_ratio_vs_clean": 1.004
+      },
+      {
+        "impulse_amplitude_x_rms": 1.0,
+        "peak_accel": 0.0041,
+        "window_level_recall_at_1pct_far": 0.0919,
+        "recording_p95_recall_at_1pct_far": 0.0054,
+        "mean_mse_ratio_vs_clean": 1.014
+      },
+      {
+        "impulse_amplitude_x_rms": 2.0,
+        "peak_accel": 0.0082,
+        "window_level_recall_at_1pct_far": 0.0973,
+        "recording_p95_recall_at_1pct_far": 0.0054,
+        "mean_mse_ratio_vs_clean": 1.055
+      },
+      {
+        "impulse_amplitude_x_rms": 3.0,
+        "peak_accel": 0.0123,
+        "window_level_recall_at_1pct_far": 0.0973,
+        "recording_p95_recall_at_1pct_far": 0.0054,
+        "mean_mse_ratio_vs_clean": 1.125
+      },
+      {
+        "impulse_amplitude_x_rms": 5.0,
+        "peak_accel": 0.02049,
+        "window_level_recall_at_1pct_far": 0.0973,
+        "recording_p95_recall_at_1pct_far": 0.0054,
+        "mean_mse_ratio_vs_clean": 1.347
+      },
+      {
+        "impulse_amplitude_x_rms": 8.0,
+        "peak_accel": 0.03279,
+        "window_level_recall_at_1pct_far": 0.1081,
+        "recording_p95_recall_at_1pct_far": 0.0054,
+        "mean_mse_ratio_vs_clean": 1.883
+      },
+      {
+        "impulse_amplitude_x_rms": 10.0,
+        "peak_accel": 0.04099,
+        "window_level_recall_at_1pct_far": 0.1135,
+        "recording_p95_recall_at_1pct_far": 0.0054,
+        "mean_mse_ratio_vs_clean": 2.375
+      },
+      {
+        "impulse_amplitude_x_rms": 15.0,
+        "peak_accel": 0.06148,
+        "window_level_recall_at_1pct_far": 0.1568,
+        "recording_p95_recall_at_1pct_far": 0.0054,
+        "mean_mse_ratio_vs_clean": 4.082
+      }
+    ]
+  }
+}

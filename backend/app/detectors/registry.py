@@ -35,12 +35,13 @@ from app.schemas.structure_config import DetectorConfig, SensorType, StructureCo
 
 logger = logging.getLogger("SHM.Registry")
 
-# Precedence order: SENSOR_FAULT > CRITICAL > WARNING > LOW_CONFIDENCE > NORMAL
+# Precedence order: SENSOR_FAULT > CRITICAL > WARNING > LOW_CONFIDENCE > TRANSIENT_LOAD > NORMAL
 STATE_PREFERENCE_ORDER = [
     DetectorState.SENSOR_FAULT,
     DetectorState.CRITICAL,
     DetectorState.WARNING,
     DetectorState.LOW_CONFIDENCE,
+    DetectorState.TRANSIENT_LOAD,
     DetectorState.NORMAL,
 ]
 

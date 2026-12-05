@@ -80,12 +80,27 @@ def evaluate_holdout_and_parity(
     else:
         holdout_far = 0.0
 
-    # Drift slope and 95% confidence interval on hold-out residuals
+    # Drift slope and 95% confidence interval on hold-out residuals vs elapsed calendar DAYS (Hz/day)
+    import datetime as _dt
     mean_residuals = np.mean(cand_residuals, axis=1)
-    time_steps = np.arange(len(mean_residuals), dtype=np.float64)
-    if len(time_steps) > 2:
-        slope, intercept, r_value, p_value, std_err = stats.linregress(time_steps, mean_residuals)
-        df = max(1, len(time_steps) - 2)
+    raw_ts = holdout_data.get("timestamps")
+    if raw_ts is not None and len(raw_ts) == len(mean_residuals):
+        parsed_ts = [
+            _dt.datetime.fromisoformat(str(t).replace("Z", "+00:00")) if isinstance(t, str) else t
+            for t in raw_ts
+        ]
+        t0_ts = parsed_ts[0]
+        time_days = np.array([(ts - t0_ts).total_seconds() / 86400.0 for ts in parsed_ts], dtype=np.float64)
+        time_source = "timestamps"
+    else:
+        # Scheduled cadence fallback in calendar days (default 4.0h = 1/6 day between KW51 snapshots)
+        step_days = float(holdout_data.get("sample_cadence_days", 4.0 / 24.0))
+        time_days = np.arange(len(mean_residuals), dtype=np.float64) * step_days
+        time_source = "cadence_index"
+
+    if len(time_days) > 2 and float(np.ptp(time_days)) > 0.0:
+        slope, intercept, r_value, p_value, std_err = stats.linregress(time_days, mean_residuals)
+        df = max(1, len(time_days) - 2)
         t_crit = float(stats.t.ppf(0.975, df))
         margin = t_crit * (std_err or 0.0)
         ci_lower = slope - margin
@@ -97,19 +112,20 @@ def evaluate_holdout_and_parity(
     # 2. Gate Checks
     gate_results = {}
 
-    # Gate 1: Hold-Out FAR and Rule-of-Three Sample Power
-    n_holdout = len(holdout_t)
-    rule_of_three_bound = 3.0 / max(1, n_holdout)
+    # Gate 1: Hold-Out FAR and Rule-of-Three Sample Power on evaluated in-envelope count
+    n_holdout_total = len(holdout_t)
+    n_eval = int(np.sum(in_envelope))
+    rule_of_three_bound = 3.0 / max(1, n_eval)
     max_far = target_far * 1.5
     g1_far_pass = holdout_far <= max_far
 
-    # Rule of Three sample power tiering:
+    # Rule of Three sample power tiering (based on evaluated in-envelope sample count n_eval):
     # n < 60: INSUFFICIENT power (95% upper bound > 5%)
     # 60 <= n < 200: LIMITED power (95% upper bound 1.5% - 5%)
     # n >= 200: ADEQUATE power (95% upper bound <= 1.5%)
-    if n_holdout >= 200:
+    if n_eval >= 200:
         power_status = "ADEQUATE"
-    elif n_holdout >= 60:
+    elif n_eval >= 60:
         power_status = "LIMITED"
     else:
         power_status = "INSUFFICIENT"
@@ -118,7 +134,9 @@ def evaluate_holdout_and_parity(
         "status": "PASS" if g1_far_pass else "FAIL",
         "value": round(holdout_far, 4),
         "threshold": round(max_far, 4),
-        "holdout_samples": n_holdout,
+        "holdout_samples": n_eval,
+        "holdout_samples_total": n_holdout_total,
+        "out_of_envelope_excluded": n_holdout_total - n_eval,
         "rule_of_three_95pct_upper_bound": round(rule_of_three_bound, 4),
         "power_status": power_status,
     }
@@ -168,12 +186,14 @@ def evaluate_holdout_and_parity(
         "per_mode": mode_stability_results,
     }
 
-    # Gate 4: Temporal Residual Drift Neutrality (Slope + 95% Confidence Interval)
+    # Gate 4: Temporal Residual Drift Neutrality (Slope in Hz/day + 95% Confidence Interval)
     slope_limit = candidate_bundle.get("drift_slope_limit", 5.0e-4)
     g4_pass = abs(slope) <= slope_limit
     gate_results["gate_4_drift_neutrality"] = {
         "status": "PASS" if g4_pass else "FAIL",
         "slope": round(float(slope), 6),
+        "slope_unit": "Hz/day",
+        "time_source": time_source,
         "slope_limit": slope_limit,
         "ci_95": [round(float(ci_lower), 6), round(float(ci_upper), 6)],
         "std_err": round(float(std_err), 6),
@@ -185,7 +205,9 @@ def evaluate_holdout_and_parity(
     ref_cov_inv = np.asarray(ref_bundle["covariance_inv"], dtype=np.float64)
     ref_models = ref_bundle["temperature_models"]
 
-    # Compute reference predictions
+    # Compute reference predictions (handle linear 1-feature vs piecewise 2-feature models safely)
+    X_hold_1d = holdout_t.reshape(-1, 1)
+    X_hold_2d = np.hstack([X_hold_1d, np.maximum(0.0, -holdout_t).reshape(-1, 1)])
     ref_preds_list = []
     for m_dict in ref_models:
         coef = np.asarray(m_dict["coef"], dtype=np.float64).copy()
@@ -193,7 +215,8 @@ def evaluate_holdout_and_parity(
             # Deliberately perturb coefficient by +0.005 to verify detector sensitivity
             coef += 0.005
         intercept = float(m_dict["intercept"])
-        ref_preds_list.append(X_hold @ coef + intercept)
+        X_ref = X_hold_2d if len(coef) == 2 else X_hold_1d
+        ref_preds_list.append(X_ref @ coef + intercept)
     ref_preds = np.column_stack(ref_preds_list)
     ref_residuals = holdout_f - ref_preds
     ref_scores = np.sum((ref_residuals @ ref_cov_inv) * ref_residuals, axis=1)
@@ -264,8 +287,24 @@ def evaluate_holdout_and_parity(
         }
         gate_results["gate_6_champion_comparison"] = champion_comparison
 
+    # Gate 7: Empirical Minimum Detectable Shift & Sensitivity (Amendment 3 Pre-Registered)
+    sensitivity_report = candidate_bundle.get("sensitivity_report")
+    g7_pass = True
+    if sensitivity_report:
+        mds_inst = sensitivity_report.get("mds_inst_pct")
+        mds_ewma = sensitivity_report.get("mds_ewma_pct")
+        chg_auc = sensitivity_report.get("changed_val_auc")
+        chg_ewma_rec = sensitivity_report.get("changed_val_ewma_recall")
+        g7a_ok = (mds_inst is None or mds_inst <= 3.0) and (mds_ewma is None or mds_ewma <= 0.77)
+        g7b_ok = (chg_auc is None or chg_auc >= 0.85) and (chg_ewma_rec is None or chg_ewma_rec >= 0.80)
+        g7_pass = bool(g7a_ok and g7b_ok)
+        gate_results["gate_7_sensitivity_mds"] = {
+            "status": "PASS" if g7_pass else "FAIL",
+            **sensitivity_report,
+        }
+
     # Recommendation verdict
-    all_mandatory_passed = g1_far_pass and g3_pass and g4_pass and g5_pass and g6_pass
+    all_mandatory_passed = g1_far_pass and g3_pass and g4_pass and g5_pass and g6_pass and g7_pass
 
     if not all_mandatory_passed:
         recommendation = "REJECT"
@@ -276,13 +315,21 @@ def evaluate_holdout_and_parity(
         recommendation = "RECOMMEND_PROMOTION"
 
     return {
-        "holdout_samples": len(holdout_t),
+        "holdout_samples": n_eval,
+        "holdout_samples_total": n_holdout_total,
         "holdout_far": round(holdout_far, 4),
         "drift_slope": round(float(slope), 6),
+        "drift_slope_unit": "Hz/day",
         "drift_p_value": round(float(p_value), 4),
         "residual_mean": round(float(np.mean(cand_residuals)), 5),
         "residual_std": round(float(np.std(cand_residuals)), 5),
         "gates": gate_results,
+        "minimum_detectable_shift": sensitivity_report or {
+            "per_mode_3sigma_hz": {
+                k: v.get("minimum_detectable_shift_hz")
+                for k, v in mode_stability_results.items()
+            },
+        },
         "recommendation": recommendation,
         "champion_comparison": champion_comparison,
     }

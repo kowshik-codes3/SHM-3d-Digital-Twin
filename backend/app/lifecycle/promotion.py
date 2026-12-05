@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.db.models import AuditLog, DetectorVersion, Event, Structure
 from app.lifecycle.state_machine import StructureLifecycleState, transition_structure_lifecycle
 
@@ -67,7 +68,14 @@ async def promote_detector_version(
     if not request.confirmed_holdout_reviewed:
         raise ValueError("Operator must explicitly confirm review of hold-out evaluation before promotion.")
 
-    # Shadow mode guard
+    # Shadow mode guard & production security enforcement
+    if request.bypass_shadow_check:
+        env_name = str(getattr(settings, "ENVIRONMENT", "production")).lower()
+        if env_name not in ("test", "testing"):
+            raise ValueError(
+                f"Security violation: bypass_shadow_check is strictly rejected in '{env_name}' environment. "
+                "Shadow mode verification is mandatory for production promotions."
+            )
     if not request.shadow_mode_verified and not request.bypass_shadow_check:
         raise ValueError("Promotion refused: Candidate version has not completed shadow mode verification.")
 

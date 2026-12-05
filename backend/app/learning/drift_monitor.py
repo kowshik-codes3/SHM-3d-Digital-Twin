@@ -94,15 +94,16 @@ class DriftMonitor:
             if rows:
                 time_groups: Dict[datetime.datetime, Dict[str, Any]] = {}
                 for t_time, temp_c, freq_hz, mode_name in rows:
+                    if temp_c is None or freq_hz is None:
+                        continue
                     if t_time not in time_groups:
-                        time_groups[t_time] = {"temp": temp_c or 10.0, "freqs": {}}
-                    time_groups[t_time]["freqs"][mode_name] = freq_hz
+                        time_groups[t_time] = {"temp": float(temp_c), "freqs": {}}
+                    time_groups[t_time]["freqs"][mode_name] = float(freq_hz)
 
-                sorted_times = sorted(time_groups.keys())
+                sorted_times = [t for t in sorted(time_groups.keys()) if "mode_1" in time_groups[t]["freqs"]]
                 temps = np.array([time_groups[t]["temp"] for t in sorted_times], dtype=np.float64)
-                # mode_1 as primary tracker
-                freqs = np.array([time_groups[t]["freqs"].get("mode_1", 0.515) for t in sorted_times], dtype=np.float64)
-                scores = np.array([0.5] * len(temps), dtype=np.float64)
+                freqs = np.array([time_groups[t]["freqs"]["mode_1"] for t in sorted_times], dtype=np.float64)
+                scores = np.array([], dtype=np.float64)
                 quality_drop_rate = 0.0
             else:
                 temps = np.array([], dtype=np.float64)

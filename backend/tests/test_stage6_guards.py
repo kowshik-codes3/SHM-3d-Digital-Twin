@@ -587,3 +587,109 @@ async def test_section_g_drift_monitors(test_session_maker, test_engine):
             # Always Cleanup
             await session.delete(crit_event)
             await session.commit()
+
+
+# ── 11. Round 3 Audit Guards (No Fallbacks, Unknown Quality, Production Bypass, Transient Load) ──
+
+@pytest.mark.asyncio
+async def test_no_fabricated_fallback_on_empty_estimates(test_session_maker, test_engine):
+    """Fabricated-data fallbacks are removed; calibration fails loudly on empty estimates or missing waveforms."""
+    from app.core.config import settings
+    orig_env = settings.ENVIRONMENT
+    try:
+        async with test_session_maker() as session:
+            await _ensure_bridge(session)
+            manager = CalibrationJobManager()
+            # Simulate non-test environment as well
+            settings.ENVIRONMENT = "production"
+            with pytest.raises(ValueError, match="no rows found in spectral_estimates"):
+                await manager._fetch_split_features(
+                    session=session,
+                    structure_id="nonexistent_struct_xyz",
+                    detector_id="spectral_tracking",
+                    snapshot={"split_ratios": {"train": 0.70, "val": 0.15}},
+                )
+    finally:
+        settings.ENVIRONMENT = orig_env
+
+
+@pytest.mark.asyncio
+async def test_missing_quality_data_reports_unknown(test_session_maker, test_engine):
+    """Missing quality_blocks must report UNKNOWN (never 100% PASS)."""
+    from app.learning.monitor import LearningPhaseMonitor
+    async with test_session_maker() as session:
+        await _ensure_bridge(session)
+        monitor = LearningPhaseMonitor(session)
+        report = await monitor.evaluate_structure("kw51_test_bridge")
+        crit3 = report.criteria["CRIT-3_SENSOR_QUALITY"]
+        assert crit3.status == "UNKNOWN"
+        assert crit3.value.get("usable_share") is None
+        assert report.is_sufficient is False
+
+
+@pytest.mark.asyncio
+async def test_bypass_shadow_check_rejected_in_production(test_session_maker, test_engine):
+    """bypass_shadow_check=True must be strictly rejected in production environments."""
+    from app.core.config import settings
+    uid = uuid.uuid4().hex[:6]
+    ver = f"v_prod_bypass_{uid}"
+    orig_env = settings.ENVIRONMENT
+    try:
+        settings.ENVIRONMENT = "production"
+        async with test_session_maker() as session:
+            await _ensure_bridge(session)
+            v = DetectorVersion(
+                org_id="default_org",
+                structure_id="kw51_test_bridge",
+                detector_id="spectral_tracking",
+                version=ver,
+                artifact_path="/tmp/test",
+                params_hash="hash_prod_test",
+                git_hash="HEAD",
+                holdout_metrics={"recommendation": "RECOMMEND_PROMOTION", "gates": {}},
+                status="CANDIDATE",
+            )
+            session.add(v)
+            await session.commit()
+
+            with pytest.raises(ValueError, match="Security violation: bypass_shadow_check is strictly rejected"):
+                await promote_detector_version(
+                    session=session,
+                    structure_id="kw51_test_bridge",
+                    detector_id="spectral_tracking",
+                    version=ver,
+                    request=PromotionRequest(
+                        user_id="prod_admin",
+                        justification="Attempting illegal production bypass",
+                        confirmed_holdout_reviewed=True,
+                        shadow_mode_verified=False,
+                        bypass_shadow_check=True,
+                    ),
+                )
+    finally:
+        settings.ENVIRONMENT = orig_env
+
+
+def test_transient_load_state_separates_from_sensor_fault():
+    """Train transit high-crest burst (>12 sigma) maps to TRANSIENT_LOAD, while NaN/flatline maps to SENSOR_FAULT."""
+    from app.detectors.spectral_tracking import SpectralTrackingDetector
+    det = SpectralTrackingDetector(detector_id="spectral_tracking", fs=50.0, params={"window_sec": 5.0, "nperseg": 250})
+    det.buffer_size = 250
+    det.is_fitted = True
+    det.training_temp_range = (-10.0, 40.0)
+
+    # 1. High-crest transient impulse burst (>12 sigma) on ambient noise -> TRANSIENT_LOAD
+    # Note: maximum sample z-score in N samples is sqrt(N-1); N=250 gives sqrt(249) = 15.78 > 12.0
+    rng = np.random.RandomState(42)
+    burst = rng.randn(250, 5).astype(np.float32) * 0.01
+    burst[:, 4] = 10.0
+    burst[125, :4] = 5.0  # >12 sigma transient burst (simulating train axle pass)
+    out_burst = det.update(burst)
+    assert out_burst.state == DetectorState.TRANSIENT_LOAD
+
+    # 2. Flatline (< 1e-5 std) -> SENSOR_FAULT
+    det.reset_state()
+    flat = np.zeros((250, 5), dtype=np.float32)
+    flat[:, 4] = 10.0
+    out_flat = det.update(flat)
+    assert out_flat.state == DetectorState.SENSOR_FAULT

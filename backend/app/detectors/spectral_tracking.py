@@ -159,7 +159,7 @@ class SpectralTrackingDetector(BaseDetector):
         if usable_mask is None:
             peak_per_ch = np.max(np.abs(vib - np.mean(vib, axis=0)), axis=0)
             if (peak_per_ch > 12.0 * np.maximum(std_per_ch, 1e-6)).any():
-                return None, None, "SENSOR_FAULT_SPIKE", "Impulse noise spike (> 12 sigma)"
+                return None, None, "TRANSIENT_LOAD", "High-crest transient rail/traffic load burst (> 12 sigma)"
 
         # 2. Spectral Welch PSD decomposition using axis metadata when available
         axes = self.channel_axes if (self.channel_axes and len(self.channel_axes) == n_channels) else None
@@ -437,7 +437,21 @@ class SpectralTrackingDetector(BaseDetector):
             self.ring_buffer, usable_mask=active_mask
         )
 
-        # 4. Guardrail: Hardware fault -> SENSOR_FAULT
+        # 4. Guardrail: Hardware fault -> SENSOR_FAULT; Train/traffic burst -> TRANSIENT_LOAD
+        if status == "TRANSIENT_LOAD":
+            return DetectorOutput(
+                detector_id=self.detector_id,
+                version=self.version,
+                timestamp=self.last_update_timestamp,
+                state=DetectorState.TRANSIENT_LOAD,
+                score=0.0,
+                tau=self.tau,
+                update_cadence_seconds=self.update_cadence_seconds,
+                details={"status_code": status},
+                reason=f"TRANSIENT_LOAD: {reason_detail or 'High-crest traffic/train transit load'}",
+                provenance={"scope": self.SCOPE_STATEMENT},
+            )
+
         if status.startswith("SENSOR_FAULT"):
             return DetectorOutput(
                 detector_id=self.detector_id,

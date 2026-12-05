@@ -1,0 +1,131 @@
+{
+  "source_file": "backend/app/evaluation/detectors/spectral_tracker_s1.py",
+  "source_file_sha256": "94015c496856c8ae591b52580f4ec3700abdedfb998fbb33bf169f2619e57a57",
+  "frozen_spec_file": "results/eval_v2/FROZEN_S1.md",
+  "frozen_spec_sha256": "9da71f436453eb71207754d5ae077f6eedc1f83e6e30fc599184c62363788c79",
+  "fit_split": {
+    "name": "healthy-train",
+    "total_recordings": 343
+  },
+  "val_split": {
+    "name": "healthy-val",
+    "total_recordings": 124
+  },
+  "parameters_float64": {
+    "operating_threshold_tau": 28.915079504708018,
+    "mode_models": [
+      {
+        "mode": 1,
+        "coef": [
+          -3.999501017428632e-05,
+          -0.0014279030332137368
+        ],
+        "intercept": 0.5137698644171126
+      },
+      {
+        "mode": 2,
+        "coef": [
+          -8.357616772220897e-05,
+          0.000877628694891366
+        ],
+        "intercept": 1.2446376015492977
+      },
+      {
+        "mode": 3,
+        "coef": [
+          0.00036155027446723223,
+          0.005618034583864107
+        ],
+        "intercept": 1.8964762265673671
+      },
+      {
+        "mode": 4,
+        "coef": [
+          -0.0011434150572736754,
+          0.011274901841423138
+        ],
+        "intercept": 2.485075599410389
+      }
+    ],
+    "covariance": [
+      [
+        4.666587242141941e-05,
+        -6.073008968936658e-06,
+        -8.209905105576387e-06,
+        -4.235817967666389e-05
+      ],
+      [
+        -6.073008968936658e-06,
+        0.00019967176810733496,
+        -1.5893670717840343e-05,
+        -3.401534558744723e-05
+      ],
+      [
+        -8.209905105576387e-06,
+        -1.5893670717840343e-05,
+        5.1179150033619276e-05,
+        7.432781159440837e-05
+      ],
+      [
+        -4.235817967666389e-05,
+        -3.401534558744723e-05,
+        7.432781159440837e-05,
+        0.0008512822587394103
+      ]
+    ],
+    "covariance_inv": [
+      [
+        22373.04181278766,
+        1033.8264199527466,
+        2503.3902234004786,
+        934.8731161880496
+      ],
+      [
+        1033.826419952741,
+        5158.750760631367,
+        1561.5182596173536,
+        121.09070570564467
+      ],
+      [
+        2503.3902234004745,
+        1561.518259617357,
+        22572.400411941635,
+        -1781.806993346167
+      ],
+      [
+        934.873116188053,
+        121.09070570564378,
+        -1781.8069933461675,
+        1380.0079352479286
+      ]
+    ]
+  },
+  "params_sha256": "911555a29638c2c2f68d55be1d22eb8b98e6ebd697d0fff088ae8cec42afc5b2",
+  "rounding_audit": {
+    "explanation": "pipeline_s1.py originally called round(..., 4) when writing artifact fields (e.g., operating_threshold, nominal_frequency, slope coefficients). For small temperature slopes (~4e-5 Hz/C), 4-decimal rounding truncates -3.9995e-5 to -0.0000, introducing score drift.",
+    "coef_0_precision_loss": [
+      {
+        "mode": 1,
+        "exact_coef0": -3.999501017428632e-05,
+        "rounded_4dec": -0.0
+      },
+      {
+        "mode": 2,
+        "exact_coef0": -8.357616772220897e-05,
+        "rounded_4dec": -0.0001
+      },
+      {
+        "mode": 3,
+        "exact_coef0": 0.00036155027446723223,
+        "rounded_4dec": 0.0004
+      },
+      {
+        "mode": 4,
+        "exact_coef0": -0.0011434150572736754,
+        "rounded_4dec": -0.0011
+      }
+    ],
+    "max_abs_d2_diff_on_val_if_rounded_4dec": 0.41347014578096175
+  },
+  "legacy_evaluator_6bafc4c_lines_146_175": "        \"p_value_legacy\": round(float(p_value), 4),\n    }\n\n    # Gate 5: Frozen Baseline Parity Check\n    # Compare candidate model predictions on holdout against reference matrix\n    # Compute real differences against standard frozen baseline formulas\n    ref_cov_inv = np.asarray(candidate_bundle[\"covariance_inv\"], dtype=np.float64)\n    ref_scores = np.sum((cand_residuals @ ref_cov_inv) * cand_residuals, axis=1)\n    parity_diffs = np.abs(cand_scores - ref_scores)\n    max_parity_diff = float(np.max(parity_diffs)) if len(parity_diffs) > 0 else 0.0\n    mean_parity_diff = float(np.mean(parity_diffs)) if len(parity_diffs) > 0 else 0.0\n\n    g5_pass = max_parity_diff < 1.0e-5\n    gate_results[\"gate_5_frozen_parity\"] = {\n        \"status\": \"PASS\" if g5_pass else \"FAIL\",\n        \"max_diff\": max_parity_diff,\n        \"mean_diff\": mean_parity_diff,\n        \"tolerance\": 1.0e-5,\n    }\n\n    # Gate 6: Champion vs Challenger Gate\n    champion_comparison = None\n    g6_pass = True\n    if active_bundle:\n        # Evaluate active champion on same hold-out block\n        act_models = active_bundle[\"temperature_models\"]\n        act_cov_inv = np.asarray(active_bundle[\"covariance_inv\"], dtype=np.float64)\n        act_tau = active_bundle[\"operating_threshold\"]\n        act_use_hinge = active_bundle.get(\"coverage\", {}).get(\"hinge_fitted\", False)\n        X_act = ("
+}

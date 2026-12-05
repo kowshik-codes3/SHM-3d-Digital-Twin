@@ -151,7 +151,7 @@ def compute_payload_status(
     # Data quality and sensor-fault checks stay strictly ON in all lifecycle states
     if sensor_fault_active:
         return "SENSOR_FAULT"
-    if combined_detector_state in ("SENSOR_FAULT", "LOW_CONFIDENCE"):
+    if combined_detector_state in ("SENSOR_FAULT", "LOW_CONFIDENCE", "TRANSIENT_LOAD"):
         return combined_detector_state
 
     if state_val in (StructureLifecycleState.LIVE.value, StructureLifecycleState.RECALIBRATING.value):

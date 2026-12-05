@@ -22,6 +22,7 @@ export default function AppShell({
 
   const statusStyle = {
     NORMAL:         { badge: 'badge-normal',   text: 'text-tertiary',  dot: 'bg-tertiary',  label: 'NORMAL' },
+    TRANSIENT_LOAD: { badge: 'badge-warning',  text: 'text-indigo-400',dot: 'bg-indigo-400',label: 'TRANSIENT LOAD' },
     WARNING:        { badge: 'badge-warning',  text: 'text-warning',   dot: 'bg-warning',   label: 'WARNING' },
     CRITICAL:       { badge: 'badge-critical', text: 'text-error',     dot: 'bg-error',     label: 'CRITICAL' },
     LOW_CONFIDENCE: { badge: 'badge-warning',  text: 'text-cyan-400',  dot: 'bg-cyan-400',  label: 'LOW CONFIDENCE' },

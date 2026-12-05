@@ -37,6 +37,7 @@ os.environ["DATABASE_URL"] = TEST_DB_URL
 os.environ["DATABASE_URL_SYNC"] = TEST_DB_URL.replace("postgresql+asyncpg://", "postgresql+psycopg2://")
 settings.DATABASE_URL = TEST_DB_URL
 settings.DATABASE_URL_TEST = TEST_DB_URL
+settings.ENVIRONMENT = "test"
 
 
 @pytest.fixture(scope="session")

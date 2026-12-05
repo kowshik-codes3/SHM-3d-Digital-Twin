@@ -155,7 +155,7 @@ async def test_stage6_e2e_rerunnable_lifecycle_flow():
         session.add(v_cand)
         await session.commit()
 
-        # Step 6: Operator promotes candidate to LIVE
+        # Step 6: Operator promotes candidate to LIVE (verified via shadow mode, no bypass)
         promo_res = await promote_detector_version(
             session=session,
             structure_id=test_struct_id,
@@ -165,7 +165,8 @@ async def test_stage6_e2e_rerunnable_lifecycle_flow():
                 user_id="lead_engineer_e2e",
                 justification="Pre-registered promotion gates verified; operator approved",
                 confirmed_holdout_reviewed=True,
-                bypass_shadow_check=True,
+                shadow_mode_verified=True,
+                bypass_shadow_check=False,
             ),
         )
         assert promo_res["status"] == "PROMOTED"
@@ -205,7 +206,8 @@ async def test_stage6_e2e_rerunnable_lifecycle_flow():
                 user_id="lead_engineer_e2e",
                 justification="Upgraded candidate model verified and promoted",
                 confirmed_holdout_reviewed=True,
-                bypass_shadow_check=True,
+                shadow_mode_verified=True,
+                bypass_shadow_check=False,
             ),
         )
 

@@ -1,0 +1,71 @@
+{
+  "evaluation_tag": "EXPOSED_ONCE_AT_E7",
+  "date_range": "2019-02-01 to 2019-05-14",
+  "splits_included": [
+    "healthy-test-warming (504)",
+    "healthy-test-warm (84)"
+  ],
+  "total_recordings": 588,
+  "frozen_s1_metrics": {
+    "status_counts": {
+      "OK": 401,
+      "SENSOR_FAULT_SPIKE": 187
+    },
+    "valid_recordings": 401,
+    "unconstrained_inst_far": "7/401 (1.75%)",
+    "in_envelope_1_5_to_23_5_far": "6/373 (1.61%)"
+  },
+  "production_detector_metrics": {
+    "status_counts": {
+      "OK": 385,
+      "MISSING_PEAK": 16,
+      "TRANSIENT_LOAD": 187
+    },
+    "valid_recordings": 385,
+    "unconstrained_inst_far": "6/385 (1.56%)",
+    "persistence_k2_far": "0/384 (0.00%)",
+    "in_envelope_1_5_to_23_5_far": "6/359 (1.67%)"
+  },
+  "per_month_availability": [
+    {
+      "month": "2019-02",
+      "total_recordings": 168,
+      "s1_valid_recordings": 126,
+      "informative_recordings": 122,
+      "availability_pct": 72.62,
+      "transient_load_gated": 42,
+      "missing_peak_gated": 4,
+      "prod_alerts": 1
+    },
+    {
+      "month": "2019-03",
+      "total_recordings": 186,
+      "s1_valid_recordings": 138,
+      "informative_recordings": 131,
+      "availability_pct": 70.43,
+      "transient_load_gated": 48,
+      "missing_peak_gated": 7,
+      "prod_alerts": 2
+    },
+    {
+      "month": "2019-04",
+      "total_recordings": 150,
+      "s1_valid_recordings": 88,
+      "informative_recordings": 85,
+      "availability_pct": 56.67,
+      "transient_load_gated": 62,
+      "missing_peak_gated": 3,
+      "prod_alerts": 2
+    },
+    {
+      "month": "2019-05",
+      "total_recordings": 84,
+      "s1_valid_recordings": 49,
+      "informative_recordings": 47,
+      "availability_pct": 55.95,
+      "transient_load_gated": 35,
+      "missing_peak_gated": 2,
+      "prod_alerts": 1
+    }
+  ]
+}

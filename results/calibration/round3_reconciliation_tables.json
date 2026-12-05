@@ -1,0 +1,291 @@
+{
+  "winter_alerts_reconciliation": {
+    "total_jan2019_recordings": 185,
+    "threshold_tau": 28.915079504708018,
+    "frozen_s1_evaluator": {
+      "status_counts": {
+        "OK": 126,
+        "SENSOR_FAULT_SPIKE": 59
+      },
+      "valid_recordings": 126,
+      "inst_k1_alerts": 9,
+      "inst_k1_far": "9/126 (7.14%)",
+      "persistence_k2_alerts": 4,
+      "persistence_k2_pairs": 125,
+      "persistence_k2_far": "4/125 (3.20%)",
+      "in_envelope_1_5_to_23_5_valid": 92,
+      "in_envelope_alerts": 1,
+      "alert_above_1_5C_detail": [
+        [
+          "2019-01-07T00:00:00",
+          4.47499942779541,
+          29.17972346535508
+        ]
+      ]
+    },
+    "production_detector_1_10x_prominence": {
+      "status_counts": {
+        "OK": 122,
+        "TRANSIENT_LOAD": 59,
+        "MISSING_PEAK": 4
+      },
+      "valid_recordings": 122,
+      "inst_k1_alerts": 7,
+      "inst_k1_far": "7/122 (5.74%)",
+      "persistence_k2_alerts": 4,
+      "persistence_k2_pairs": 121,
+      "in_envelope_1_5_to_23_5_valid": 91,
+      "in_envelope_alerts": 0,
+      "out_of_envelope_below_0C": 17,
+      "out_of_envelope_0_to_1_5C": 14,
+      "explaining_difference": "Production SpectralTrackingDetector adds 1.10x Welch PSD peak prominence gating, rejecting 4 ambiguous-peak recordings (including the Jan 7 00:00 @ 4.475 C event and Jan 21 -6.863 C event) as MISSING_PEAK, yielding 122 valid -> 91 in [1.5, 23.5] C -> 0/91 alerts."
+    }
+  },
+  "subzero_hours_reconciliation": {
+    "recording_duration_hours": 0.08333333333333333,
+    "rows": [
+      {
+        "dataset_scope": "Full Oct 2018 - Jan 2019 H5 corpus (all recordings)",
+        "total_recs": 652,
+        "subzero_recs": 54,
+        "subzero_hours": 4.5
+      },
+      {
+        "dataset_scope": "Oct 2018 - Jan 2019 H5 valid S1 (status==OK)",
+        "total_recs": 410,
+        "subzero_recs": 36,
+        "subzero_hours": 3.0
+      },
+      {
+        "dataset_scope": "DB kw51_lifecycle complete 4-mode recordings",
+        "total_recs": 401,
+        "subzero_recs": 33,
+        "subzero_hours": 2.75
+      },
+      {
+        "dataset_scope": "Round 1 buggy monitor.py (4 mode rows/rec double-count)",
+        "total_recs": 1604,
+        "subzero_recs": 132,
+        "subzero_hours": 11.0
+      },
+      {
+        "dataset_scope": "DB kw51_lifecycle 70% training split",
+        "total_recs": 280,
+        "subzero_recs": 16,
+        "subzero_hours": 1.3333
+      },
+      {
+        "dataset_scope": "Protocol B healthy-train (Oct 10 - Dec 10, all)",
+        "total_recs": 343,
+        "subzero_recs": 5,
+        "subzero_hours": 0.4167
+      },
+      {
+        "dataset_scope": "Protocol B healthy-train (S1 OK)",
+        "total_recs": 211,
+        "subzero_recs": 4,
+        "subzero_hours": 0.3333
+      },
+      {
+        "dataset_scope": "Protocol B healthy-val (Dec 11 - Dec 31, all)",
+        "total_recs": 124,
+        "subzero_recs": 17,
+        "subzero_hours": 1.4167
+      },
+      {
+        "dataset_scope": "Protocol B healthy-val (S1 OK)",
+        "total_recs": 77,
+        "subzero_recs": 12,
+        "subzero_hours": 1.0
+      },
+      {
+        "dataset_scope": "Protocol B healthy-test-cold (Jan 2019, all)",
+        "total_recs": 185,
+        "subzero_recs": 32,
+        "subzero_hours": 2.6667
+      },
+      {
+        "dataset_scope": "Protocol B healthy-test-cold (Jan 2019, S1 OK)",
+        "total_recs": 126,
+        "subzero_recs": 20,
+        "subzero_hours": 1.6667
+      }
+    ],
+    "round2_misstatement_note": "Round 2 report misstated '0.0 h sub-zero' by looking at Round 1's [1.5, 23.5] C calibrated training-bin floor (>= 12 rec bin threshold) instead of raw T <= 0 C recordings; true DB kw51_lifecycle count is 33 recs (2.75 h overall, 1.33 h in 70% train)."
+  },
+  "retrofit_direction_reconciliation": {
+    "citation": "Maes, K. & Lombaert, G. (2021), KU Leuven KW51 railway bridge open dataset (Zenodo / Mechanical Systems and Signal Processing).",
+    "data_file": "data/kw51/trackedmodes.mat",
+    "physical_interpretation": "The May-September 2019 KW51 retrofit bolted strengthening steel plates at the arch-to-deck diagonal connections. In trackedmodes.mat, Modes 1-4 (0.51-2.48 Hz, tracked by S1) decreased by -0.57% to -1.17% and Mode 9 (4.109 -> 4.077 Hz) decreased by -0.77% (-0.0317 Hz) due to added connection mass and altered rotational restraint, whereas higher arch-dominated Modes 6 (+2.06%), 8 (+0.85%), and 10-14 (+1.45% to +2.64%) shifted upward due to increased arch/joint stiffness. Thus S1 detects a multi-mode structural state change (bi-directional modal shift signature), NOT a uniform 'stiffness drop'.",
+    "modes_1_to_14": [
+      {
+        "mode_index": 1,
+        "mode_label": "1: 1st lateral deck",
+        "calibrated_in_s1": true,
+        "pre_n": 1794,
+        "post_n": 2435,
+        "pre_median_hz": 0.5143,
+        "post_median_hz": 0.50986,
+        "delta_hz": -0.00444,
+        "delta_pct": -0.863,
+        "direction": "DOWN"
+      },
+      {
+        "mode_index": 2,
+        "mode_label": "2: 2nd lateral deck / arch",
+        "calibrated_in_s1": true,
+        "pre_n": 1325,
+        "post_n": 2364,
+        "pre_median_hz": 1.24292,
+        "post_median_hz": 1.22898,
+        "delta_hz": -0.01394,
+        "delta_pct": -1.122,
+        "direction": "DOWN"
+      },
+      {
+        "mode_index": 3,
+        "mode_label": "3: 1st global vertical",
+        "calibrated_in_s1": true,
+        "pre_n": 5179,
+        "post_n": 2383,
+        "pre_median_hz": 1.89258,
+        "post_median_hz": 1.88251,
+        "delta_hz": -0.01007,
+        "delta_pct": -0.532,
+        "direction": "DOWN"
+      },
+      {
+        "mode_index": 4,
+        "mode_label": "4: 2nd global vertical",
+        "calibrated_in_s1": true,
+        "pre_n": 3012,
+        "post_n": 2323,
+        "pre_median_hz": 2.45059,
+        "post_median_hz": 2.42199,
+        "delta_hz": -0.0286,
+        "delta_pct": -1.167,
+        "direction": "DOWN"
+      },
+      {
+        "mode_index": 5,
+        "mode_label": "5: 3rd lateral / coupled",
+        "calibrated_in_s1": false,
+        "pre_n": 4999,
+        "post_n": 2090,
+        "pre_median_hz": 2.57969,
+        "post_median_hz": 2.57091,
+        "delta_hz": -0.00878,
+        "delta_pct": -0.34,
+        "direction": "DOWN"
+      },
+      {
+        "mode_index": 6,
+        "mode_label": "6: 3rd global vertical",
+        "calibrated_in_s1": false,
+        "pre_n": 5204,
+        "post_n": 2570,
+        "pre_median_hz": 2.92306,
+        "post_median_hz": 2.98466,
+        "delta_hz": 0.0616,
+        "delta_pct": 2.107,
+        "direction": "UP"
+      },
+      {
+        "mode_index": 7,
+        "mode_label": "7: 4th lateral / coupled",
+        "calibrated_in_s1": false,
+        "pre_n": 1029,
+        "post_n": 2290,
+        "pre_median_hz": 3.55077,
+        "post_median_hz": 3.55392,
+        "delta_hz": 0.00315,
+        "delta_pct": 0.089,
+        "direction": "UP"
+      },
+      {
+        "mode_index": 8,
+        "mode_label": "8: 1st global torsion",
+        "calibrated_in_s1": false,
+        "pre_n": 1217,
+        "post_n": 1819,
+        "pre_median_hz": 3.88432,
+        "post_median_hz": 3.91739,
+        "delta_hz": 0.03307,
+        "delta_pct": 0.851,
+        "direction": "UP"
+      },
+      {
+        "mode_index": 9,
+        "mode_label": "9: Local diagonal-arch / torsional (~4.1 Hz)",
+        "calibrated_in_s1": false,
+        "pre_n": 5189,
+        "post_n": 2566,
+        "pre_median_hz": 4.10857,
+        "post_median_hz": 4.07713,
+        "delta_hz": -0.03144,
+        "delta_pct": -0.765,
+        "direction": "DOWN"
+      },
+      {
+        "mode_index": 10,
+        "mode_label": "10: Higher lateral/arch",
+        "calibrated_in_s1": false,
+        "pre_n": 3487,
+        "post_n": 863,
+        "pre_median_hz": 4.29973,
+        "post_median_hz": 4.38714,
+        "delta_hz": 0.0874,
+        "delta_pct": 2.033,
+        "direction": "UP"
+      },
+      {
+        "mode_index": 11,
+        "mode_label": "11: Higher vertical",
+        "calibrated_in_s1": false,
+        "pre_n": 3301,
+        "post_n": 1775,
+        "pre_median_hz": 4.84025,
+        "post_median_hz": 4.93736,
+        "delta_hz": 0.09711,
+        "delta_pct": 2.006,
+        "direction": "UP"
+      },
+      {
+        "mode_index": 12,
+        "mode_label": "12: Higher coupled arch",
+        "calibrated_in_s1": false,
+        "pre_n": 4156,
+        "post_n": 1118,
+        "pre_median_hz": 5.32499,
+        "post_median_hz": 5.43656,
+        "delta_hz": 0.11157,
+        "delta_pct": 2.095,
+        "direction": "UP"
+      },
+      {
+        "mode_index": 13,
+        "mode_label": "13: Higher vertical/arch",
+        "calibrated_in_s1": false,
+        "pre_n": 5137,
+        "post_n": 2022,
+        "pre_median_hz": 6.32022,
+        "post_median_hz": 6.41778,
+        "delta_hz": 0.09756,
+        "delta_pct": 1.544,
+        "direction": "UP"
+      },
+      {
+        "mode_index": 14,
+        "mode_label": "14: Higher complex arch",
+        "calibrated_in_s1": false,
+        "pre_n": 3184,
+        "post_n": 745,
+        "pre_median_hz": 6.87548,
+        "post_median_hz": 7.05871,
+        "delta_hz": 0.18323,
+        "delta_pct": 2.665,
+        "direction": "UP"
+      }
+    ]
+  }
+}

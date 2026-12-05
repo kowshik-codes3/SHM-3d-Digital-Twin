@@ -16,6 +16,7 @@ import * as THREE from 'three';
 
 const STATUS_COLORS = {
   NORMAL:   { color: '#475569', emissive: '#000000', emissiveIntensity: 0 },
+  TRANSIENT_LOAD: { color: '#818cf8', emissive: '#312e81', emissiveIntensity: 0.6 },
   WARNING:  { color: '#f59e0b', emissive: '#b45309', emissiveIntensity: 0.5 },
   CRITICAL: { color: '#ef4444', emissive: '#b91c1c', emissiveIntensity: 0.9 },
   LOW_CONFIDENCE: { color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.6 },
