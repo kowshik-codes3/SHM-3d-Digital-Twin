@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+import datetime
 import json
 import logging
 from pathlib import Path
@@ -151,6 +152,17 @@ class StructureRuntime:
         self.hardware_fault_reason: Optional[str] = None
         self.frame_counter: int = 0
         self.start_time: float = time.time()
+
+        # Stage 7 unified alert observer (does not mutate detector thresholds/state)
+        self.alert_bridge: Optional[Any] = None
+        self.source_mode: str = getattr(config.ingestion, "type", "live") or "live"
+        if self.source_mode == "simulator":
+            self.source_mode = "demo"
+        elif self.source_mode not in ("live", "demo", "replay", "shadow", "evaluation"):
+            self.source_mode = "live"
+        self.run_namespace: str = "live"
+        self._last_alert_states: Dict[str, str] = {}
+        self._last_quality_fault_keys: set[str] = set()
 
         # Initialize detector instances from config
         self._initialize_detectors()
@@ -349,6 +361,12 @@ class StructureRuntime:
                     )
                     self.detector_last_run[det_id] = now
 
+                self._emit_detector_alert_event(
+                    det_id,
+                    arr=frame_2d,
+                    q_report=self.last_quality_report,
+                )
+
         # Run shadow detectors if attached (outputs logged to shadow_outputs, never driving alarms)
         for s_id, s_det in self.shadow_detectors.items():
             try:
@@ -420,14 +438,141 @@ class StructureRuntime:
             self._samples_since_det_run[det_id] = 0
         logger.debug("Structure %s reset pipeline state (%s)", self.config.structure_id, reason)
 
+    def _emit_detector_alert_event(
+        self,
+        det_id: str,
+        *,
+        arr: Optional[np.ndarray] = None,
+        q_report: Optional[QualityReport] = None,
+    ) -> None:
+        """Emit unified Stage 7 AlertCandidateEvent on alert-relevant states or clear transitions."""
+        if self.alert_bridge is None:
+            return
+        cur_out = self.latest_outputs.get(det_id)
+        if cur_out is None:
+            return
+        cur_st = cur_out.state.value if isinstance(cur_out.state, DetectorState) else str(cur_out.state)
+        prev_st = self._last_alert_states.get(det_id, "NORMAL")
+        if cur_st in ("WARNING", "CRITICAL", "SENSOR_FAULT") or (cur_st == "NORMAL" and prev_st != "NORMAL"):
+            from app.alerts.policy import AlertCandidateEvent
+
+            ts_dt = datetime.datetime.fromtimestamp(cur_out.timestamp, tz=datetime.timezone.utc)
+            det = self.detectors.get(det_id)
+            t_min, t_max = getattr(det, "training_temp_range", (-999.0, 999.0)) if det else (-999.0, 999.0)
+            temp_s = self.config.get_temperature_sensor()
+            cur_t = None
+            if (
+                arr is not None
+                and arr.size > 0
+                and temp_s is not None
+                and temp_s.channel_index is not None
+                and temp_s.channel_index < arr.shape[1]
+            ):
+                val = float(arr[-1, temp_s.channel_index])
+                if np.isfinite(val):
+                    cur_t = val
+            faulted = list(q_report.faulted_channels.keys()) if (q_report and q_report.faulted_channels) else []
+            usable = list(q_report.usable_channels) if q_report else []
+            affected = (
+                faulted
+                if cur_st == "SENSOR_FAULT"
+                else ([cur_out.details.get("defect_node")] if cur_out.details.get("defect_node") else [])
+            )
+            sev_ovr = "CRITICAL" if (cur_st == "SENSOR_FAULT" and q_report is not None and not usable) else None
+            avail_pct = round(float(q_report.overall_quality) * 100.0, 1) if q_report is not None else 100.0
+            cov_flags = {
+                "temperature_min_c": round(float(t_min), 2) if t_min > -900 else None,
+                "temperature_max_c": round(float(t_max), 2) if t_max < 900 else None,
+                "current_temperature_c": round(cur_t, 2) if cur_t is not None else None,
+                "in_calibrated_range": bool(t_min <= cur_t <= t_max) if (cur_t is not None and t_min > -900) else None,
+                "score": float(cur_out.score),
+                "tau": float(cur_out.tau),
+                "availability_24h_pct": avail_pct,
+                "since": ts_dt.isoformat(),
+            }
+            self.alert_bridge.submit_background(
+                AlertCandidateEvent(
+                    structure_id=self.config.structure_id,
+                    structure_name=self.config.name,
+                    lifecycle_state=self.lifecycle_state,
+                    detector_state=cur_st,
+                    severity_override=sev_ovr,
+                    detector_id=det_id,
+                    detector_version=getattr(det, "version", None) if det else None,
+                    cadence_seconds=float(cur_out.update_cadence_seconds or 300.0),
+                    confirmation_count=int(getattr(det, "persistence_k", 2)) if det else 2,
+                    confirmation_units="recordings" if str(self.config.acquisition_mode).endswith("recordings") else "intervals",
+                    timestamp=ts_dt,
+                    evidence_from=ts_dt,
+                    evidence_to=ts_dt,
+                    localized_defect_node=cur_out.details.get("defect_node"),
+                    affected_items=[str(x) for x in affected if x],
+                    nodes_json={"score": cur_out.score, "tau": cur_out.tau, "details": cur_out.details},
+                    coverage_flags=cov_flags,
+                    summary=cur_out.reason or f"{det_id} entered {cur_st}",
+                    score=float(cur_out.score),
+                    temperature_c=cur_t,
+                    source_mode=self.source_mode,
+                    run_namespace=self.run_namespace,
+                )
+            )
+        self._last_alert_states[det_id] = cur_st
+
     def handle_lifecycle_event(self, event: LifecycleEvent) -> None:
         """Process stream lifecycle event (recording boundaries, source status, gaps)."""
         self.quality_layer.handle_lifecycle_event(event)
         if event.event_type == EventType.SOURCE_UP:
+            was_down = self.source_status == "DOWN"
             self.source_status = "UP"
+            if was_down and self.alert_bridge is not None:
+                from app.alerts.policy import AlertCandidateEvent
+                now_dt = datetime.datetime.now(datetime.timezone.utc)
+                self.alert_bridge.submit_background(
+                    AlertCandidateEvent(
+                        structure_id=self.config.structure_id,
+                        structure_name=self.config.name,
+                        lifecycle_state=self.lifecycle_state,
+                        detector_state="NORMAL",
+                        detector_id=event.source_id or "ingestion",
+                        cadence_seconds=60.0,
+                        confirmation_count=1,
+                        confirmation_units="events",
+                        timestamp=now_dt,
+                        evidence_from=now_dt,
+                        evidence_to=now_dt,
+                        affected_items=[event.source_id or "ingestion"],
+                        summary=f"Telemetry source '{event.source_id}' restored",
+                        source_mode=self.source_mode,
+                        run_namespace=self.run_namespace,
+                    )
+                )
         elif event.event_type == EventType.SOURCE_DOWN:
             self.source_status = "DOWN"
             self.last_quality_report = self.quality_layer.evaluate_offline()
+            if self.alert_bridge is not None:
+                from app.alerts.policy import AlertCandidateEvent
+                now_dt = datetime.datetime.now(datetime.timezone.utc)
+                self.alert_bridge.submit_background(
+                    AlertCandidateEvent(
+                        structure_id=self.config.structure_id,
+                        structure_name=self.config.name,
+                        lifecycle_state=self.lifecycle_state,
+                        detector_state="SOURCE_DOWN",
+                        severity_override="CRITICAL",
+                        detector_id=event.source_id or "ingestion",
+                        cadence_seconds=60.0,
+                        confirmation_count=1,
+                        confirmation_units="events",
+                        timestamp=now_dt,
+                        evidence_from=now_dt,
+                        evidence_to=now_dt,
+                        affected_items=[event.source_id or "ingestion"],
+                        coverage_flags={"since": now_dt.isoformat(), "reason": event.reason},
+                        summary=f"Telemetry source '{event.source_id}' unavailable: {event.reason}",
+                        source_mode=self.source_mode,
+                        run_namespace=self.run_namespace,
+                    )
+                )
         elif event.event_type == EventType.RECORDING_START:
             rec_id = str(event.details.get("recording_id", ""))
             if self._current_recording_id is not None and rec_id != self._current_recording_id:
@@ -528,6 +673,62 @@ class StructureRuntime:
             else:
                 self.hardware_fault_reason = None
 
+            # Emit Stage 7 MAINTENANCE alert when individual sensors fault/go offline or recover
+            cur_bad_sensors = set(q_report.faulted_channels.keys()) | set(q_report.offline_channels or [])
+            if self.alert_bridge is not None and cur_bad_sensors != self._last_quality_fault_keys:
+                from app.alerts.policy import AlertCandidateEvent
+
+                q_dt = datetime.datetime.now(datetime.timezone.utc)
+                if cur_bad_sensors:
+                    sev_ovr = "CRITICAL" if not q_report.usable_channels else "WARNING"
+                    self.alert_bridge.submit_background(
+                        AlertCandidateEvent(
+                            structure_id=self.config.structure_id,
+                            structure_name=self.config.name,
+                            lifecycle_state=self.lifecycle_state,
+                            detector_state="SENSOR_FAULT",
+                            severity_override=sev_ovr,
+                            detector_id="quality_layer",
+                            cadence_seconds=max(float(ord_frame.samples.shape[0]) / max(ord_frame.fs, 1e-6), 1.0),
+                            confirmation_count=1,
+                            confirmation_units="frames",
+                            timestamp=q_dt,
+                            evidence_from=q_dt,
+                            evidence_to=q_dt,
+                            affected_items=sorted(cur_bad_sensors),
+                            coverage_flags={
+                                "since": q_dt.isoformat(),
+                                "availability_24h_pct": round(float(q_report.overall_quality) * 100.0, 1),
+                                "faulted_channels": list(q_report.faulted_channels.keys()),
+                                "offline_channels": list(q_report.offline_channels or []),
+                            },
+                            summary=f"Sensor fault/offline on {self.config.name}: {', '.join(sorted(cur_bad_sensors))}",
+                            source_mode=self.source_mode,
+                            run_namespace=self.run_namespace,
+                        )
+                    )
+                else:
+                    self.alert_bridge.submit_background(
+                        AlertCandidateEvent(
+                            structure_id=self.config.structure_id,
+                            structure_name=self.config.name,
+                            lifecycle_state=self.lifecycle_state,
+                            detector_state="NORMAL",
+                            detector_id="quality_layer",
+                            cadence_seconds=60.0,
+                            confirmation_count=1,
+                            confirmation_units="frames",
+                            timestamp=q_dt,
+                            evidence_from=q_dt,
+                            evidence_to=q_dt,
+                            affected_items=sorted(self._last_quality_fault_keys),
+                            summary=f"All sensor channels recovered on {self.config.name}",
+                            source_mode=self.source_mode,
+                            run_namespace=self.run_namespace,
+                        )
+                    )
+                self._last_quality_fault_keys = set(cur_bad_sensors)
+
             # Update lag & 1-minute throughput telemetry
             end_data_sec = (ord_frame.t0 / 1e9) + (n_new / max(ord_frame.fs, 1e-6))
             is_hist = bool(ord_frame.flags.get("historical_replay", False)) or ("recording_id" in ord_frame.flags)
@@ -597,6 +798,12 @@ class StructureRuntime:
                         provenance={"error": str(exc)},
                     )
                     self.detector_last_run[det_id] = now
+
+                self._emit_detector_alert_event(
+                    det_id,
+                    arr=arr,
+                    q_report=q_report,
+                )
 
             latest_payload = self.format_telemetry(arr[-1])
             if self.broadcast_fn is not None:

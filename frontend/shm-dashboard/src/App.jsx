@@ -32,6 +32,8 @@ export default function App() {
   const [activeStructureId, setActiveStructureId] = useState('kw51_lifecycle');
   const [structures, setStructures] = useState([]);
   const [alerts, setAlerts] = useState([]);
+  const [alertStats, setAlertStats] = useState({ total: 0, critical: 0, warning: 0, unacknowledged: 0 });
+  const [notificationHealth, setNotificationHealth] = useState({ failed_or_dead_1h: 0, circuit_open_count: 0 });
   const [selectedAlertForDetail, setSelectedAlertForDetail] = useState(null);
 
   // Modals
@@ -67,13 +69,36 @@ export default function App() {
     }
   }, []);
 
-  // ── Fetch Alerts Audit Log from Backend ──
+  // ── Fetch Alerts Audit Log, Stats, and Notification Delivery Health ──
   const fetchAlerts = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/alerts`);
-      if (res.ok) {
-        const data = await res.json();
+      const [aRes, stRes, hRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/v1/alerts?class=ALL&limit=50`),
+        fetch(`${API_BASE_URL}/api/v1/alerts/stats`),
+        fetch(`${API_BASE_URL}/health`),
+      ]);
+      if (aRes.ok) {
+        const data = await aRes.json();
         setAlerts(Array.isArray(data) ? data : (data.alerts || []));
+      }
+      if (stRes.ok) {
+        const statsRows = await stRes.json();
+        const agg = (Array.isArray(statsRows) ? statsRows : []).reduce(
+          (acc, row) => ({
+            total: acc.total + (row.total || 0),
+            critical: acc.critical + (row.critical || 0),
+            warning: acc.warning + (row.warning || 0),
+            unacknowledged: acc.unacknowledged + (row.unacknowledged || 0),
+          }),
+          { total: 0, critical: 0, warning: 0, unacknowledged: 0 }
+        );
+        setAlertStats(agg);
+      }
+      if (hRes.ok) {
+        const healthData = await hRes.json();
+        if (healthData?.notifications) {
+          setNotificationHealth(healthData.notifications);
+        }
       }
     } catch (err) {
       console.warn('Backend /alerts fetch notice:', err.message);
@@ -106,7 +131,7 @@ export default function App() {
   };
 
   const systemStatus = payload?.system_status ?? 'NORMAL';
-  const unackAlertCount = alerts.filter(a => !a.acknowledged).length;
+  const unackAlertCount = alertStats.unacknowledged || alerts.filter(a => !a.acknowledged).length;
   const currentStructure = structures.find(s => s.structure_id === activeStructureId);
 
   return (
@@ -119,6 +144,7 @@ export default function App() {
       systemStatus={systemStatus}
       isConnected={isConnected}
       alertCount={unackAlertCount}
+      notificationHealth={notificationHealth}
       onOpenAddModal={() => setIsAddModalOpen(true)}
     >
       {/* ── View 1: Live 3D Digital Twin ── */}
@@ -152,21 +178,17 @@ export default function App() {
       {activeView === 'alerts' && (
         <AlertsInbox
           alerts={alerts}
-          alertStats={{
-            total: alerts.length,
-            critical: alerts.filter(a => a.severity === 'CRITICAL').length,
-            warning: alerts.filter(a => a.severity === 'WARNING').length,
-            unacknowledged: unackAlertCount,
-          }}
+          alertStats={alertStats}
+          structures={structures}
           onAcknowledgeAlert={handleAcknowledgeAlert}
           onOpenAlertDetail={setSelectedAlertForDetail}
           onRefresh={fetchAlerts}
         />
       )}
 
-      {/* ── View 4: Settings & System Configuration ── */}
+      {/* ── View 4: Settings & Notification Policy ── */}
       {activeView === 'settings' && (
-        <SettingsPage />
+        <SettingsPage structures={structures} activeStructureId={activeStructureId} />
       )}
 
       {/* ── View 5: Historical Telemetry & Thermal Compensation ── */}
@@ -239,12 +261,13 @@ export default function App() {
         />
       )}
 
-      {/* ── Modal / Drawer: Alert Detail & AI Diagnosis (#EV-4092) ── */}
+      {/* ── Modal / Drawer: Alert Detail & Audit History ── */}
       {selectedAlertForDetail && (
         <AlertDetailModal
           alert={selectedAlertForDetail}
           onClose={() => setSelectedAlertForDetail(null)}
           onAcknowledge={handleAcknowledgeAlert}
+          onUpdated={fetchAlerts}
         />
       )}
     </AppShell>

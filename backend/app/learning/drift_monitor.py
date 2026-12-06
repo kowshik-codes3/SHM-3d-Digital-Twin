@@ -168,6 +168,39 @@ class DriftMonitor:
             open_alert_blocking = False
             action_recommendation = "STABLE: All operational metrics conform to calibrated baseline."
 
+        # Emit unified Stage 7 ADVISORY alert on REVIEW_RECOMMENDED or clear on STABLE
+        if drift_state in ("REVIEW_RECOMMENDED", "STABLE"):
+            try:
+                from app.alerts.policy import AlertCandidateEvent
+                from app.alerts.service import AlertService
+
+                alert_svc = AlertService()
+                await alert_svc.ingest_event(
+                    self.session,
+                    AlertCandidateEvent(
+                        structure_id=structure_id,
+                        structure_name=getattr(struct, "name", structure_id),
+                        lifecycle_state=getattr(struct, "lifecycle_state", "LIVE"),
+                        detector_state="REVIEW_RECOMMENDED" if drift_state == "REVIEW_RECOMMENDED" else "NORMAL",
+                        detector_id="drift_monitor",
+                        detector_version=active_version_name,
+                        cadence_seconds=86400.0,
+                        confirmation_count=1,
+                        confirmation_units="evaluations",
+                        timestamp=now,
+                        evidence_from=since_time,
+                        evidence_to=now,
+                        alert_subtype="REVIEW_CALIBRATION" if drift_state == "REVIEW_RECOMMENDED" else None,
+                        affected_items=["calibration"],
+                        coverage_flags={"since": now.isoformat(), "lookback_hours": lookback_hours},
+                        summary=action_recommendation,
+                        source_mode="live",
+                        run_namespace="live",
+                    ),
+                )
+            except Exception as exc:
+                logger.debug("DriftMonitor alert emission skipped/failed for %s: %s", structure_id, exc)
+
         return {
             "structure_id": structure_id,
             "active_version": active_version_name,

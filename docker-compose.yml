@@ -30,5 +30,14 @@ services:
       retries: 10
     restart: unless-stopped
 
+  mailpit:
+    image: axllent/mailpit:v1.21
+    container_name: shm-mailpit-test
+    profiles: ["test", "mail"]
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025"
+    restart: unless-stopped
+
 volumes:
   timescaledb_data:

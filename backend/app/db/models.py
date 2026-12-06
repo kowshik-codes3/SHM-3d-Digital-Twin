@@ -21,6 +21,7 @@ from sqlalchemy import (
     UniqueConstraint,
     desc,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -34,6 +35,9 @@ class Org(Base):
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC", server_default="UTC")
+    digest_hour_local: Mapped[int] = mapped_column(Integer, nullable=False, default=7, server_default="7")
+    digest_minute_local: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -90,6 +94,44 @@ class Alert(Base):
         nullable=True,
     )
 
+    # Stage 7 Lifecycle, Deduplication & Provenance Fields (additive; ck_alerts_system_status preserved)
+    alert_class: Mapped[str] = mapped_column(String(24), nullable=False, default="STRUCTURAL", server_default="STRUCTURAL")
+    alert_subtype: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="WARNING", server_default="WARNING")
+    lifecycle_status: Mapped[str] = mapped_column(String(24), nullable=False, default="OPEN", server_default="OPEN")
+    condition_cleared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    cleared_streak: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    is_flapping: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    flapping_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    incident_key: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    first_seen: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_seen: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    occurrence_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    source_mode: Mapped[str] = mapped_column(String(24), nullable=False, default="live", server_default="live")
+    run_namespace: Mapped[str] = mapped_column(String(64), nullable=False, default="live", server_default="live")
+    detector_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    detector_version_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        ForeignKey("detector_versions.id", ondelete="RESTRICT", name="fk_alerts_detector_version"),
+        nullable=True,
+    )
+    detector_version: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    config_version: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    evidence_from: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    evidence_to: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    affected_items: Mapped[List[str]] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    coverage_flags: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
+    suppressed_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    suppressed_by_window_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        ForeignKey("maintenance_windows.id", ondelete="RESTRICT", name="fk_alerts_suppression_window"),
+        nullable=True,
+    )
+    last_notified_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    reminder_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    escalated_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    migrated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -109,8 +151,32 @@ class Alert(Base):
             "system_status IN ('WARNING', 'CRITICAL')",
             name="ck_alerts_system_status",
         ),
+        CheckConstraint(
+            "alert_class IN ('STRUCTURAL', 'ADVISORY', 'MAINTENANCE')",
+            name="ck_alerts_class",
+        ),
+        CheckConstraint(
+            "severity IN ('INFO', 'WARNING', 'CRITICAL')",
+            name="ck_alerts_severity",
+        ),
+        CheckConstraint(
+            "lifecycle_status IN ('OPEN', 'ACKNOWLEDGED', 'RESOLVED', 'FALSE_ALARM', 'SUPPRESSED', 'REOPENED')",
+            name="ck_alerts_lifecycle_status",
+        ),
+        CheckConstraint(
+            "source_mode IN ('live', 'demo', 'replay', 'shadow', 'evaluation')",
+            name="ck_alerts_source_mode",
+        ),
         Index("idx_alerts_structure_timestamp", "structure_id", desc("timestamp")),
         Index("idx_alerts_status_ack", "system_status", "acknowledged"),
+        Index("idx_alerts_inbox_query", "org_id", "alert_class", "lifecycle_status", "severity", desc("timestamp"), desc("id")),
+        Index(
+            "uq_alerts_active_incident_key",
+            "org_id",
+            "incident_key",
+            unique=True,
+            postgresql_where=text("incident_key IS NOT NULL AND lifecycle_status IN ('OPEN', 'ACKNOWLEDGED', 'REOPENED', 'SUPPRESSED')"),
+        ),
     )
 
 
@@ -433,7 +499,7 @@ class Event(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "type IN ('STRUCTURAL', 'SENSOR_FAULT', 'LOW_CONFIDENCE', 'SOURCE_DOWN', 'DB_DEGRADED', 'GAP', 'USER_EXCLUSION', 'INTERVENTION')",
+            "type IN ('STRUCTURAL', 'SENSOR_FAULT', 'LOW_CONFIDENCE', 'SOURCE_DOWN', 'DB_DEGRADED', 'GAP', 'USER_EXCLUSION', 'INTERVENTION', 'DRIFTING', 'TRANSIENT_LOAD')",
             name="ck_events_type",
         ),
         CheckConstraint("severity IN ('INFO', 'WARNING', 'CRITICAL')", name="ck_events_severity"),
@@ -609,4 +675,233 @@ class DriftAdvisory(Base):
         CheckConstraint("state IN ('STABLE', 'DRIFTING')", name="ck_drift_advisory_state"),
         Index("idx_drift_advisory_org_struct", "org_id", "structure_id"),
         Index("idx_drift_advisory_struct_state_time", "structure_id", "state", desc("time")),
+    )
+
+
+# ── Stage 7 Alert Lifecycle & Notification Tables ─────────────────────────────
+
+
+class MaintenanceWindow(Base):
+    """Planned work or load-test alert suppression window."""
+    __tablename__ = "maintenance_windows"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False, default="default_org", server_default="default_org")
+    structure_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    start_time: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    end_time: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    suppress_structural: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    alert_classes: Mapped[List[str]] = mapped_column(ARRAY(Text), nullable=False, default=lambda: ["MAINTENANCE", "ADVISORY"], server_default="{MAINTENANCE,ADVISORY}")
+    boundary_mode: Mapped[str] = mapped_column(String(8), nullable=False, default="[)", server_default="[)")
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False, default="operator", server_default="operator")
+    reevaluated_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("end_time > start_time", name="ck_maintenance_windows_timerange"),
+        CheckConstraint("boundary_mode IN ('[)', '[]')", name="ck_maintenance_windows_boundary"),
+        Index("idx_maintenance_windows_active", "org_id", "structure_id", "start_time", "end_time"),
+    )
+
+
+class AlertHistory(Base):
+    """Immutable append-only alert lifecycle audit trail (enforced via DB trigger)."""
+    __tablename__ = "alert_history"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False, default="default_org", server_default="default_org")
+    alert_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("alerts.id", ondelete="RESTRICT"), nullable=False, index=True)
+    actor: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    from_status: Mapped[Optional[str]] = mapped_column(String(24), nullable=True)
+    to_status: Mapped[str] = mapped_column(String(24), nullable=False)
+    reason: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    details: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("to_status IN ('OPEN', 'ACKNOWLEDGED', 'RESOLVED', 'FALSE_ALARM', 'SUPPRESSED', 'REOPENED')", name="ck_alert_history_to_status"),
+        Index("idx_alert_history_alert_created", "alert_id", "created_at", "id"),
+    )
+
+
+class Contact(Base):
+    """Notification recipient profile (no raw webhook secrets stored here)."""
+    __tablename__ = "contacts"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False, default="default_org", server_default="default_org")
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(64), nullable=False, default="OPERATOR", server_default="OPERATOR")
+    email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    slack_handle: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    unsubscribe_token_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, unique=True)
+    opted_out_classes: Mapped[List[str]] = mapped_column(ARRAY(Text), nullable=False, default=list, server_default="{}")
+    oncall_schedule: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    __table_args__ = (
+        Index("idx_contacts_org_role", "org_id", "role", "is_active"),
+    )
+
+
+class ChannelConfig(Base):
+    """Outbound delivery channel config with env-ref or MultiFernet encrypted secrets."""
+    __tablename__ = "channel_configs"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False, default="default_org", server_default="default_org")
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    channel_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    endpoint_or_host: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    secret_ref: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_test_sink: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    circuit_state: Mapped[str] = mapped_column(String(16), nullable=False, default="CLOSED", server_default="CLOSED")
+    consecutive_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    opened_until: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("channel_type IN ('IN_APP', 'EMAIL', 'SLACK', 'WEBHOOK', 'MAILPIT', 'MOCK')", name="ck_channel_configs_type"),
+        CheckConstraint("circuit_state IN ('CLOSED', 'OPEN', 'HALF_OPEN')", name="ck_channel_configs_circuit"),
+        UniqueConstraint("org_id", "name", name="uq_channel_configs_org_name"),
+    )
+
+
+class NotificationRule(Base):
+    """Per-structure / per-class recipient, quiet hours, escalation & cooldown rules."""
+    __tablename__ = "notification_rules"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False, default="default_org", server_default="default_org")
+    structure_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    alert_class: Mapped[str] = mapped_column(String(24), nullable=False)
+    min_severity: Mapped[str] = mapped_column(String(16), nullable=False, default="INFO", server_default="INFO")
+    recipient_contact_ids: Mapped[List[int]] = mapped_column(ARRAY(BigInteger), nullable=False, default=list, server_default="{}")
+    escalation_contact_ids: Mapped[List[int]] = mapped_column(ARRAY(BigInteger), nullable=False, default=list, server_default="{}")
+    channel_config_ids: Mapped[List[int]] = mapped_column(ARRAY(BigInteger), nullable=False, default=list, server_default="{}")
+    quiet_hours_start: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    quiet_hours_end: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    critical_overrides_quiet: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    cooldown_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=1800, server_default="1800")
+    reminder_interval_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=1800, server_default="1800")
+    max_reminders: Mapped[int] = mapped_column(Integer, nullable=False, default=3, server_default="3")
+    escalation_delay_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=3600, server_default="3600")
+    digest_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("alert_class IN ('STRUCTURAL', 'ADVISORY', 'MAINTENANCE')", name="ck_notification_rules_class"),
+        CheckConstraint("min_severity IN ('INFO', 'WARNING', 'CRITICAL')", name="ck_notification_rules_sev"),
+        Index("idx_notification_rules_lookup", "org_id", "structure_id", "alert_class", "enabled"),
+    )
+
+
+class DigestRun(Base):
+    """Scheduled daily digest execution ledger."""
+    __tablename__ = "digest_runs"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False, default="default_org", server_default="default_org")
+    timezone_name: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC", server_default="UTC")
+    scheduled_for_local_date: Mapped[str] = mapped_column(String(16), nullable=False)
+    scheduled_for_utc: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    executed_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    advisory_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    open_reminder_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="SUCCEEDED", server_default="SUCCEEDED")
+    summary: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("org_id", "scheduled_for_local_date", name="uq_digest_runs_org_local_date"),
+        CheckConstraint("status IN ('PENDING', 'SUCCEEDED', 'FAILED', 'SKIPPED')", name="ck_digest_runs_status"),
+    )
+
+
+class NotificationJob(Base):
+    """Transactional outbox table for alert & digest notification deliveries."""
+    __tablename__ = "notification_jobs"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False, default="default_org", server_default="default_org")
+    alert_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("alerts.id", ondelete="RESTRICT"), nullable=True, index=True)
+    digest_run_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("digest_runs.id", ondelete="RESTRICT"), nullable=True)
+    contact_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("contacts.id", ondelete="RESTRICT"), nullable=True)
+    channel_config_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("channel_configs.id", ondelete="RESTRICT"), nullable=True)
+    channel_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    recipient_address: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    idempotency_key: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    reason_tag: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_mode: Mapped[str] = mapped_column(String(24), nullable=False, default="live", server_default="live")
+    run_namespace: Mapped[str] = mapped_column(String(64), nullable=False, default="live", server_default="live")
+    payload: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="QUEUED", server_default="QUEUED")
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=5, server_default="5")
+    next_attempt_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    claimed_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    sent_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("channel_type IN ('IN_APP', 'EMAIL', 'SLACK', 'WEBHOOK', 'MAILPIT', 'MOCK')", name="ck_notification_jobs_channel"),
+        CheckConstraint("status IN ('QUEUED', 'SENDING', 'SENT', 'FAILED', 'DEAD', 'SUPPRESSED')", name="ck_notification_jobs_status"),
+        Index("idx_notification_jobs_poll", "status", "next_attempt_at"),
+        Index("idx_notification_jobs_org_status", "org_id", "status", desc("created_at")),
+    )
+
+
+class NotificationAttempt(Base):
+    """Per-attempt delivery log (never stores secrets; subject to 90-day retention)."""
+    __tablename__ = "notification_attempts"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False, default="default_org", server_default="default_org")
+    job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("notification_jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    attempt_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    attempted_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    channel_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    status_code: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    response_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    latency_ms: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        CheckConstraint("status IN ('SENT', 'FAILED', 'DEAD', 'SUPPRESSED')", name="ck_notification_attempts_status"),
+        Index("idx_notification_attempts_retention", "attempted_at"),
+    )
+
+
+class FalseAlarmFeedback(Base):
+    """Human review feedback on FALSE_ALARM alerts (strictly isolated from model weights/thresholds)."""
+    __tablename__ = "false_alarm_feedback"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False, default="default_org", server_default="default_org")
+    alert_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("alerts.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    structure_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    detector_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    detector_version_id: Mapped[Optional[int]] = mapped_column(BigInteger, ForeignKey("detector_versions.id", ondelete="RESTRICT"), nullable=True)
+    reason_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    actor: Mapped[str] = mapped_column(String(64), nullable=False)
+    score_snapshot: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    temperature_c: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    state_history: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
+    coverage_flags: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("reason_code IN ('TRAIN_PASSAGE', 'SENSOR_ISSUE', 'WEATHER', 'MAINTENANCE', 'UNKNOWN')", name="ck_false_alarm_feedback_reason"),
+        Index("idx_false_alarm_feedback_det", "structure_id", "detector_id", "detector_version_id"),
     )

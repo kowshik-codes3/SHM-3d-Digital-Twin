@@ -33,12 +33,20 @@ class StructureRuntime:
         broadcast_fn: Optional[Callable[[Dict[str, Any]], Any]] = None,
         device: Optional[torch.device] = None,
         alert_repository: Optional[AlertRepository] = None,
+        alert_bridge: Optional[Any] = None,
     ) -> None:
         self.config = config
         self.artifacts = artifacts
         self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.broadcast_fn = broadcast_fn
         self.alert_repository = alert_repository
+        self.alert_bridge = alert_bridge
+        self.source_mode: str = (
+            "demo"
+            if "simulator" in str(getattr(ingestion_source, "name", "")).lower()
+            else "live"
+        )
+        self.run_namespace: str = "demo" if self.source_mode == "demo" else "live"
 
         # Isolated streaming buffer & state machine
         self.buffer = SensorStreamBuffer(window_size=config.window_size, num_channels=config.num_channels)
@@ -107,9 +115,49 @@ class StructureRuntime:
         #    Persist immediately on state transition into CRITICAL.
         # 2. WARNING is an early indicator. Persist on transition, debounced to max 1 per 30s
         #    to prevent 50 Hz ambient noise jitter from flooding the DB.
-        should_persist = False
         now = event.timestamp
-        if self.alert_repository is not None:
+        if self.alert_bridge is not None:
+            if event.system_status in ("WARNING", "CRITICAL") or (
+                event.system_status == STATE_NORMAL and self._last_persisted_status != STATE_NORMAL
+            ):
+                import datetime
+                from app.alerts.policy import AlertCandidateEvent
+
+                nodes_dict = {
+                    name: {
+                        "mse": ns.mse,
+                        "threshold": ns.threshold,
+                        "ratio": ns.ratio,
+                        "status": ns.status,
+                    }
+                    for name, ns in event.nodes.items()
+                }
+                ts_dt = datetime.datetime.fromtimestamp(float(now), tz=datetime.timezone.utc)
+                affected = [event.localized_defect_node] if event.localized_defect_node else []
+                self.alert_bridge.submit_background(
+                    AlertCandidateEvent(
+                        structure_id=self.config.structure_id,
+                        structure_name=self.config.name,
+                        lifecycle_state="LIVE",
+                        detector_state=event.system_status,
+                        detector_id="lstm_ae_legacy",
+                        cadence_seconds=float(max(1, self.config.window_size) / max(self.config.fs, 1e-6)),
+                        confirmation_count=int(getattr(self.state_machine, "persistence", 3)),
+                        confirmation_units="windows",
+                        timestamp=ts_dt,
+                        evidence_from=ts_dt,
+                        evidence_to=ts_dt,
+                        localized_defect_node=event.localized_defect_node,
+                        affected_items=[str(x) for x in affected if x],
+                        nodes_json=nodes_dict,
+                        coverage_flags={"since": ts_dt.isoformat(), "availability_24h_pct": 100.0},
+                        summary=f"Legacy LSTM-AE {event.system_status}" + (f" at {event.localized_defect_node}" if event.localized_defect_node else ""),
+                        source_mode=self.source_mode,
+                        run_namespace=self.run_namespace,
+                    )
+                )
+        elif self.alert_repository is not None:
+            should_persist = False
             if event.system_status == "CRITICAL" and self._last_persisted_status != "CRITICAL":
                 should_persist = True
             elif event.system_status == "WARNING" and self._last_persisted_status != "WARNING":
@@ -117,33 +165,35 @@ class StructureRuntime:
                     should_persist = True
                     self._last_warning_time = now
 
-        if should_persist:
-            nodes_dict = {
-                name: {
-                    "mse": ns.mse,
-                    "threshold": ns.threshold,
-                    "ratio": ns.ratio,
-                    "status": ns.status,
+            if should_persist:
+                nodes_dict = {
+                    name: {
+                        "mse": ns.mse,
+                        "threshold": ns.threshold,
+                        "ratio": ns.ratio,
+                        "status": ns.status,
+                    }
+                    for name, ns in event.nodes.items()
                 }
-                for name, ns in event.nodes.items()
-            }
-            try:
-                coro = self.alert_repository.insert_alert(
-                    structure_id=self.config.structure_id,
-                    structure_name=self.config.name,
-                    timestamp=event.timestamp,
-                    system_status=event.system_status,
-                    localized_defect_node=event.localized_defect_node,
-                    nodes=nodes_dict,
-                )
-                if asyncio.iscoroutine(coro):
-                    try:
-                        loop = asyncio.get_running_loop()
-                        loop.create_task(coro)
-                    except RuntimeError:
-                        asyncio.run(coro)
-            except Exception as exc:
-                logger.warning(f"Failed to persist alert for {self.config.structure_id}: {exc}")
+                try:
+                    coro = self.alert_repository.insert_alert(
+                        structure_id=self.config.structure_id,
+                        structure_name=self.config.name,
+                        timestamp=event.timestamp,
+                        system_status=event.system_status,
+                        localized_defect_node=event.localized_defect_node,
+                        nodes=nodes_dict,
+                        source_mode=self.source_mode,
+                        run_namespace=self.run_namespace,
+                    )
+                    if asyncio.iscoroutine(coro):
+                        try:
+                            loop = asyncio.get_running_loop()
+                            loop.create_task(coro)
+                        except RuntimeError:
+                            asyncio.run(coro)
+                except Exception as exc:
+                    logger.warning(f"Failed to persist alert for {self.config.structure_id}: {exc}")
 
         self._last_persisted_status = event.system_status
 
@@ -189,6 +239,7 @@ class StructureRegistry:
         broadcast_fn: Optional[Callable[[Dict[str, Any]], Any]] = None,
         device: Optional[torch.device] = None,
         alert_repository: Optional[AlertRepository] = None,
+        alert_bridge: Optional[Any] = None,
     ) -> StructureRuntime:
         """Register and initialize runtime for a structure."""
         artifacts = self.artifact_manager.load_artifacts(config.structure_id, version, device, config=config)
@@ -199,6 +250,7 @@ class StructureRegistry:
             broadcast_fn=broadcast_fn,
             device=device,
             alert_repository=alert_repository,
+            alert_bridge=alert_bridge,
         )
         self._runtimes[config.structure_id] = runtime
         self._configs[config.structure_id] = config

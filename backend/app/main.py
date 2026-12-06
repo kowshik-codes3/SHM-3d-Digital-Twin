@@ -38,11 +38,14 @@ from app.core.structures import (
     StructureConfig,
     StructureType,
 )
+from app.api.alerts_router import router as alerts_router
 from app.api.history_router import router as history_router
 from app.api.lifecycle_router import router as lifecycle_router
+from app.alerts.runtime_bridge import RuntimeAlertBridge
+from app.notifications.worker import NotificationWorker, get_notification_health_summary
 from app.db.repositories.alert_repository import AlertRepository
 from app.db.repositories.config_repository import StructureConfigRepository
-from app.db.session import check_db_health, close_database, get_async_engine
+from app.db.session import check_db_health, close_database, get_async_engine, get_async_session_maker
 from app.db.writer import DatabaseWriter
 from app.ingestion.base import Frame
 from app.ingestion.factory import IngestionFactory
@@ -70,6 +73,9 @@ class AppState:
     alert_repo: AlertRepository = AlertRepository()
     config_repo: StructureConfigRepository = StructureConfigRepository()
     db_writer: DatabaseWriter = DatabaseWriter()
+    alert_bridge: RuntimeAlertBridge = RuntimeAlertBridge()
+    outbox_worker: Optional[NotificationWorker] = None
+    outbox_worker_task: Optional[asyncio.Task[Any]] = None
     device: torch.device = torch.device("cpu")
     start_time: float = time.time()
 
@@ -118,6 +124,7 @@ async def lifespan(app: FastAPI):
                 logger.warning(f"Failed to record config snapshot for {yaml_path.name}: {exc}")
     for sid, p_rt in app_state.pluggable_registry.runtimes.items():
         p_rt.broadcast_fn = broadcast_telemetry
+        p_rt.alert_bridge = app_state.alert_bridge
         app_state.http_ingest_sources[sid] = HTTPSource(
             channel_names=p_rt.config.channel_names,
             structure_id=sid,
@@ -169,18 +176,39 @@ async def lifespan(app: FastAPI):
         broadcast_fn=broadcast_telemetry,
         device=app_state.device,
         alert_repository=app_state.alert_repo,
+        alert_bridge=app_state.alert_bridge,
     )
     logger.info("✅ Default bridge registered in StructureRegistry.")
+
+    # Validate production PUBLIC_BASE_URL requirement
+    settings.get_public_base_url()
 
     # 5. Start batched database writer & ingestion for all structures
     await app_state.db_writer.start()
     await app_state.structure_registry.start_all()
+    if settings.OUTBOX_IN_PROCESS_WORKER:
+        app_state.outbox_worker = NotificationWorker(
+            get_async_session_maker(),
+            max_concurrency=settings.OUTBOX_MAX_CONCURRENCY,
+        )
+        app_state.outbox_worker_task = asyncio.create_task(
+            app_state.outbox_worker.run_forever(poll_interval_sec=settings.OUTBOX_POLL_INTERVAL_SEC)
+        )
+        logger.info("In-process NotificationWorker started (dev/demo mode).")
     logger.info("✅ Ingestion pipelines and DatabaseWriter active.")
 
     yield
 
     # Shutdown
     logger.info("Halting structure runtimes...")
+    if app_state.outbox_worker is not None:
+        app_state.outbox_worker.request_stop()
+    if app_state.outbox_worker_task is not None and not app_state.outbox_worker_task.done():
+        app_state.outbox_worker_task.cancel()
+        try:
+            await app_state.outbox_worker_task
+        except (asyncio.CancelledError, Exception):
+            pass
     for p_rt in app_state.pluggable_registry.runtimes.values():
         await p_rt.stop_pipeline()
     await app_state.structure_registry.stop_all_async()
@@ -196,6 +224,7 @@ app = FastAPI(
     version="2.0.0",
     lifespan=lifespan,
 )
+app.include_router(alerts_router)
 app.include_router(history_router)
 app.include_router(lifecycle_router)
 app.include_router(lifecycle_router, prefix="/api/v1")
@@ -225,40 +254,9 @@ class FaultInjectionResponse(BaseModel):
     severity: float
 
 
-class AlertRecordResponse(BaseModel):
-    id: int
-    structure_id: str
-    structure_name: str
-    timestamp: float
-    system_status: str
-    localized_defect_node: Optional[str]
-    acknowledged: bool
-    created_at: str
-
-
 class SensorPositionUpdateRequest(BaseModel):
     position_xyz: List[float] = Field(..., min_length=3, max_length=3, description="[x, y, z] coordinate in meters")
     mesh_name: Optional[str] = Field(None, description="Optional target 3D part mesh name")
-
-
-class AlertDetailResponse(AlertRecordResponse):
-    nodes: Dict[str, Any]
-
-
-class AlertListResponse(BaseModel):
-    alerts: List[AlertRecordResponse]
-    total: int
-    limit: int
-    offset: int
-
-
-class AlertStatsResponse(BaseModel):
-    structure_id: str
-    total: int
-    critical: int
-    warning: int
-    acknowledged: int
-    unacknowledged: int
 
 
 class SensorCreateSchema(BaseModel):
@@ -301,11 +299,19 @@ async def health_check() -> Dict[str, Any]:
     default_rt = app_state.structure_registry.get("bridge_demo_01")
     db_ok = await check_db_health()
     writer_metrics = app_state.db_writer.get_metrics()
+    notif_health: Dict[str, Any] = {"healthy": True, "queued": 0, "dead": 0, "open_circuit_breakers": []}
+    if db_ok:
+        try:
+            async with get_async_session_maker()() as h_sess:
+                notif_health = await get_notification_health_summary(h_sess)
+        except Exception as exc:
+            notif_health = {"healthy": False, "error": str(exc)}
     overall_ok = db_ok and writer_metrics["db_healthy"]
     return {
         "status": "online" if overall_ok else "degraded",
         "database": "online" if overall_ok else "degraded",
         "writer_metrics": writer_metrics,
+        "notifications": notif_health,
         "device": str(app_state.device),
         "structures_count": len(app_state.structure_registry.list_structures()),
         "active_websockets": app_state.conn_manager.active_count(),
@@ -348,10 +354,10 @@ async def list_structures() -> List[Dict[str, Any]]:
 
     # Also query persistent structures from DB (e.g. kw51_lifecycle)
     try:
-        from app.db.session import async_session_maker
+        from app.db.session import get_async_session_maker
         from app.db.models import Structure as DBStructure
         from sqlalchemy import select
-        async with async_session_maker() as session:
+        async with get_async_session_maker()() as session:
             stmt = select(DBStructure)
             db_res = await session.execute(stmt)
             for db_s in db_res.scalars().all():
@@ -785,6 +791,7 @@ async def create_structure(req: StructureCreateRequest) -> Dict[str, Any]:
         broadcast_fn=broadcast_telemetry,
         device=app_state.device,
         alert_repository=app_state.alert_repo,
+        alert_bridge=app_state.alert_bridge,
     )
 
     await runtime.start()
@@ -1116,58 +1123,7 @@ async def legacy_reset_faults() -> Dict[str, str]:
     return await reset_faults_for_structure("bridge_demo_01")
 
 
-# ── Alert API ────────────────────────────────────────────────────────────────────
-
-@app.get("/api/v1/alerts", response_model=AlertListResponse, summary="List Anomaly Alerts")
-async def list_alerts(
-    structure_id: Optional[str] = Query(None, description="Filter by structure ID"),
-    status: Optional[str] = Query(None, description="Filter by status: WARNING | CRITICAL"),
-    acknowledged: Optional[bool] = Query(None, description="Filter by acknowledgement state"),
-    limit: int = Query(50, ge=1, le=200, description="Max results per page"),
-    offset: int = Query(0, ge=0, description="Pagination offset"),
-) -> AlertListResponse:
-    """Returns paginated list of alert records with optional filters."""
-    records, total = await app_state.alert_repo.get_alerts(
-        structure_id=structure_id,
-        status=status,
-        acknowledged=acknowledged,
-        limit=limit,
-        offset=offset,
-    )
-    return AlertListResponse(
-        alerts=[AlertRecordResponse(**r.__dict__) for r in records],
-        total=total,
-        limit=limit,
-        offset=offset,
-    )
-
-
-@app.get("/api/v1/alerts/stats", response_model=List[AlertStatsResponse], summary="Alert Summary Stats")
-async def get_alert_stats(
-    structure_id: Optional[str] = Query(None, description="Filter by structure ID"),
-) -> List[AlertStatsResponse]:
-    """Returns alert count breakdown (total, critical, warning, acknowledged) per structure."""
-    stats = await app_state.alert_repo.get_stats(structure_id=structure_id)
-    return [AlertStatsResponse(**s.__dict__) for s in stats]
-
-
-@app.get("/api/v1/alerts/{alert_id}", response_model=AlertDetailResponse, summary="Get Alert Detail")
-async def get_alert_detail(alert_id: int) -> AlertDetailResponse:
-    """Returns full alert detail including per-sensor node snapshot."""
-    detail = await app_state.alert_repo.get_alert(alert_id)
-    if detail is None:
-        raise HTTPException(status_code=404, detail=f"Alert #{alert_id} not found.")
-    return AlertDetailResponse(**detail.__dict__)
-
-
-@app.post("/api/v1/alerts/{alert_id}/acknowledge", summary="Acknowledge Alert")
-async def acknowledge_alert(alert_id: int) -> Dict[str, Any]:
-    """Marks an alert as acknowledged (operator reviewed)."""
-    ok = await app_state.alert_repo.acknowledge_alert(alert_id)
-    if not ok:
-        raise HTTPException(status_code=404, detail=f"Alert #{alert_id} not found.")
-    return {"status": "success", "alert_id": alert_id, "acknowledged": True}
-
+# Note: Stage 7 /api/v1/alerts* endpoints are mounted via app.api.alerts_router
 
 
 # Multi-Structure & Legacy WebSocket Routes

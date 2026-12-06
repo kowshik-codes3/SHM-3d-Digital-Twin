@@ -1,0 +1,43 @@
+{
+  "hardware": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "cpu_count_logical": 12,
+    "ram_gb": 7.2
+  },
+  "structure_id": "kw51_stage7_replay",
+  "source_mode": "replay",
+  "recordings_replayed": 799,
+  "events_emitted_total": 549,
+  "alerts_created_total": 11,
+  "alerts_by_class": {
+    "STRUCTURAL": 1,
+    "MAINTENANCE": 10
+  },
+  "dedup_ratio": 49.91,
+  "confirm_to_enqueue_latency_ms": {
+    "p50": 4.8,
+    "p95": 17.47,
+    "max": 303.14
+  },
+  "sensor_unplug_check": {
+    "maintenance_events_emitted": 0,
+    "structural_events_from_quality_layer": 0,
+    "quality_fault_alert_created": true
+  },
+  "delivery": {
+    "worker_drain": {
+      "reclaimed": 0,
+      "claimed": 12,
+      "sent": 12,
+      "failed": 0,
+      "dead": 0,
+      "suppressed": 0
+    },
+    "jobs_by_status": {
+      "SENT": 48
+    },
+    "mailpit_messages_received": 6,
+    "mock_webhooks_captured": 6,
+    "prod_email_jobs_unblocked": 0
+  }
+}

@@ -98,6 +98,38 @@ class AppSettings(BaseSettings):
         "*",
     ]
 
+    # Stage 7: Alert Lifecycle, Outbox Worker, Email & Webhooks (secrets via env only)
+    PUBLIC_BASE_URL: str = ""
+    SHM_SECRETS_KEYS: str = ""
+    OUTBOX_IN_PROCESS_WORKER: bool = False
+    OUTBOX_POLL_INTERVAL_SEC: float = 1.0
+    OUTBOX_MAX_CONCURRENCY: int = 8
+    SMTP_HOST: str = "127.0.0.1"
+    SMTP_PORT: int = 1025
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_USE_TLS: bool = False
+    SMTP_FROM: str = "alerts@structureiq.local"
+    SMTP_TIMEOUT_SEC: float = 5.0
+    WEBHOOK_TIMEOUT_SEC: float = 5.0
+    WEBHOOK_MAX_REDIRECTS: int = 2
+    WEBHOOK_MAX_RESPONSE_BYTES: int = 65536
+    WEBHOOK_REPLAY_WINDOW_SEC: int = 300
+    WEBHOOK_ALLOW_HTTP_TEST: bool = False
+    ALERT_DEFAULT_TIMEZONE: str = "UTC"
+    ALERT_DEFAULT_DIGEST_HOUR: int = 7
+    ALERT_DEFAULT_DIGEST_MINUTE: int = 0
+    ALERT_POLICY_PATH: str = "docs/ALERT_POLICY.md"
+
+    def get_public_base_url(self) -> str:
+        """Resolve PUBLIC_BASE_URL; fails loudly in production when unset."""
+        url = (self.PUBLIC_BASE_URL or os.environ.get("PUBLIC_BASE_URL", "")).strip().rstrip("/")
+        if url:
+            return url
+        if self.ENVIRONMENT.lower() == "production":
+            raise RuntimeError("PUBLIC_BASE_URL is required when ENVIRONMENT=production.")
+        return f"http://127.0.0.1:{self.FRONTEND_PORT}"
+
 
 settings = AppSettings()
 

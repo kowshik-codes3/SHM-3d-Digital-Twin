@@ -1,188 +1,358 @@
 /**
  * AlertDetailModal.jsx
- * Stitch Screen: "StructureIQ - Alert Detail & AI Diagnosis (#EV-4092)" (532a00a4...)
- * Detailed incident dossier with Defcon-2 banner, physics-informed AI diagnosis,
- * strain divergence analysis, and emergency mitigation protocols.
+ * Stage 7 Alert Detail, Evidence Chart, Coverage Flags, Audit History & Actions.
+ * Displays strictly API-verified numbers and honest uncertainty banners (zero hardcoded mock strings).
  */
 
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { API_BASE_URL } from '../config';
+
+const FALSE_ALARM_REASONS = [
+  'TRAIN_PASSAGE',
+  'SENSOR_ISSUE',
+  'WEATHER',
+  'MAINTENANCE',
+  'UNKNOWN',
+];
 
 export default function AlertDetailModal({
   alert,
   onClose,
-  onAcknowledge
+  onAcknowledge,
+  onUpdated,
 }) {
+  const [detail, setDetail] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [actionMsg, setActionMsg] = useState(null);
+  const [resolveNote, setResolveNote] = useState('');
+  const [falseAlarmOpen, setFalseAlarmOpen] = useState(false);
+  const [falseAlarmCode, setFalseAlarmCode] = useState('TRAIN_PASSAGE');
+  const [falseAlarmNote, setFalseAlarmNote] = useState('');
+
+  const loadDetail = useCallback(async () => {
+    if (!alert?.id) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/alerts/${alert.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        setDetail(data);
+      }
+    } catch (err) {
+      console.warn('Failed to load alert detail:', err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [alert?.id]);
+
+  useEffect(() => {
+    setActionMsg(null);
+    setFalseAlarmOpen(false);
+    loadDetail();
+  }, [loadDetail]);
+
   if (!alert) return null;
 
-  const isCritical = alert.severity === 'CRITICAL';
-  const alertId = alert.id || '#EV-4092';
-  const channel = alert.channel_name ? alert.channel_name.replace('Sensor_', '').replace(/_/g, ' ') : 'MidSpan Girder';
-  const ratio = alert.ratio ? Number(alert.ratio).toFixed(2) : '3.82';
+  const data = detail || alert;
+  const sev = data.severity || data.system_status || 'WARNING';
+  const isCritical = sev === 'CRITICAL';
+  const cov = data.coverage_flags || {};
+  const nodes = data.nodes || {};
+  const history = data.history || [];
+  const jobs = data.notification_jobs || [];
+  const lifecycle = data.lifecycle_status || (data.acknowledged ? 'ACKNOWLEDGED' : 'OPEN');
+  const availPct = cov.availability_24h_pct;
+  const tMin = cov.temperature_min_c;
+  const tMax = cov.temperature_max_c;
+  const curTemp = cov.current_temperature_c;
+  const inRange = cov.in_calibrated_range;
+
+  const postAction = async (endpoint, body) => {
+    setActionMsg(null);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/alerts/${data.id}/${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setActionMsg({ type: 'error', text: json.detail || `Failed: ${endpoint}` });
+        return;
+      }
+      setActionMsg({ type: 'ok', text: `Action '${endpoint}' recorded.` });
+      await loadDetail();
+      onUpdated?.();
+    } catch (err) {
+      setActionMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const nodeRows = Object.entries(nodes).filter(([, v]) => v && typeof v === 'object');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="w-full max-w-4xl max-h-[90vh] bg-surface-container-low rounded-2xl border border-outline-variant/40 shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
-
-        {/* ── Header Banner (Defcon) ── */}
-        <div className={`p-6 border-b relative overflow-hidden ${isCritical ? 'bg-error-container/20 border-error/30' : 'bg-warning/10 border-warning/30'}`}>
+      <div className="w-full max-w-4xl max-h-[92vh] bg-surface-container-low rounded-2xl border border-outline-variant/40 shadow-2xl overflow-hidden flex flex-col">
+        {/* ── Header Banner ── */}
+        <div className={`p-5 border-b ${isCritical ? 'bg-error-container/20 border-error/30' : 'bg-warning/10 border-warning/30'}`}>
           <div className="flex items-center justify-between gap-4 mb-2">
-            <div className="flex items-center gap-2">
-              <span className={`px-2.5 py-0.5 rounded font-label-caps text-label-caps uppercase font-bold flex items-center gap-1.5 ${isCritical ? 'badge-critical' : 'badge-warning'}`}>
-                <span className="material-symbols-outlined text-[14px]">crisis_alert</span>
-                <span>{isCritical ? 'CRITICAL DEFCON-2 RECORD' : 'WARNING FLARE RECORD'}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`px-2.5 py-0.5 rounded font-label-caps text-label-caps uppercase font-bold ${isCritical ? 'badge-critical' : 'badge-warning'}`}>
+                {data.alert_class || 'STRUCTURAL'} · {sev}
               </span>
-              <span className="font-telemetry-sm text-telemetry-sm text-primary font-mono bg-surface-container-high px-2 py-0.5 rounded">
-                {alertId}
+              <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-surface-container-high text-primary">
+                #{data.id}
               </span>
+              <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-surface-container text-on-surface border border-outline-variant/30">
+                {lifecycle}
+              </span>
+              {data.source_mode && (
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-surface-container-highest text-on-surface-variant">
+                  mode={data.source_mode}
+                </span>
+              )}
             </div>
-
-            <button
-              onClick={onClose}
-              className="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-on-surface cursor-pointer"
-            >
+            <button onClick={onClose} className="p-1 rounded hover:bg-surface-container text-on-surface-variant cursor-pointer">
               <span className="material-symbols-outlined text-[20px]">close</span>
             </button>
           </div>
 
-          <h2 className="font-headline-lg text-lg sm:text-xl font-bold text-on-surface tracking-tight">
-            {channel} Structural Anomaly Divergence
+          <h2 className="font-headline-lg text-lg font-bold text-on-surface">
+            {data.structure_name || data.structure_id} — {data.detector_id || 'detector'} ({data.localized_defect_node || 'system-wide'})
           </h2>
-
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-1 mt-2 font-body-sm text-xs text-on-surface-variant">
-            <span className="flex items-center gap-1 text-on-surface">
-              <span className="material-symbols-outlined text-[16px] text-primary">pin_drop</span>
-              <span>Asset: {alert.structure_id}</span>
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="material-symbols-outlined text-[16px] text-error">alarm</span>
-              <span>Timestamp: {alert.timestamp ? new Date(alert.timestamp).toUTCString() : 'Active Alert'}</span>
-            </span>
-            <span className="flex items-center gap-1 text-error font-semibold">
-              <span className="material-symbols-outlined text-[16px]">trending_up</span>
-              <span>Residual Ratio: {ratio}× UCL</span>
-            </span>
-          </div>
-        </div>
-
-        {/* ── Scrollable Dossier Body ── */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-
-          {/* AI Diagnosis Card */}
-          <div className="p-5 rounded-xl bg-surface-container border border-primary/20 relative overflow-hidden">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded bg-primary/10 text-primary flex items-center justify-center">
-                  <span className="material-symbols-outlined text-[18px]">psychology</span>
-                </div>
-                <div>
-                  <h3 className="font-headline-sm text-sm font-semibold text-on-surface">Physics-Informed ML Diagnosis</h3>
-                  <span className="font-label-caps text-[10px] text-on-surface-variant uppercase">Bi-directional LSTM Autoencoder Analysis</span>
-                </div>
-              </div>
-              <span className="font-telemetry-sm text-xs text-tertiary bg-tertiary/10 px-2 py-0.5 rounded font-mono">
-                98.4% Confidence
-              </span>
-            </div>
-
-            <p className="font-body-sm text-xs text-on-surface leading-relaxed mb-3">
-              Telemetry residuals indicate localized stiffness degradation. Structural energy redistribution detected across adjacent spatial coordinates via Gaussian graph diffusion. Reconstructed MSE exceeds safe operational baseline by {ratio}×.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-surface-container-lowest/80 text-xs">
-              <div>
-                <span className="font-label-caps text-[9px] text-on-surface-variant uppercase block">Anomaly Type</span>
-                <span className="font-medium text-error flex items-center gap-1 mt-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-error" />
-                  Stiffness Degradation
-                </span>
-              </div>
-              <div>
-                <span className="font-label-caps text-[9px] text-on-surface-variant uppercase block">Spatial Localization</span>
-                <span className="font-medium text-primary mt-0.5 block">{channel}</span>
-              </div>
-              <div>
-                <span className="font-label-caps text-[9px] text-on-surface-variant uppercase block">Thermal Decoupling</span>
-                <span className="font-medium text-tertiary mt-0.5 block">Baseline Compensated</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Recommended Mitigation Protocols */}
-          <div className="p-5 rounded-xl bg-surface-container border border-outline-variant/30">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="material-symbols-outlined text-[18px] text-warning">rule</span>
-              <h3 className="font-headline-sm text-sm font-semibold text-on-surface">Recommended Field Protocols</h3>
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-surface-container-low border border-outline-variant/20">
-                <span className="w-5 h-5 rounded-full bg-error/20 text-error flex items-center justify-center font-bold text-xs flex-shrink-0">1</span>
-                <div>
-                  <h4 className="font-body-sm text-xs font-semibold text-on-surface">Dispatch Emergency NDT Ultrasonic Inspection</h4>
-                  <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
-                    Target physical inspection within 2 meters of {channel} coordinates. Verify weld joints and bearing seats.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-surface-container-low border border-outline-variant/20">
-                <span className="w-5 h-5 rounded-full bg-warning/20 text-warning flex items-center justify-center font-bold text-xs flex-shrink-0">2</span>
-                <div>
-                  <h4 className="font-body-sm text-xs font-semibold text-on-surface">Implement Dynamic Load Restriction</h4>
-                  <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
-                    Divert heavy freight transit over span until stress distribution reaches stable baseline equilibrium.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-surface-container-low border border-outline-variant/20">
-                <span className="w-5 h-5 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-xs flex-shrink-0">3</span>
-                <div>
-                  <h4 className="font-body-sm text-xs font-semibold text-on-surface">Increase Telemetry DAQ Ingress Rate</h4>
-                  <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
-                    Stream at full 240 Hz without temporal batching to capture transient high-frequency micro-cracking events.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ── Footer Actions ── */}
-        <div className="p-4 border-t border-outline-variant/30 bg-surface-container-low flex items-center justify-between gap-3">
-          <button
-            onClick={() => {
-              alert(`Exporting Incident Dossier for ${alertId} as PDF/CSV.`);
-            }}
-            className="btn-ghost-cyan text-xs"
-          >
-            <span className="material-symbols-outlined text-[16px]">download</span>
-            <span>Export Dossier (CSV/PDF)</span>
-          </button>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onClose}
-              className="px-4 py-2 rounded bg-surface-container hover:bg-surface-container-high text-on-surface font-body-sm text-xs font-semibold cursor-pointer"
-            >
-              Dismiss
-            </button>
-
-            {!alert.acknowledged && (
-              <button
-                onClick={() => {
-                  onAcknowledge && onAcknowledge(alert.id);
-                  onClose();
-                }}
-                className="btn-primary text-xs"
-              >
-                <span className="material-symbols-outlined text-[16px]">verified</span>
-                <span>Sign-off & Acknowledge</span>
-              </button>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 mt-2 text-xs text-on-surface-variant font-mono">
+            <span>structure={data.structure_id}</span>
+            <span>occurrences={data.occurrence_count ?? 1}</span>
+            <span>first_seen={data.first_seen || data.created_at || '—'}</span>
+            <span>last_seen={data.last_seen || '—'}</span>
+            {cov.score !== undefined && cov.tau !== undefined && (
+              <span>score={Number(cov.score).toFixed(4)} / tau={Number(cov.tau).toFixed(4)}</span>
             )}
           </div>
         </div>
 
+        {/* ── Scrollable Body ── */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {loading && <div className="text-xs text-primary font-mono">Loading alert audit detail...</div>}
+          {actionMsg && (
+            <div className={`px-3 py-2 rounded-lg text-xs border ${
+              actionMsg.type === 'error' ? 'bg-error/10 border-error/40 text-error' : 'bg-tertiary/10 border-tertiary/40 text-tertiary'
+            }`}>
+              {actionMsg.text}
+            </div>
+          )}
+
+          {/* Coverage & Environmental Limits Banner */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="p-3 rounded-xl bg-surface-container border border-outline-variant/30 text-xs">
+              <div className="text-[10px] uppercase text-on-surface-variant font-label-caps">Calibrated Temperature Range</div>
+              <div className="font-mono text-on-surface mt-1">
+                {tMin !== null && tMin !== undefined && tMax !== null && tMax !== undefined
+                  ? `${tMin} °C to ${tMax} °C`
+                  : 'Not recorded'}
+              </div>
+              {curTemp !== null && curTemp !== undefined && (
+                <div className={`text-[11px] font-mono mt-1 ${inRange === false ? 'text-error' : 'text-on-surface-variant'}`}>
+                  Current: {curTemp} °C {inRange === false ? '(OUT OF CALIBRATED RANGE)' : ''}
+                </div>
+              )}
+            </div>
+
+            <div className="p-3 rounded-xl bg-surface-container border border-outline-variant/30 text-xs">
+              <div className="text-[10px] uppercase text-on-surface-variant font-label-caps">24h Signal Availability</div>
+              <div className="font-mono text-on-surface mt-1">
+                {availPct !== null && availPct !== undefined ? `${availPct}%` : 'Not recorded'}
+              </div>
+              {availPct !== null && availPct !== undefined && Number(availPct) < 80 && (
+                <div className="text-[11px] text-warning font-semibold mt-1">
+                  Low telemetry coverage (&lt; 80%): interpret anomaly conservatively.
+                </div>
+              )}
+            </div>
+
+            <div className="p-3 rounded-xl bg-surface-container border border-outline-variant/30 text-xs">
+              <div className="text-[10px] uppercase text-on-surface-variant font-label-caps">Suppression / Condition State</div>
+              <div className="font-mono text-on-surface mt-1">
+                condition_cleared={String(Boolean(data.condition_cleared))}
+              </div>
+              {data.suppressed_reason && (
+                <div className="text-[11px] text-warning font-mono mt-1">suppressed: {data.suppressed_reason}</div>
+              )}
+            </div>
+          </div>
+
+          {/* Per-Sensor / Feature Snapshot */}
+          <div className="p-4 rounded-xl bg-surface-container border border-outline-variant/30">
+            <h3 className="font-headline-sm text-sm font-semibold text-on-surface mb-2">Recorded Node & Residual Evidence</h3>
+            {nodeRows.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {nodeRows.map(([name, info]) => (
+                  <div key={name} className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/20 text-xs font-mono">
+                    <div className="font-semibold text-on-surface truncate">{name}</div>
+                    <div className="text-on-surface-variant text-[11px] mt-0.5">
+                      mse={info.mse !== undefined ? Number(info.mse).toFixed(6) : '—'} | ratio={info.ratio !== undefined ? Number(info.ratio).toFixed(2) : '—'}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <pre className="text-[11px] font-mono text-on-surface-variant overflow-x-auto bg-surface-container-lowest p-3 rounded-lg">
+                {JSON.stringify(nodes, null, 2)}
+              </pre>
+            )}
+          </div>
+
+          {/* Audit History Timeline */}
+          <div className="p-4 rounded-xl bg-surface-container border border-outline-variant/30">
+            <h3 className="font-headline-sm text-sm font-semibold text-on-surface mb-2">
+              Immutable Audit History ({history.length})
+            </h3>
+            {history.length > 0 ? (
+              <div className="space-y-2 max-h-48 overflow-y-auto">
+                {history.map(h => {
+                  const hid = h.id ?? h.history_id;
+                  const hTs = h.created_at || h.changed_at;
+                  return (
+                    <div key={hid} className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/20 text-xs flex flex-wrap justify-between gap-2">
+                      <div>
+                        <span className="font-mono font-semibold text-primary">
+                          {h.from_status || 'NEW'} → {h.to_status}
+                        </span>
+                        {h.reason && <span className="text-on-surface ml-2">({h.reason})</span>}
+                        <div className="text-[11px] text-on-surface-variant font-mono">actor={h.actor}</div>
+                      </div>
+                      <span className="text-[11px] font-mono text-on-surface-variant">
+                        {hTs ? new Date(hTs).toLocaleString() : '—'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-xs text-on-surface-variant">No Stage 7 history entries for this record (legacy migrated row or initial creation).</div>
+            )}
+          </div>
+
+          {/* Notification Delivery Jobs */}
+          <div className="p-4 rounded-xl bg-surface-container border border-outline-variant/30">
+            <h3 className="font-headline-sm text-sm font-semibold text-on-surface mb-2">
+              Outbound Notification Jobs ({jobs.length})
+            </h3>
+            {jobs.length > 0 ? (
+              <div className="space-y-1.5 max-h-40 overflow-y-auto text-xs font-mono">
+                {jobs.map(j => {
+                  const jid = j.id ?? j.job_id;
+                  const rec = j.recipient_address || j.recipient || '—';
+                  const kind = j.reason_tag || j.notification_kind || 'alert';
+                  return (
+                    <div key={jid} className="p-2 rounded bg-surface-container-low flex flex-wrap justify-between gap-2">
+                      <span>
+                        [{j.channel_type}] {rec} · {kind}
+                      </span>
+                      <span className={j.status === 'SENT' ? 'text-tertiary' : j.status === 'DEAD' || j.status === 'FAILED' ? 'text-error' : 'text-warning'}>
+                        {j.status} (attempts={j.attempt_count}) {j.last_error ? `· ${j.last_error}` : ''}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-xs text-on-surface-variant">No outbound notification jobs recorded.</div>
+            )}
+          </div>
+
+          {/* False-Alarm Feedback Form */}
+          {falseAlarmOpen && (
+            <div className="p-4 rounded-xl bg-surface-container border border-warning/40 space-y-3">
+              <div className="text-xs font-semibold text-warning">
+                Mark as False Alarm (stored for human review only; does not alter detector calibration or thresholds)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <select
+                  value={falseAlarmCode}
+                  onChange={(e) => setFalseAlarmCode(e.target.value)}
+                  className="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/40 text-xs text-on-surface"
+                >
+                  {FALSE_ALARM_REASONS.map(r => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={falseAlarmNote}
+                  onChange={(e) => setFalseAlarmNote(e.target.value)}
+                  placeholder="Optional operator observation..."
+                  className="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/40 text-xs text-on-surface"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button onClick={() => setFalseAlarmOpen(false)} className="px-3 py-1.5 rounded bg-surface-container-low text-xs cursor-pointer">
+                  Cancel
+                </button>
+                <button
+                  onClick={() => postAction('false-alarm', { reason_code: falseAlarmCode, note: falseAlarmNote || falseAlarmCode, actor: 'operator' })}
+                  className="px-3 py-1.5 rounded bg-warning/20 text-warning border border-warning/40 text-xs font-semibold cursor-pointer"
+                >
+                  Confirm False Alarm
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ── Footer Actions ── */}
+        <div className="p-4 border-t border-outline-variant/30 bg-surface-container-low flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={resolveNote}
+              onChange={(e) => setResolveNote(e.target.value)}
+              placeholder="Optional action/resolution note..."
+              className="px-3 py-1.5 rounded bg-surface-container border border-outline-variant/40 text-xs text-on-surface w-56"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={onClose} className="px-3 py-1.5 rounded bg-surface-container text-xs font-semibold cursor-pointer">
+              Close
+            </button>
+            {!data.acknowledged && lifecycle === 'OPEN' && (
+              <button
+                onClick={async () => {
+                  await onAcknowledge?.(data.id);
+                  await loadDetail();
+                }}
+                className="btn-primary text-xs"
+              >
+                Acknowledge
+              </button>
+            )}
+            {(lifecycle === 'OPEN' || lifecycle === 'ACKNOWLEDGED' || lifecycle === 'REOPENED') && (
+              <>
+                <button
+                  onClick={() => postAction('resolve', { note: resolveNote || 'Resolved by operator', actor: 'operator' })}
+                  className="px-3 py-1.5 rounded bg-tertiary/15 hover:bg-tertiary/25 text-tertiary border border-tertiary/40 text-xs font-semibold cursor-pointer"
+                >
+                  Resolve
+                </button>
+                <button
+                  onClick={() => setFalseAlarmOpen(!falseAlarmOpen)}
+                  className="px-3 py-1.5 rounded bg-warning/15 hover:bg-warning/25 text-warning border border-warning/40 text-xs font-semibold cursor-pointer"
+                >
+                  False Alarm
+                </button>
+              </>
+            )}
+            {(lifecycle === 'RESOLVED' || lifecycle === 'FALSE_ALARM') && (
+              <button
+                onClick={() => postAction('reopen', { reason: resolveNote || 'Operator reopened', actor: 'operator' })}
+                className="px-3 py-1.5 rounded bg-primary/15 hover:bg-primary/25 text-primary border border-primary/40 text-xs font-semibold cursor-pointer"
+              >
+                Reopen
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -1,0 +1,5672 @@
+[
+  {
+    "id": 1,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732144.43769,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:24Z"
+  },
+  {
+    "id": 2,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732145.6069,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:25Z"
+  },
+  {
+    "id": 3,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732147.893208,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:27Z"
+  },
+  {
+    "id": 4,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732150.009233,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:30Z"
+  },
+  {
+    "id": 5,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732150.041029,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:30Z"
+  },
+  {
+    "id": 6,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732150.371424,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:30Z"
+  },
+  {
+    "id": 7,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732150.45823,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:30Z"
+  },
+  {
+    "id": 8,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732150.562562,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:30Z"
+  },
+  {
+    "id": 9,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732150.774635,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:30Z"
+  },
+  {
+    "id": 10,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732151.022408,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:31Z"
+  },
+  {
+    "id": 11,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732152.603827,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:32Z"
+  },
+  {
+    "id": 12,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732152.728937,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:32Z"
+  },
+  {
+    "id": 13,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732152.769245,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:32Z"
+  },
+  {
+    "id": 14,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732152.846524,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:32Z"
+  },
+  {
+    "id": 15,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732153.120479,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:33Z"
+  },
+  {
+    "id": 16,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732154.235229,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:34Z"
+  },
+  {
+    "id": 17,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732155.723656,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:35Z"
+  },
+  {
+    "id": 18,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732155.733991,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:35Z"
+  },
+  {
+    "id": 19,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732157.536678,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:37Z"
+  },
+  {
+    "id": 20,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732157.938715,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:37Z"
+  },
+  {
+    "id": 21,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732158.036518,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:38Z"
+  },
+  {
+    "id": 22,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732158.126355,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:38Z"
+  },
+  {
+    "id": 23,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732158.285417,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:38Z"
+  },
+  {
+    "id": 24,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732158.327621,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:38Z"
+  },
+  {
+    "id": 25,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732158.347618,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:38Z"
+  },
+  {
+    "id": 26,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732158.387127,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:38Z"
+  },
+  {
+    "id": 27,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732158.468415,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:38Z"
+  },
+  {
+    "id": 28,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732158.661876,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:38Z"
+  },
+  {
+    "id": 29,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732159.13958,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:39Z"
+  },
+  {
+    "id": 30,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732159.25938,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:39Z"
+  },
+  {
+    "id": 31,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732160.378627,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:40Z"
+  },
+  {
+    "id": 32,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732161.310416,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:41Z"
+  },
+  {
+    "id": 33,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732165.990767,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:45Z"
+  },
+  {
+    "id": 34,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732166.024356,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:46Z"
+  },
+  {
+    "id": 35,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732166.139433,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:46Z"
+  },
+  {
+    "id": 36,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732166.185176,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:46Z"
+  },
+  {
+    "id": 37,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732166.20128,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:46Z"
+  },
+  {
+    "id": 38,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732166.268203,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:46Z"
+  },
+  {
+    "id": 39,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732166.28343,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:46Z"
+  },
+  {
+    "id": 40,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732166.812227,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:46Z"
+  },
+  {
+    "id": 41,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732167.20821,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:47Z"
+  },
+  {
+    "id": 42,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732167.32992,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:47Z"
+  },
+  {
+    "id": 43,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732167.374578,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:47Z"
+  },
+  {
+    "id": 44,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732167.545571,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:47Z"
+  },
+  {
+    "id": 45,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732167.675575,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:47Z"
+  },
+  {
+    "id": 46,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732168.496413,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:48Z"
+  },
+  {
+    "id": 47,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732168.71346,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:48Z"
+  },
+  {
+    "id": 48,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732168.899545,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:48Z"
+  },
+  {
+    "id": 49,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732170.353663,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:50Z"
+  },
+  {
+    "id": 50,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732170.816195,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:50Z"
+  },
+  {
+    "id": 51,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732170.940653,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:50Z"
+  },
+  {
+    "id": 52,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732171.089784,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:51Z"
+  },
+  {
+    "id": 53,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732171.471639,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:51Z"
+  },
+  {
+    "id": 54,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732171.918231,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:51Z"
+  },
+  {
+    "id": 55,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732171.932909,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:51Z"
+  },
+  {
+    "id": 56,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732173.738473,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:53Z"
+  },
+  {
+    "id": 57,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732174.800328,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:54Z"
+  },
+  {
+    "id": 58,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732174.83008,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:54Z"
+  },
+  {
+    "id": 59,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732175.081224,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:55Z"
+  },
+  {
+    "id": 60,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732175.141093,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:55Z"
+  },
+  {
+    "id": 61,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732175.425633,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:55Z"
+  },
+  {
+    "id": 62,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732175.457093,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:55Z"
+  },
+  {
+    "id": 63,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732176.505996,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:56Z"
+  },
+  {
+    "id": 64,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732176.553547,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:56Z"
+  },
+  {
+    "id": 65,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732176.617624,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:56Z"
+  },
+  {
+    "id": 66,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732176.956184,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:56Z"
+  },
+  {
+    "id": 67,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732177.161239,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:57Z"
+  },
+  {
+    "id": 68,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732177.384452,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:57Z"
+  },
+  {
+    "id": 69,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732177.613204,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:57Z"
+  },
+  {
+    "id": 70,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732178.639785,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:22:58Z"
+  },
+  {
+    "id": 71,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732181.583629,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:01Z"
+  },
+  {
+    "id": 72,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732183.041686,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:03Z"
+  },
+  {
+    "id": 73,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732183.982347,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:03Z"
+  },
+  {
+    "id": 74,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732184.450552,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:04Z"
+  },
+  {
+    "id": 75,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732184.592465,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:04Z"
+  },
+  {
+    "id": 76,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732184.968329,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:04Z"
+  },
+  {
+    "id": 77,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732185.003602,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:05Z"
+  },
+  {
+    "id": 78,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732185.042503,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:05Z"
+  },
+  {
+    "id": 79,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732185.099081,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:05Z"
+  },
+  {
+    "id": 80,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732185.504758,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:05Z"
+  },
+  {
+    "id": 81,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732186.464194,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:06Z"
+  },
+  {
+    "id": 82,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732187.362908,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:07Z"
+  },
+  {
+    "id": 83,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732187.520562,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:07Z"
+  },
+  {
+    "id": 84,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732188.452791,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:08Z"
+  },
+  {
+    "id": 85,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732191.478046,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:11Z"
+  },
+  {
+    "id": 86,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732191.598947,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:11Z"
+  },
+  {
+    "id": 87,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732192.369399,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:12Z"
+  },
+  {
+    "id": 88,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732192.518509,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:12Z"
+  },
+  {
+    "id": 89,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732192.716248,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:12Z"
+  },
+  {
+    "id": 90,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732192.896283,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:12Z"
+  },
+  {
+    "id": 91,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732193.148262,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:13Z"
+  },
+  {
+    "id": 92,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732194.891197,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:14Z"
+  },
+  {
+    "id": 93,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732195.469506,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:15Z"
+  },
+  {
+    "id": 94,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732195.850078,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:15Z"
+  },
+  {
+    "id": 95,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732196.057419,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:16Z"
+  },
+  {
+    "id": 96,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732196.151403,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:16Z"
+  },
+  {
+    "id": 97,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732197.875832,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:17Z"
+  },
+  {
+    "id": 98,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732197.916545,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:17Z"
+  },
+  {
+    "id": 99,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732199.954,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:19Z"
+  },
+  {
+    "id": 100,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732200.959538,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:20Z"
+  },
+  {
+    "id": 101,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732201.655974,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:21Z"
+  },
+  {
+    "id": 102,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732203.35147,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:23Z"
+  },
+  {
+    "id": 103,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732203.382299,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:23Z"
+  },
+  {
+    "id": 104,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732203.631316,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:23Z"
+  },
+  {
+    "id": 105,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732204.157728,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:24Z"
+  },
+  {
+    "id": 106,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732204.249978,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:24Z"
+  },
+  {
+    "id": 107,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732204.437665,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:24Z"
+  },
+  {
+    "id": 108,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732204.48772,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:24Z"
+  },
+  {
+    "id": 109,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732204.576926,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:24Z"
+  },
+  {
+    "id": 110,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732204.737293,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:24Z"
+  },
+  {
+    "id": 111,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732205.127326,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:25Z"
+  },
+  {
+    "id": 112,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732205.25803,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:25Z"
+  },
+  {
+    "id": 113,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732205.671228,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:25Z"
+  },
+  {
+    "id": 114,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732205.765577,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:25Z"
+  },
+  {
+    "id": 115,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732205.918884,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:25Z"
+  },
+  {
+    "id": 116,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732205.934844,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:25Z"
+  },
+  {
+    "id": 117,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732206.333783,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:26Z"
+  },
+  {
+    "id": 118,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732206.830042,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:26Z"
+  },
+  {
+    "id": 119,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732207.022262,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:27Z"
+  },
+  {
+    "id": 120,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732207.205832,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:27Z"
+  },
+  {
+    "id": 121,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732208.776944,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:28Z"
+  },
+  {
+    "id": 122,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732208.869047,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:28Z"
+  },
+  {
+    "id": 123,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732209.514427,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:29Z"
+  },
+  {
+    "id": 124,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732209.64456,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:29Z"
+  },
+  {
+    "id": 125,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732209.77232,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:29Z"
+  },
+  {
+    "id": 126,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732209.787911,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:29Z"
+  },
+  {
+    "id": 127,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732210.028797,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:30Z"
+  },
+  {
+    "id": 128,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732210.271297,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:30Z"
+  },
+  {
+    "id": 129,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732210.328413,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:30Z"
+  },
+  {
+    "id": 130,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732210.40599,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:30Z"
+  },
+  {
+    "id": 131,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732211.833347,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:31Z"
+  },
+  {
+    "id": 132,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732213.678047,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:33Z"
+  },
+  {
+    "id": 133,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732213.799974,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:33Z"
+  },
+  {
+    "id": 134,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732213.927392,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:33Z"
+  },
+  {
+    "id": 135,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732216.875722,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:36Z"
+  },
+  {
+    "id": 136,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732217.018155,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:37Z"
+  },
+  {
+    "id": 137,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732217.462065,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:37Z"
+  },
+  {
+    "id": 138,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732217.517737,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:37Z"
+  },
+  {
+    "id": 139,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732217.640247,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:37Z"
+  },
+  {
+    "id": 140,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732218.260952,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:38Z"
+  },
+  {
+    "id": 141,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732218.3885,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:38Z"
+  },
+  {
+    "id": 142,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732218.47882,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:38Z"
+  },
+  {
+    "id": 143,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732218.508955,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:38Z"
+  },
+  {
+    "id": 144,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732218.790545,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:38Z"
+  },
+  {
+    "id": 145,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732219.128981,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:39Z"
+  },
+  {
+    "id": 146,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732221.029695,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:41Z"
+  },
+  {
+    "id": 147,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732222.029994,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:42Z"
+  },
+  {
+    "id": 148,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732222.181229,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:42Z"
+  },
+  {
+    "id": 149,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732226.777045,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:46Z"
+  },
+  {
+    "id": 150,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732226.966159,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:46Z"
+  },
+  {
+    "id": 151,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732227.452646,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:47Z"
+  },
+  {
+    "id": 152,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732228.687658,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:48Z"
+  },
+  {
+    "id": 153,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732230.129895,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:50Z"
+  },
+  {
+    "id": 154,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732230.141091,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:50Z"
+  },
+  {
+    "id": 155,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732230.199298,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:50Z"
+  },
+  {
+    "id": 156,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732230.302524,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:50Z"
+  },
+  {
+    "id": 157,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732230.429712,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:50Z"
+  },
+  {
+    "id": 158,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732230.892745,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:50Z"
+  },
+  {
+    "id": 159,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732232.725392,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:52Z"
+  },
+  {
+    "id": 160,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732233.267045,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:53Z"
+  },
+  {
+    "id": 161,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732233.439744,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:53Z"
+  },
+  {
+    "id": 162,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732233.821761,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:53Z"
+  },
+  {
+    "id": 163,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732234.101434,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:54Z"
+  },
+  {
+    "id": 164,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732234.128958,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:54Z"
+  },
+  {
+    "id": 165,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732234.506201,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:54Z"
+  },
+  {
+    "id": 166,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732234.703834,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:54Z"
+  },
+  {
+    "id": 167,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732234.912161,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:54Z"
+  },
+  {
+    "id": 168,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732236.016209,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:56Z"
+  },
+  {
+    "id": 169,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732236.421163,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:56Z"
+  },
+  {
+    "id": 170,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732236.488616,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:56Z"
+  },
+  {
+    "id": 171,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732236.900678,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:56Z"
+  },
+  {
+    "id": 172,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732237.001299,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:57Z"
+  },
+  {
+    "id": 173,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732237.014864,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:57Z"
+  },
+  {
+    "id": 174,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732237.244333,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:57Z"
+  },
+  {
+    "id": 175,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732237.40204,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:57Z"
+  },
+  {
+    "id": 176,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732238.78126,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:58Z"
+  },
+  {
+    "id": 177,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732238.972235,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:58Z"
+  },
+  {
+    "id": 178,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732239.048646,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:59Z"
+  },
+  {
+    "id": 179,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732239.707564,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:23:59Z"
+  },
+  {
+    "id": 180,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732246.106016,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:06Z"
+  },
+  {
+    "id": 181,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732246.593898,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:06Z"
+  },
+  {
+    "id": 182,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732247.527117,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:07Z"
+  },
+  {
+    "id": 183,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732247.604368,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:07Z"
+  },
+  {
+    "id": 184,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732247.990872,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:07Z"
+  },
+  {
+    "id": 185,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732248.142684,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:08Z"
+  },
+  {
+    "id": 186,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732248.711896,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:08Z"
+  },
+  {
+    "id": 187,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732248.857903,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:08Z"
+  },
+  {
+    "id": 188,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732248.924527,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:08Z"
+  },
+  {
+    "id": 189,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732249.024609,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:09Z"
+  },
+  {
+    "id": 190,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732249.397202,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:09Z"
+  },
+  {
+    "id": 191,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732253.324375,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:13Z"
+  },
+  {
+    "id": 192,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732254.06038,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:14Z"
+  },
+  {
+    "id": 193,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732254.406207,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:14Z"
+  },
+  {
+    "id": 194,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732254.959618,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:14Z"
+  },
+  {
+    "id": 195,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732255.028466,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:15Z"
+  },
+  {
+    "id": 196,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732255.085129,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:15Z"
+  },
+  {
+    "id": 197,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732255.308199,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:15Z"
+  },
+  {
+    "id": 198,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732255.42437,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:15Z"
+  },
+  {
+    "id": 199,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732257.978137,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:17Z"
+  },
+  {
+    "id": 200,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732259.95928,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:19Z"
+  },
+  {
+    "id": 201,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732260.44264,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:20Z"
+  },
+  {
+    "id": 202,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732260.59416,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:20Z"
+  },
+  {
+    "id": 203,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732261.919482,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:21Z"
+  },
+  {
+    "id": 204,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732263.569528,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:23Z"
+  },
+  {
+    "id": 205,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732263.616466,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:23Z"
+  },
+  {
+    "id": 206,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732263.743693,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:23Z"
+  },
+  {
+    "id": 207,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732264.008279,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:24Z"
+  },
+  {
+    "id": 208,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732264.131031,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:24Z"
+  },
+  {
+    "id": 209,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732264.311009,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:24Z"
+  },
+  {
+    "id": 210,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732264.327329,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:24Z"
+  },
+  {
+    "id": 211,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732264.59124,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:24Z"
+  },
+  {
+    "id": 212,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732264.626264,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:24Z"
+  },
+  {
+    "id": 213,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732264.676147,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:24Z"
+  },
+  {
+    "id": 214,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732264.716417,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:24Z"
+  },
+  {
+    "id": 215,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732265.143139,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:25Z"
+  },
+  {
+    "id": 216,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791732265.820524,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T15:24:25Z"
+  },
+  {
+    "id": 217,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739032.561279,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:17:12Z"
+  },
+  {
+    "id": 218,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739057.702482,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:17:37Z"
+  },
+  {
+    "id": 219,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739062.636251,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:17:42Z"
+  },
+  {
+    "id": 220,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739076.031133,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:17:56Z"
+  },
+  {
+    "id": 221,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739089.863406,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:18:09Z"
+  },
+  {
+    "id": 222,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739090.050472,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:18:10Z"
+  },
+  {
+    "id": 223,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739094.925245,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:18:14Z"
+  },
+  {
+    "id": 224,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739099.204317,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:18:19Z"
+  },
+  {
+    "id": 225,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739106.647757,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:18:26Z"
+  },
+  {
+    "id": 226,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739110.959445,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:18:30Z"
+  },
+  {
+    "id": 227,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739125.060943,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:18:45Z"
+  },
+  {
+    "id": 228,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739137.852435,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:18:57Z"
+  },
+  {
+    "id": 229,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739153.260111,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:19:13Z"
+  },
+  {
+    "id": 230,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739155.953178,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:19:15Z"
+  },
+  {
+    "id": 231,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739166.952607,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:19:26Z"
+  },
+  {
+    "id": 232,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739169.506068,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:19:29Z"
+  },
+  {
+    "id": 233,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739179.985508,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:19:40Z"
+  },
+  {
+    "id": 234,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739186.072926,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:19:46Z"
+  },
+  {
+    "id": 235,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739191.474257,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:19:51Z"
+  },
+  {
+    "id": 236,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739199.77786,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:19:59Z"
+  },
+  {
+    "id": 237,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739206.65734,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:20:06Z"
+  },
+  {
+    "id": 238,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739212.343677,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:20:12Z"
+  },
+  {
+    "id": 239,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739216.282528,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:20:16Z"
+  },
+  {
+    "id": 240,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739230.234051,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:20:30Z"
+  },
+  {
+    "id": 241,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739232.962152,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:20:32Z"
+  },
+  {
+    "id": 242,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739247.79644,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:20:47Z"
+  },
+  {
+    "id": 243,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739258.979824,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:20:58Z"
+  },
+  {
+    "id": 244,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739260.742922,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:21:00Z"
+  },
+  {
+    "id": 245,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739278.266784,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:21:18Z"
+  },
+  {
+    "id": 246,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739288.211252,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:21:28Z"
+  },
+  {
+    "id": 247,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739293.955272,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:21:33Z"
+  },
+  {
+    "id": 248,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739312.875402,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:21:52Z"
+  },
+  {
+    "id": 249,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739386.537483,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:23:06Z"
+  },
+  {
+    "id": 250,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739399.899558,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:23:19Z"
+  },
+  {
+    "id": 251,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739417.200738,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:23:37Z"
+  },
+  {
+    "id": 252,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739472.707908,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:24:32Z"
+  },
+  {
+    "id": 253,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739511.123949,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:25:11Z"
+  },
+  {
+    "id": 254,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739541.858026,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:25:41Z"
+  },
+  {
+    "id": 255,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739572.234031,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:26:12Z"
+  },
+  {
+    "id": 256,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739575.5524,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:26:15Z"
+  },
+  {
+    "id": 257,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739622.271734,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:27:02Z"
+  },
+  {
+    "id": 258,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739653.28409,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:27:33Z"
+  },
+  {
+    "id": 259,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739684.042414,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:28:04Z"
+  },
+  {
+    "id": 260,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739701.43085,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:28:21Z"
+  },
+  {
+    "id": 261,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739716.697236,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:28:36Z"
+  },
+  {
+    "id": 262,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739744.406304,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:29:04Z"
+  },
+  {
+    "id": 263,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739746.874133,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:29:06Z"
+  },
+  {
+    "id": 264,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739778.497098,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:29:38Z"
+  },
+  {
+    "id": 265,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739808.52872,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:30:08Z"
+  },
+  {
+    "id": 266,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739830.707936,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:30:30Z"
+  },
+  {
+    "id": 267,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739838.753807,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:30:38Z"
+  },
+  {
+    "id": 268,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791739854.202937,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T17:30:54Z"
+  },
+  {
+    "id": 269,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743118.155107,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:25:18Z"
+  },
+  {
+    "id": 270,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743120.17256,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:25:20Z"
+  },
+  {
+    "id": 271,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743124.512204,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:25:24Z"
+  },
+  {
+    "id": 272,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743131.111602,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:25:31Z"
+  },
+  {
+    "id": 273,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743131.807685,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:25:31Z"
+  },
+  {
+    "id": 274,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743133.125114,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:25:33Z"
+  },
+  {
+    "id": 275,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743137.425381,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:25:37Z"
+  },
+  {
+    "id": 276,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743148.331163,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:25:48Z"
+  },
+  {
+    "id": 277,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743154.738805,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:25:54Z"
+  },
+  {
+    "id": 278,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743154.969791,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:25:54Z"
+  },
+  {
+    "id": 279,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743162.710101,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:26:02Z"
+  },
+  {
+    "id": 280,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743180.655683,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:26:20Z"
+  },
+  {
+    "id": 281,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743180.722705,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:26:20Z"
+  },
+  {
+    "id": 282,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743182.48873,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:26:22Z"
+  },
+  {
+    "id": 283,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743191.514892,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:26:31Z"
+  },
+  {
+    "id": 284,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743204.223443,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:26:44Z"
+  },
+  {
+    "id": 285,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743204.742019,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:26:44Z"
+  },
+  {
+    "id": 286,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743210.831053,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:26:50Z"
+  },
+  {
+    "id": 287,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743212.422158,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:26:52Z"
+  },
+  {
+    "id": 288,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743223.446145,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:27:03Z"
+  },
+  {
+    "id": 289,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743240.922546,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:27:20Z"
+  },
+  {
+    "id": 290,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743253.303932,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:27:33Z"
+  },
+  {
+    "id": 291,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743259.47102,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:27:39Z"
+  },
+  {
+    "id": 292,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743271.30191,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:27:51Z"
+  },
+  {
+    "id": 293,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743274.507742,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:27:54Z"
+  },
+  {
+    "id": 294,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743274.577421,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:27:54Z"
+  },
+  {
+    "id": 295,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743301.493992,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:28:21Z"
+  },
+  {
+    "id": 296,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743309.111796,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:28:29Z"
+  },
+  {
+    "id": 297,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743311.876364,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:28:31Z"
+  },
+  {
+    "id": 298,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743317.268317,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:28:37Z"
+  },
+  {
+    "id": 299,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743322.430125,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:28:42Z"
+  },
+  {
+    "id": 300,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743332.322391,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:28:52Z"
+  },
+  {
+    "id": 301,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743332.432412,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:28:52Z"
+  },
+  {
+    "id": 302,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743332.529701,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:28:52Z"
+  },
+  {
+    "id": 303,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743345.335486,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:29:05Z"
+  },
+  {
+    "id": 304,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743346.414378,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:29:06Z"
+  },
+  {
+    "id": 305,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743350.018431,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:29:10Z"
+  },
+  {
+    "id": 306,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743359.338588,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:29:19Z"
+  },
+  {
+    "id": 307,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743362.402417,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:29:22Z"
+  },
+  {
+    "id": 308,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743371.981532,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:29:31Z"
+  },
+  {
+    "id": 309,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743390.289068,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:29:50Z"
+  },
+  {
+    "id": 310,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743393.417567,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:29:53Z"
+  },
+  {
+    "id": 311,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743403.125821,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:30:03Z"
+  },
+  {
+    "id": 312,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743424.28731,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:30:24Z"
+  },
+  {
+    "id": 313,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743430.354104,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:30:30Z"
+  },
+  {
+    "id": 314,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743441.316551,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:30:41Z"
+  },
+  {
+    "id": 315,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743454.022133,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:30:54Z"
+  },
+  {
+    "id": 316,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743456.727073,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:30:56Z"
+  },
+  {
+    "id": 317,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743486.819203,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:31:26Z"
+  },
+  {
+    "id": 318,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743509.30356,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:31:49Z"
+  },
+  {
+    "id": 319,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743512.171395,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:31:52Z"
+  },
+  {
+    "id": 320,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743516.834147,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:31:56Z"
+  },
+  {
+    "id": 321,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743528.225103,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:08Z"
+  },
+  {
+    "id": 322,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743534.09518,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:14Z"
+  },
+  {
+    "id": 323,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743539.12872,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:19Z"
+  },
+  {
+    "id": 324,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743547.354207,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:27Z"
+  },
+  {
+    "id": 325,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743547.428781,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:27Z"
+  },
+  {
+    "id": 326,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743548.533408,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:28Z"
+  },
+  {
+    "id": 327,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743550.244103,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:30Z"
+  },
+  {
+    "id": 328,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743552.288439,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:32Z"
+  },
+  {
+    "id": 329,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743557.168098,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:37Z"
+  },
+  {
+    "id": 330,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743562.818744,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:42Z"
+  },
+  {
+    "id": 331,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743563.019813,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:43Z"
+  },
+  {
+    "id": 332,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743568.92088,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:48Z"
+  },
+  {
+    "id": 333,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743578.787294,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:58Z"
+  },
+  {
+    "id": 334,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743578.838537,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:58Z"
+  },
+  {
+    "id": 335,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743579.438468,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:32:59Z"
+  },
+  {
+    "id": 336,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743584.012476,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:33:04Z"
+  },
+  {
+    "id": 337,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743594.301444,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:33:14Z"
+  },
+  {
+    "id": 338,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743599.054136,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:33:19Z"
+  },
+  {
+    "id": 339,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743602.915317,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:33:22Z"
+  },
+  {
+    "id": 340,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743607.562147,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:33:27Z"
+  },
+  {
+    "id": 341,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743608.837568,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:33:28Z"
+  },
+  {
+    "id": 342,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743625.034158,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:33:45Z"
+  },
+  {
+    "id": 343,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743632.004381,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:33:52Z"
+  },
+  {
+    "id": 344,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743666.963848,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:34:26Z"
+  },
+  {
+    "id": 345,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743694.404193,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:34:54Z"
+  },
+  {
+    "id": 346,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743697.087311,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:34:57Z"
+  },
+  {
+    "id": 347,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743699.057294,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:34:59Z"
+  },
+  {
+    "id": 348,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743699.1461,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:34:59Z"
+  },
+  {
+    "id": 349,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743731.836593,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:35:31Z"
+  },
+  {
+    "id": 350,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743745.144937,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:35:45Z"
+  },
+  {
+    "id": 351,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743755.254327,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:35:55Z"
+  },
+  {
+    "id": 352,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743757.143541,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": true,
+    "created_at": "2026-10-11T18:35:57Z"
+  },
+  {
+    "id": 353,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743762.266378,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": true,
+    "created_at": "2026-10-11T18:36:02Z"
+  },
+  {
+    "id": 354,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743768.567285,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:36:08Z"
+  },
+  {
+    "id": 355,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743779.128914,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:36:19Z"
+  },
+  {
+    "id": 356,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743779.257884,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:36:19Z"
+  },
+  {
+    "id": 357,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743786.863136,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:36:26Z"
+  },
+  {
+    "id": 358,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743787.81695,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:36:27Z"
+  },
+  {
+    "id": 359,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743792.280919,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:36:32Z"
+  },
+  {
+    "id": 360,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743801.031556,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:36:41Z"
+  },
+  {
+    "id": 361,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743812.338326,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:36:52Z"
+  },
+  {
+    "id": 362,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743822.329038,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:37:02Z"
+  },
+  {
+    "id": 363,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743835.16406,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:37:15Z"
+  },
+  {
+    "id": 364,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743847.320973,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:37:27Z"
+  },
+  {
+    "id": 365,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743852.752908,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:37:32Z"
+  },
+  {
+    "id": 366,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743871.446609,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:37:51Z"
+  },
+  {
+    "id": 367,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743877.729714,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:37:57Z"
+  },
+  {
+    "id": 368,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743882.846633,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:38:02Z"
+  },
+  {
+    "id": 369,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743888.205793,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:38:08Z"
+  },
+  {
+    "id": 370,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743914.082354,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:38:34Z"
+  },
+  {
+    "id": 371,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743937.990552,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:38:57Z"
+  },
+  {
+    "id": 372,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743939.07163,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:38:59Z"
+  },
+  {
+    "id": 373,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743944.301898,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:39:04Z"
+  },
+  {
+    "id": 374,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743944.48834,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:39:04Z"
+  },
+  {
+    "id": 375,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743954.365744,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:39:14Z"
+  },
+  {
+    "id": 376,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743956.952987,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:39:16Z"
+  },
+  {
+    "id": 377,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743959.725727,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:39:19Z"
+  },
+  {
+    "id": 378,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743966.716224,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:39:26Z"
+  },
+  {
+    "id": 379,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743967.298219,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:39:27Z"
+  },
+  {
+    "id": 380,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743967.86474,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:39:27Z"
+  },
+  {
+    "id": 381,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743971.194695,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:39:31Z"
+  },
+  {
+    "id": 382,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743975.101837,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:39:35Z"
+  },
+  {
+    "id": 383,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743978.186187,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:39:38Z"
+  },
+  {
+    "id": 384,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743986.731848,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:39:46Z"
+  },
+  {
+    "id": 385,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791743991.949972,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:39:51Z"
+  },
+  {
+    "id": 386,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744003.360856,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:40:03Z"
+  },
+  {
+    "id": 387,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744005.105975,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:40:05Z"
+  },
+  {
+    "id": 388,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744007.776841,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:40:07Z"
+  },
+  {
+    "id": 389,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744021.609967,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:40:21Z"
+  },
+  {
+    "id": 390,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744023.878826,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:40:23Z"
+  },
+  {
+    "id": 391,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744028.96289,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:40:28Z"
+  },
+  {
+    "id": 392,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744032.528054,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:40:32Z"
+  },
+  {
+    "id": 393,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744035.311856,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:40:35Z"
+  },
+  {
+    "id": 394,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744039.933181,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:40:39Z"
+  },
+  {
+    "id": 395,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744057.904938,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:40:57Z"
+  },
+  {
+    "id": 396,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744065.858277,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:41:05Z"
+  },
+  {
+    "id": 397,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744073.841619,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:41:13Z"
+  },
+  {
+    "id": 398,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744094.694902,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:41:34Z"
+  },
+  {
+    "id": 399,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744094.834224,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:41:34Z"
+  },
+  {
+    "id": 400,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744095.938695,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:41:35Z"
+  },
+  {
+    "id": 401,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744126.748168,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:42:06Z"
+  },
+  {
+    "id": 402,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744126.817702,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:42:06Z"
+  },
+  {
+    "id": 403,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744129.560365,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:42:09Z"
+  },
+  {
+    "id": 404,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744137.13409,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:42:17Z"
+  },
+  {
+    "id": 405,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744190.144167,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:43:10Z"
+  },
+  {
+    "id": 406,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744191.252005,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:43:11Z"
+  },
+  {
+    "id": 407,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744193.071929,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:43:13Z"
+  },
+  {
+    "id": 408,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744196.09417,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:43:16Z"
+  },
+  {
+    "id": 409,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744202.933146,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:43:22Z"
+  },
+  {
+    "id": 410,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744207.08122,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:43:27Z"
+  },
+  {
+    "id": 411,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744208.301053,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:43:28Z"
+  },
+  {
+    "id": 412,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744211.033867,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:43:31Z"
+  },
+  {
+    "id": 413,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744211.618372,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:43:31Z"
+  },
+  {
+    "id": 414,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744220.586685,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:43:40Z"
+  },
+  {
+    "id": 415,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744236.316678,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:43:56Z"
+  },
+  {
+    "id": 416,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744236.463722,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:43:56Z"
+  },
+  {
+    "id": 417,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744239.731831,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:43:59Z"
+  },
+  {
+    "id": 418,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744240.022657,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:44:00Z"
+  },
+  {
+    "id": 419,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744242.614131,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:44:02Z"
+  },
+  {
+    "id": 420,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744250.728599,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:44:10Z"
+  },
+  {
+    "id": 421,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744258.404673,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:44:18Z"
+  },
+  {
+    "id": 422,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744261.791292,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:44:21Z"
+  },
+  {
+    "id": 423,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744275.390131,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:44:35Z"
+  },
+  {
+    "id": 424,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744275.64111,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:44:35Z"
+  },
+  {
+    "id": 425,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744280.569963,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:44:40Z"
+  },
+  {
+    "id": 426,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744280.752532,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:44:40Z"
+  },
+  {
+    "id": 427,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744285.390004,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:44:45Z"
+  },
+  {
+    "id": 428,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744293.17992,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:44:53Z"
+  },
+  {
+    "id": 429,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744296.462738,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:44:56Z"
+  },
+  {
+    "id": 430,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744297.052335,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:44:57Z"
+  },
+  {
+    "id": 431,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744311.070074,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:45:11Z"
+  },
+  {
+    "id": 432,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744311.173921,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:45:11Z"
+  },
+  {
+    "id": 433,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744313.810619,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:45:13Z"
+  },
+  {
+    "id": 434,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744316.18281,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:45:16Z"
+  },
+  {
+    "id": 435,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744325.260667,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:45:25Z"
+  },
+  {
+    "id": 436,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744330.821371,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:45:30Z"
+  },
+  {
+    "id": 437,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744331.690046,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:45:31Z"
+  },
+  {
+    "id": 438,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744336.76401,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:45:36Z"
+  },
+  {
+    "id": 439,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744341.57513,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:45:41Z"
+  },
+  {
+    "id": 440,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744376.262475,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:46:16Z"
+  },
+  {
+    "id": 441,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744384.976205,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:46:24Z"
+  },
+  {
+    "id": 442,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744394.556365,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:46:34Z"
+  },
+  {
+    "id": 443,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744397.710298,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:46:37Z"
+  },
+  {
+    "id": 444,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744398.371866,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:46:38Z"
+  },
+  {
+    "id": 445,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744406.945759,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:46:46Z"
+  },
+  {
+    "id": 446,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744430.823993,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:47:10Z"
+  },
+  {
+    "id": 447,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744437.480207,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:47:17Z"
+  },
+  {
+    "id": 448,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744443.320771,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:47:23Z"
+  },
+  {
+    "id": 449,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744446.122568,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:47:26Z"
+  },
+  {
+    "id": 450,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744446.587362,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:47:26Z"
+  },
+  {
+    "id": 451,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744455.898802,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:47:35Z"
+  },
+  {
+    "id": 452,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744461.788083,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:47:41Z"
+  },
+  {
+    "id": 453,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744467.809529,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:47:47Z"
+  },
+  {
+    "id": 454,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744474.868089,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:47:54Z"
+  },
+  {
+    "id": 455,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744497.954051,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:48:17Z"
+  },
+  {
+    "id": 456,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744501.442369,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:48:21Z"
+  },
+  {
+    "id": 457,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744510.089908,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:48:30Z"
+  },
+  {
+    "id": 458,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744511.12702,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:48:31Z"
+  },
+  {
+    "id": 459,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744535.878717,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:48:55Z"
+  },
+  {
+    "id": 460,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744537.218488,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:48:57Z"
+  },
+  {
+    "id": 461,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744543.978751,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:49:03Z"
+  },
+  {
+    "id": 462,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744544.160976,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:49:04Z"
+  },
+  {
+    "id": 463,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744561.041973,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:49:21Z"
+  },
+  {
+    "id": 464,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744565.950996,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:49:25Z"
+  },
+  {
+    "id": 465,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744566.318121,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:49:26Z"
+  },
+  {
+    "id": 466,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744577.354157,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:49:37Z"
+  },
+  {
+    "id": 467,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744589.577433,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:49:49Z"
+  },
+  {
+    "id": 468,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744599.022435,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:49:59Z"
+  },
+  {
+    "id": 469,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744599.264431,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:49:59Z"
+  },
+  {
+    "id": 470,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744601.785117,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:50:01Z"
+  },
+  {
+    "id": 471,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744616.776633,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:50:16Z"
+  },
+  {
+    "id": 472,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744624.004609,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:50:24Z"
+  },
+  {
+    "id": 473,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744629.562218,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:50:29Z"
+  },
+  {
+    "id": 474,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744631.338896,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:50:31Z"
+  },
+  {
+    "id": 475,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744644.319788,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:50:44Z"
+  },
+  {
+    "id": 476,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744649.745272,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:50:49Z"
+  },
+  {
+    "id": 477,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744659.70186,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:50:59Z"
+  },
+  {
+    "id": 478,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744665.163236,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:51:05Z"
+  },
+  {
+    "id": 479,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744675.481037,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:51:15Z"
+  },
+  {
+    "id": 480,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744678.391083,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:51:18Z"
+  },
+  {
+    "id": 481,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744686.543009,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:51:26Z"
+  },
+  {
+    "id": 482,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744686.674769,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:51:26Z"
+  },
+  {
+    "id": 483,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744690.859494,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:51:30Z"
+  },
+  {
+    "id": 484,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744693.724429,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:51:33Z"
+  },
+  {
+    "id": 485,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744700.19733,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:51:40Z"
+  },
+  {
+    "id": 486,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744704.508607,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:51:44Z"
+  },
+  {
+    "id": 487,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744721.169895,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:52:01Z"
+  },
+  {
+    "id": 488,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744723.440276,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:52:03Z"
+  },
+  {
+    "id": 489,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744724.34861,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:52:04Z"
+  },
+  {
+    "id": 490,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744751.48244,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:52:31Z"
+  },
+  {
+    "id": 491,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744764.768188,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:52:44Z"
+  },
+  {
+    "id": 492,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744766.801647,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:52:46Z"
+  },
+  {
+    "id": 493,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744768.598886,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:52:48Z"
+  },
+  {
+    "id": 494,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744774.447335,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:52:54Z"
+  },
+  {
+    "id": 495,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744781.56017,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:53:01Z"
+  },
+  {
+    "id": 496,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744783.674064,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:53:03Z"
+  },
+  {
+    "id": 497,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744786.31214,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:53:06Z"
+  },
+  {
+    "id": 498,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744786.876847,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:53:06Z"
+  },
+  {
+    "id": 499,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744811.634267,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:53:31Z"
+  },
+  {
+    "id": 500,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744836.944461,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:53:56Z"
+  },
+  {
+    "id": 501,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744840.532474,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:54:00Z"
+  },
+  {
+    "id": 502,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744859.841572,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:54:19Z"
+  },
+  {
+    "id": 503,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744861.929122,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:54:21Z"
+  },
+  {
+    "id": 504,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744865.827203,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:54:25Z"
+  },
+  {
+    "id": 505,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744868.372935,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:54:28Z"
+  },
+  {
+    "id": 506,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744870.383832,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:54:30Z"
+  },
+  {
+    "id": 507,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744884.192744,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:54:44Z"
+  },
+  {
+    "id": 508,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744888.884229,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:54:48Z"
+  },
+  {
+    "id": 509,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744898.229681,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:54:58Z"
+  },
+  {
+    "id": 510,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744898.441695,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:54:58Z"
+  },
+  {
+    "id": 511,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744901.529063,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:55:01Z"
+  },
+  {
+    "id": 512,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744917.675599,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:55:17Z"
+  },
+  {
+    "id": 513,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744930.016867,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:55:30Z"
+  },
+  {
+    "id": 514,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744934.947876,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:55:34Z"
+  },
+  {
+    "id": 515,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744960.855892,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:56:00Z"
+  },
+  {
+    "id": 516,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744964.940412,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:56:04Z"
+  },
+  {
+    "id": 517,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744979.863721,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:56:19Z"
+  },
+  {
+    "id": 518,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744984.082612,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:56:24Z"
+  },
+  {
+    "id": 519,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744985.964439,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:56:25Z"
+  },
+  {
+    "id": 520,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744990.971751,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:56:30Z"
+  },
+  {
+    "id": 521,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791744992.953886,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:56:32Z"
+  },
+  {
+    "id": 522,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791745006.249769,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:56:46Z"
+  },
+  {
+    "id": 523,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791745010.230635,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:56:50Z"
+  },
+  {
+    "id": 524,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791745015.430816,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:56:55Z"
+  },
+  {
+    "id": 525,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791745016.094972,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:56:56Z"
+  },
+  {
+    "id": 526,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791745018.774286,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:56:58Z"
+  },
+  {
+    "id": 527,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791745019.885507,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:56:59Z"
+  },
+  {
+    "id": 528,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791745024.843568,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:57:04Z"
+  },
+  {
+    "id": 529,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791745025.417415,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:57:05Z"
+  },
+  {
+    "id": 530,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791745040.034155,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:57:20Z"
+  },
+  {
+    "id": 531,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791745063.289037,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:57:43Z"
+  },
+  {
+    "id": 532,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791745064.60486,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:57:44Z"
+  },
+  {
+    "id": 533,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1791745072.785537,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-11T18:57:52Z"
+  },
+  {
+    "id": 534,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749100.526999,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:51:40Z"
+  },
+  {
+    "id": 535,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749104.935748,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:51:44Z"
+  },
+  {
+    "id": 536,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749111.247022,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:51:51Z"
+  },
+  {
+    "id": 537,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749111.984976,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:51:51Z"
+  },
+  {
+    "id": 538,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749120.224031,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:52:00Z"
+  },
+  {
+    "id": 539,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749126.948961,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:52:06Z"
+  },
+  {
+    "id": 540,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749130.63349,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:52:10Z"
+  },
+  {
+    "id": 541,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749147.174189,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:52:27Z"
+  },
+  {
+    "id": 542,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749160.867827,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:52:40Z"
+  },
+  {
+    "id": 543,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749191.039402,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:53:11Z"
+  },
+  {
+    "id": 544,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749192.009213,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:53:12Z"
+  },
+  {
+    "id": 545,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749195.941586,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:53:15Z"
+  },
+  {
+    "id": 546,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749217.688662,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:53:37Z"
+  },
+  {
+    "id": 547,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749218.536982,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:53:38Z"
+  },
+  {
+    "id": 548,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749219.539957,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:53:39Z"
+  },
+  {
+    "id": 549,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749221.193463,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:53:41Z"
+  },
+  {
+    "id": 550,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749234.034797,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:53:54Z"
+  },
+  {
+    "id": 551,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749242.856549,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:54:02Z"
+  },
+  {
+    "id": 552,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749244.217345,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:54:04Z"
+  },
+  {
+    "id": 553,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749253.400195,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:54:13Z"
+  },
+  {
+    "id": 554,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749253.471392,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:54:13Z"
+  },
+  {
+    "id": 555,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1792749256.90134,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-10-23T09:54:16Z"
+  },
+  {
+    "id": 556,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1793646199.85563,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-11-02T19:03:19Z"
+  },
+  {
+    "id": 557,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1793646301.897685,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-11-02T19:05:01Z"
+  },
+  {
+    "id": 558,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1793646302.317753,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-11-02T19:05:02Z"
+  },
+  {
+    "id": 559,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1793646302.720451,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Left",
+    "acknowledged": false,
+    "created_at": "2026-11-02T19:05:02Z"
+  },
+  {
+    "id": 560,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1793646304.30393,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-11-02T19:05:04Z"
+  },
+  {
+    "id": 561,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1793646317.383793,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Pier_Right",
+    "acknowledged": false,
+    "created_at": "2026-11-02T19:05:17Z"
+  },
+  {
+    "id": 562,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1793646328.64631,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-11-02T19:05:28Z"
+  },
+  {
+    "id": 563,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1793895842.914549,
+    "system_status": "WARNING",
+    "localized_defect_node": null,
+    "acknowledged": false,
+    "created_at": "2026-11-05T16:24:02Z"
+  },
+  {
+    "id": 564,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1793895845.804093,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-11-05T16:24:05Z"
+  },
+  {
+    "id": 565,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1793895857.409338,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-11-05T16:24:17Z"
+  },
+  {
+    "id": 566,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1793895859.798833,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_Abutment_Left",
+    "acknowledged": false,
+    "created_at": "2026-11-05T16:24:19Z"
+  },
+  {
+    "id": 567,
+    "structure_id": "bridge_demo_01",
+    "structure_name": "Suspension Bridge Prototype",
+    "timestamp": 1793895862.232487,
+    "system_status": "CRITICAL",
+    "localized_defect_node": "Sensor_MidSpan_Girder",
+    "acknowledged": false,
+    "created_at": "2026-11-05T16:24:22Z"
+  }
+]

@@ -1,123 +1,239 @@
 /**
  * AlertsInbox.jsx
- * Stitch Screen: "StructureIQ - Alerts Inbox & Incident Console" (f4bca74d...)
- * Enterprise incident console with Defcon-2 counters, severity filter tabs,
- * real-time audit log table, operator acknowledgement, and AI Diagnosis drawer trigger.
+ * Stage 7 Alerts Inbox & Incident Console:
+ * - Real PostgreSQL-backed alerts with class tabs (ALL | STRUCTURAL | ADVISORY | MAINTENANCE)
+ * - Lifecycle status, severity, structure, and text filters + deterministic pagination
+ * - Bulk acknowledge for non-CRITICAL alerts only
+ * - Grouping, flapping, suppression, and honest coverage counters (zero fabricated fields)
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { API_BASE_URL } from '../config';
+
+const CLASS_TABS = [
+  { id: 'ALL', label: 'All Classes' },
+  { id: 'STRUCTURAL', label: 'Structural' },
+  { id: 'ADVISORY', label: 'Advisory' },
+  { id: 'MAINTENANCE', label: 'Maintenance' },
+];
+
+const LIFECYCLE_BADGE = {
+  OPEN: 'bg-error/15 text-error border-error/40',
+  REOPENED: 'bg-error/20 text-error border-error/50',
+  ACKNOWLEDGED: 'bg-primary/15 text-primary border-primary/40',
+  SUPPRESSED: 'bg-warning/15 text-warning border-warning/40',
+  RESOLVED: 'bg-tertiary/15 text-tertiary border-tertiary/40',
+  FALSE_ALARM: 'bg-surface-container-highest text-on-surface-variant border-outline-variant/50',
+};
+
+const CLASS_BADGE = {
+  STRUCTURAL: 'bg-error/10 text-error border-error/30',
+  ADVISORY: 'bg-warning/10 text-warning border-warning/30',
+  MAINTENANCE: 'bg-primary/10 text-primary border-primary/30',
+};
 
 export default function AlertsInbox({
-  alerts = [],
+  alerts: propAlerts = [],
   alertStats = { total: 0, critical: 0, warning: 0, unacknowledged: 0 },
+  structures = [],
   onAcknowledgeAlert,
   onOpenAlertDetail,
-  onRefresh
+  onRefresh,
 }) {
-  const [filterSeverity, setFilterSeverity] = useState('ALL');
+  const [classTab, setClassTab] = useState('ALL');
+  const [lifecycleFilter, setLifecycleFilter] = useState('ALL');
+  const [severityFilter, setSeverityFilter] = useState('ALL');
+  const [structureFilter, setStructureFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [ackLoading, setAckLoading] = useState(null);
+  const [serverAlerts, setServerAlerts] = useState(null);
+  const [serverTotal, setServerTotal] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const limit = 25;
 
-  // Filter alerts
-  const filtered = alerts.filter(a => {
-    const matchesSev = filterSeverity === 'ALL' || a.severity === filterSeverity ||
-      (filterSeverity === 'UNACK' && !a.acknowledged);
-    const matchesSearch = !searchQuery ||
-      a.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.structure_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (a.channel_name || '').toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesSev && matchesSearch;
-  });
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [ackLoading, setAckLoading] = useState(null);
+  const [bulkMessage, setBulkMessage] = useState(null);
+
+  const fetchFilteredAlerts = useCallback(async () => {
+    try {
+      const params = new URLSearchParams();
+      params.set('class', classTab);
+      params.set('limit', String(limit));
+      params.set('offset', String(offset));
+      if (lifecycleFilter !== 'ALL') params.set('lifecycle_status', lifecycleFilter);
+      if (severityFilter !== 'ALL') params.set('severity', severityFilter);
+      if (structureFilter !== 'ALL') params.set('structure_id', structureFilter);
+      if (searchQuery.trim()) params.set('q', searchQuery.trim());
+
+      const res = await fetch(`${API_BASE_URL}/api/v1/alerts?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        setServerAlerts(data.alerts || []);
+        setServerTotal(Number(data.total || 0));
+      }
+    } catch (err) {
+      console.warn('Filtered /api/v1/alerts fetch failed:', err.message);
+    }
+  }, [classTab, lifecycleFilter, severityFilter, structureFilter, searchQuery, offset]);
+
+  useEffect(() => {
+    fetchFilteredAlerts();
+  }, [fetchFilteredAlerts, propAlerts]);
+
+  const rows = serverAlerts !== null ? serverAlerts : propAlerts;
+  const totalCount = serverAlerts !== null ? serverTotal : rows.length;
+
+  const toggleSelect = (alert) => {
+    setBulkMessage(null);
+    setSelectedIds(prev =>
+      prev.includes(alert.id) ? prev.filter(id => id !== alert.id) : [...prev, alert.id]
+    );
+  };
+
+  const selectedRows = rows.filter(r => selectedIds.includes(r.id));
+  const hasSelectedCritical = selectedRows.some(r => (r.severity || r.system_status) === 'CRITICAL');
 
   const handleAck = async (alertId) => {
     setAckLoading(alertId);
     try {
-      await onAcknowledgeAlert(alertId);
+      await onAcknowledgeAlert?.(alertId);
+      await fetchFilteredAlerts();
     } finally {
       setAckLoading(null);
     }
   };
 
-  return (
-    <div className="h-full overflow-y-auto p-6 flex flex-col gap-6 max-w-[1720px] mx-auto w-full">
+  const handleBulkAcknowledge = async () => {
+    if (selectedIds.length === 0 || hasSelectedCritical) return;
+    setBulkMessage(null);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/alerts/bulk-acknowledge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ alert_ids: selectedIds, actor: 'operator', note: 'Bulk acknowledge from inbox' }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setBulkMessage({ type: 'error', text: data.detail || 'Bulk acknowledge rejected' });
+        return;
+      }
+      setSelectedIds([]);
+      setBulkMessage({ type: 'ok', text: `Acknowledged ${data.acknowledged_count || 0} non-critical alerts.` });
+      await fetchFilteredAlerts();
+      onRefresh?.();
+    } catch (err) {
+      setBulkMessage({ type: 'error', text: err.message });
+    }
+  };
 
+  return (
+    <div className="h-full overflow-y-auto p-6 flex flex-col gap-5 max-w-[1720px] mx-auto w-full">
       {/* ── Page Header ── */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-error font-label-caps text-label-caps uppercase tracking-wider mb-1">
-            <span className="material-symbols-outlined text-[16px]">crisis_alert</span>
-            <span>Real-Time Incident Triage & Defcon Protocol</span>
-          </div>
-          <h1 className="font-headline-lg text-headline-lg tracking-tight text-on-surface">Incident Console</h1>
-          <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-            Audit logging of structural anomaly events and operator acknowledgements
+          <h1 className="font-headline-lg text-2xl font-bold text-on-surface tracking-tight flex items-center gap-2">
+            <span className="material-symbols-outlined text-primary text-[24px]">notifications_active</span>
+            Alerts Inbox & Lifecycle Console
+          </h1>
+          <p className="font-body-sm text-xs text-on-surface-variant mt-0.5">
+            TimescaleDB alert audit log across structural, advisory, and maintenance notifications.
           </p>
         </div>
 
-        <button
-          onClick={onRefresh}
-          className="btn-ghost-cyan"
-        >
-          <span className="material-symbols-outlined text-[16px]">refresh</span>
-          <span>Refresh Feed</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {selectedIds.length > 0 && (
+            <button
+              onClick={handleBulkAcknowledge}
+              disabled={hasSelectedCritical}
+              title={hasSelectedCritical ? 'CRITICAL alerts require individual review and cannot be bulk acknowledged' : 'Acknowledge selected non-critical alerts'}
+              className={`px-3 py-1.5 rounded text-xs font-semibold flex items-center gap-1.5 border transition-colors ${
+                hasSelectedCritical
+                  ? 'bg-error/10 text-error/70 border-error/30 cursor-not-allowed'
+                  : 'bg-tertiary/15 hover:bg-tertiary/25 text-tertiary border-tertiary/40 cursor-pointer'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[15px]">done_all</span>
+              <span>
+                {hasSelectedCritical
+                  ? 'Bulk Ack Blocked (CRITICAL selected)'
+                  : `Bulk Acknowledge (${selectedIds.length})`}
+              </span>
+            </button>
+          )}
+
+          <button
+            onClick={() => {
+              fetchFilteredAlerts();
+              onRefresh?.();
+            }}
+            className="btn-ghost-cyan text-xs"
+          >
+            <span className="material-symbols-outlined text-[16px]">refresh</span>
+            <span>Refresh Log</span>
+          </button>
+        </div>
       </div>
 
-      {/* ── Top KPI Stat Cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Total Incidents */}
+      {bulkMessage && (
+        <div className={`px-4 py-2 rounded-lg border text-xs font-medium ${
+          bulkMessage.type === 'error'
+            ? 'bg-error/10 border-error/40 text-error'
+            : 'bg-tertiary/10 border-tertiary/40 text-tertiary'
+        }`}>
+          {bulkMessage.text}
+        </div>
+      )}
+
+      {/* ── KPI Summary Strip (Legacy STRUCTURAL Totals + Filtered Count) ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant/30 flex flex-col justify-between">
           <div className="flex items-center justify-between text-on-surface-variant font-label-caps text-label-caps uppercase">
-            <span>Total Events</span>
-            <span className="material-symbols-outlined text-primary text-[18px]">receipt_long</span>
+            <span>Structural Alerts</span>
+            <span className="material-symbols-outlined text-primary text-[18px]">analytics</span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-telemetry-lg text-telemetry-lg font-bold text-on-surface">
-              {String(alertStats.total || alerts.length).padStart(2, '0')}
+              {String(alertStats.total || 0).padStart(2, '0')}
             </span>
-            <span className="font-body-sm text-body-sm text-on-surface-variant">/ All Time</span>
+            <span className="font-body-sm text-body-sm text-on-surface-variant">Logged</span>
           </div>
           <div className="mt-2 font-telemetry-sm text-telemetry-sm text-on-surface-variant">
-            Persistent WAL SQLite Log
+            Filtered view total: {totalCount}
           </div>
         </div>
 
-        {/* Critical Alarms */}
         <div className="p-4 rounded-xl bg-surface-container-low border border-error/30 flex flex-col justify-between">
           <div className="flex items-center justify-between text-error font-label-caps text-label-caps uppercase">
-            <span>Critical Limit State</span>
-            <span className="material-symbols-outlined text-error text-[18px]">emergency</span>
+            <span>Critical Incidents</span>
+            <span className="material-symbols-outlined text-error text-[18px]">dangerous</span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-telemetry-lg text-telemetry-lg font-bold text-error">
-              {String(alertStats.critical || alerts.filter(a => a.severity === 'CRITICAL').length).padStart(2, '0')}
+              {String(alertStats.critical || 0).padStart(2, '0')}
             </span>
-            <span className="font-body-sm text-body-sm text-error/80">Active</span>
+            <span className="font-body-sm text-body-sm text-error/80">Structural Critical</span>
           </div>
-          <div className="mt-2 font-telemetry-sm text-telemetry-sm text-error/80 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-error animate-ping" />
-            <span>Exceeded 1.5× τ UCL</span>
+          <div className="mt-2 font-telemetry-sm text-telemetry-sm text-on-surface-variant">
+            Individual sign-off required
           </div>
         </div>
 
-        {/* Warning Flares */}
         <div className="p-4 rounded-xl bg-surface-container-low border border-warning/30 flex flex-col justify-between">
           <div className="flex items-center justify-between text-warning font-label-caps text-label-caps uppercase">
-            <span>Warning Flares</span>
+            <span>Warning Thresholds</span>
             <span className="material-symbols-outlined text-warning text-[18px]">warning</span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-telemetry-lg text-telemetry-lg font-bold text-warning">
-              {String(alertStats.warning || alerts.filter(a => a.severity === 'WARNING').length).padStart(2, '0')}
+              {String(alertStats.warning || 0).padStart(2, '0')}
             </span>
-            <span className="font-body-sm text-body-sm text-warning/80">Moderate</span>
+            <span className="font-body-sm text-body-sm text-warning/80">Early Warning</span>
           </div>
-          <div className="mt-2 font-telemetry-sm text-telemetry-sm text-warning/80">
-            Persistent Deviation Buffer
+          <div className="mt-2 font-telemetry-sm text-telemetry-sm text-on-surface-variant">
+            Deduplicated per incident key
           </div>
         </div>
 
-        {/* Unacknowledged */}
         <div className="p-4 rounded-xl bg-surface-container-low border border-primary/30 flex flex-col justify-between">
           <div className="flex items-center justify-between text-primary font-label-caps text-label-caps uppercase">
             <span>Action Required</span>
@@ -125,31 +241,29 @@ export default function AlertsInbox({
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-telemetry-lg text-telemetry-lg font-bold text-primary">
-              {String(alertStats.unacknowledged || alerts.filter(a => !a.acknowledged).length).padStart(2, '0')}
+              {String(alertStats.unacknowledged || 0).padStart(2, '0')}
             </span>
             <span className="font-body-sm text-body-sm text-primary/80">Unacknowledged</span>
           </div>
           <div className="mt-2 font-telemetry-sm text-telemetry-sm text-on-surface-variant">
-            Operator Sign-off Pending
+            Awaiting Operator Review
           </div>
         </div>
       </div>
 
-      {/* ── Toolbar: Filter Tabs & Search ── */}
+      {/* ── Filters Toolbar ── */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-surface-container-low border border-outline-variant/30">
-        {/* Severity Filter Tabs */}
-        <div className="flex items-center gap-1">
-          {[
-            { id: 'ALL', label: 'All Incidents' },
-            { id: 'UNACK', label: 'Unacknowledged' },
-            { id: 'CRITICAL', label: 'Critical Only' },
-            { id: 'WARNING', label: 'Warnings Only' },
-          ].map(tab => (
+        {/* Class Tabs */}
+        <div className="flex items-center gap-1 flex-wrap">
+          {CLASS_TABS.map(tab => (
             <button
               key={tab.id}
-              onClick={() => setFilterSeverity(tab.id)}
-              className={`px-3 py-1.5 rounded-lg font-label-caps text-label-caps uppercase font-semibold cursor-pointer transition-all ${
-                filterSeverity === tab.id
+              onClick={() => {
+                setClassTab(tab.id);
+                setOffset(0);
+              }}
+              className={`px-3 py-1.5 rounded-lg font-label-caps text-[11px] uppercase font-semibold cursor-pointer transition-all ${
+                classTab === tab.id
                   ? 'bg-primary text-on-primary shadow-sm'
                   : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
               }`}
@@ -159,111 +273,176 @@ export default function AlertsInbox({
           ))}
         </div>
 
-        {/* Search */}
-        <div className="flex items-center gap-2 min-w-[220px] px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant/40">
-          <span className="material-symbols-outlined text-[16px] text-on-surface-variant">search</span>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search incident ID, asset..."
-            className="w-full bg-transparent text-xs text-on-surface outline-none placeholder:text-on-surface-variant/60 font-body-sm"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Lifecycle Status Filter */}
+          <select
+            aria-label="Lifecycle status filter"
+            value={lifecycleFilter}
+            onChange={(e) => {
+              setLifecycleFilter(e.target.value);
+              setOffset(0);
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-surface-container border border-outline-variant/40 text-xs text-on-surface outline-none"
+          >
+            <option value="ALL">All Lifecycle States</option>
+            <option value="OPEN">OPEN</option>
+            <option value="ACKNOWLEDGED">ACKNOWLEDGED</option>
+            <option value="REOPENED">REOPENED</option>
+            <option value="SUPPRESSED">SUPPRESSED</option>
+            <option value="RESOLVED">RESOLVED</option>
+            <option value="FALSE_ALARM">FALSE_ALARM</option>
+          </select>
+
+          {/* Severity Filter */}
+          <select
+            aria-label="Severity filter"
+            value={severityFilter}
+            onChange={(e) => {
+              setSeverityFilter(e.target.value);
+              setOffset(0);
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-surface-container border border-outline-variant/40 text-xs text-on-surface outline-none"
+          >
+            <option value="ALL">All Severities</option>
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="WARNING">WARNING</option>
+            <option value="INFO">INFO</option>
+          </select>
+
+          {/* Structure Filter */}
+          <select
+            aria-label="Structure filter"
+            value={structureFilter}
+            onChange={(e) => {
+              setStructureFilter(e.target.value);
+              setOffset(0);
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-surface-container border border-outline-variant/40 text-xs text-on-surface outline-none"
+          >
+            <option value="ALL">All Structures</option>
+            {structures.map(s => (
+              <option key={s.structure_id} value={s.structure_id}>
+                {s.name} ({s.structure_id})
+              </option>
+            ))}
+          </select>
+
+          {/* Search */}
+          <div className="flex items-center gap-2 min-w-[210px] px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant/40">
+            <span className="material-symbols-outlined text-[16px] text-on-surface-variant">search</span>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setOffset(0);
+              }}
+              placeholder="Search structure, detector, node..."
+              className="w-full bg-transparent text-xs text-on-surface outline-none placeholder:text-on-surface-variant/60 font-body-sm"
+            />
+          </div>
         </div>
       </div>
 
       {/* ── Incidents Table ── */}
-      <div className="rounded-xl bg-surface-container-low border border-outline-variant/30 overflow-hidden shadow-sm">
+      <div className="rounded-xl bg-surface-container-low border border-outline-variant/30 overflow-x-auto shadow-sm">
         <table className="data-table">
           <thead>
             <tr>
-              <th>Incident Ref</th>
-              <th>Asset / Structure</th>
-              <th>Trigger Channel</th>
+              <th className="w-8">Sel</th>
+              <th>ID</th>
+              <th>Class</th>
+              <th>Structure</th>
+              <th>Detector / Node</th>
               <th>Severity</th>
-              <th>Peak MSE / Ratio</th>
-              <th>Status</th>
+              <th>Lifecycle</th>
+              <th>Count</th>
               <th>Timestamp</th>
               <th className="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.length > 0 ? (
-              filtered.map(alert => {
-                const isCrit = alert.severity === 'CRITICAL';
+            {rows.length > 0 ? (
+              rows.map(alert => {
+                const sev = alert.severity || alert.system_status || 'WARNING';
+                const isCrit = sev === 'CRITICAL';
+                const lc = alert.lifecycle_status || (alert.acknowledged ? 'ACKNOWLEDGED' : 'OPEN');
+                const cls = alert.alert_class || 'STRUCTURAL';
+                const ts = alert.last_seen
+                  ? new Date(alert.last_seen)
+                  : alert.created_at
+                    ? new Date(alert.created_at)
+                    : alert.timestamp
+                      ? new Date(Number(alert.timestamp) * 1000)
+                      : null;
                 return (
                   <tr key={alert.id} className="hover:bg-surface-container/40">
-                    {/* ID */}
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(alert.id)}
+                        onChange={() => toggleSelect(alert)}
+                        className="rounded text-primary cursor-pointer"
+                      />
+                    </td>
                     <td className="font-telemetry-sm font-semibold font-mono text-primary">
-                      {alert.id}
+                      #{alert.id}
                     </td>
-
-                    {/* Structure */}
                     <td>
-                      <div className="font-medium text-on-surface">{alert.structure_id}</div>
+                      <span className={`px-2 py-0.5 rounded font-label-caps text-[10px] font-semibold border ${CLASS_BADGE[cls] || 'bg-surface-container text-on-surface'}`}>
+                        {cls}
+                      </span>
+                      {alert.alert_subtype && (
+                        <div className="text-[10px] text-on-surface-variant font-mono mt-0.5">{alert.alert_subtype}</div>
+                      )}
                     </td>
-
-                    {/* Channel */}
+                    <td>
+                      <div className="font-medium text-on-surface text-xs">{alert.structure_name || alert.structure_id}</div>
+                      <div className="text-[10px] text-on-surface-variant font-mono">{alert.structure_id}</div>
+                    </td>
                     <td className="font-mono text-xs text-on-surface-variant">
-                      {alert.channel_name ? alert.channel_name.replace('Sensor_', '').replace(/_/g, ' ') : 'System Global'}
+                      <div>{alert.detector_id || 'legacy_lstm_ae'}</div>
+                      {alert.localized_defect_node && (
+                        <div className="text-[10px] text-on-surface">{alert.localized_defect_node}</div>
+                      )}
                     </td>
-
-                    {/* Severity Badge */}
                     <td>
-                      <span className={`px-2 py-0.5 rounded font-label-caps text-[10px] font-semibold border ${isCrit ? 'badge-critical' : 'badge-warning'}`}>
-                        {alert.severity}
+                      <span className={`px-2 py-0.5 rounded font-label-caps text-[10px] font-semibold border ${isCrit ? 'badge-critical' : sev === 'WARNING' ? 'badge-warning' : 'bg-primary/10 text-primary border-primary/30'}`}>
+                        {sev}
                       </span>
                     </td>
-
-                    {/* MSE */}
-                    <td className="font-mono text-xs">
-                      <span className="text-on-surface">{Number(alert.mse_value || 0).toFixed(5)}</span>
-                      {alert.ratio && (
-                        <span className="text-on-surface-variant text-[10px] ml-1.5 font-semibold">
-                          ({Number(alert.ratio).toFixed(1)}× UCL)
-                        </span>
-                      )}
-                    </td>
-
-                    {/* Status */}
                     <td>
-                      {alert.acknowledged ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-tertiary font-medium">
-                          <span className="material-symbols-outlined text-[14px]">done_all</span>
-                          Signed-off
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-error font-medium">
-                          <span className="w-1.5 h-1.5 rounded-full bg-error animate-ping" />
-                          Pending
+                      <span className={`px-2 py-0.5 rounded font-label-caps text-[10px] font-semibold border ${LIFECYCLE_BADGE[lc] || 'bg-surface-container text-on-surface'}`}>
+                        {lc}
+                      </span>
+                      {alert.is_flapping && (
+                        <span className="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-warning/20 text-warning font-bold">
+                          FLAPPING
                         </span>
                       )}
                     </td>
-
-                    {/* Timestamp */}
-                    <td className="font-telemetry-sm text-[11px] text-on-surface-variant font-mono">
-                      {alert.timestamp ? new Date(alert.timestamp).toLocaleTimeString() : 'Recent'}
+                    <td className="font-mono text-xs text-on-surface">
+                      {alert.occurrence_count ?? 1}×
                     </td>
-
-                    {/* Actions */}
+                    <td className="font-telemetry-sm text-[11px] text-on-surface-variant font-mono">
+                      {ts && !Number.isNaN(ts.getTime()) ? ts.toLocaleString() : '—'}
+                    </td>
                     <td className="text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         <button
-                          onClick={() => onOpenAlertDetail(alert)}
+                          onClick={() => onOpenAlertDetail?.(alert)}
                           className="px-2.5 py-1 rounded bg-surface-container hover:bg-surface-container-high text-primary font-body-sm text-xs font-medium cursor-pointer transition-colors flex items-center gap-1"
-                          title="View AI Diagnosis"
                         >
-                          <span className="material-symbols-outlined text-[14px]">psychology</span>
-                          <span>AI Diagnosis</span>
+                          <span className="material-symbols-outlined text-[14px]">fact_check</span>
+                          <span>Inspect</span>
                         </button>
-
-                        {!alert.acknowledged && (
+                        {!alert.acknowledged && lc === 'OPEN' && (
                           <button
                             onClick={() => handleAck(alert.id)}
                             disabled={ackLoading === alert.id}
                             className="px-2.5 py-1 rounded bg-tertiary/10 hover:bg-tertiary/20 text-tertiary border border-tertiary/30 font-body-sm text-xs font-semibold cursor-pointer transition-colors"
                           >
-                            {ackLoading === alert.id ? 'Saving...' : 'Acknowledge'}
+                            {ackLoading === alert.id ? 'Saving...' : 'Ack'}
                           </button>
                         )}
                       </div>
@@ -273,16 +452,39 @@ export default function AlertsInbox({
               })
             ) : (
               <tr>
-                <td colSpan={8} className="py-12 text-center text-on-surface-variant font-body-sm">
-                  <div className="flex flex-col items-center gap-2 opacity-50">
+                <td colSpan={10} className="py-12 text-center text-on-surface-variant font-body-sm">
+                  <div className="flex flex-col items-center gap-2 opacity-60">
                     <span className="material-symbols-outlined text-[36px]">verified</span>
-                    <span>No active incident alerts matching current criteria. All nominal.</span>
+                    <span>No alert records match the selected filters.</span>
                   </div>
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+      </div>
+
+      {/* Pagination Bar */}
+      <div className="flex items-center justify-between text-xs text-on-surface-variant">
+        <span>
+          Showing {rows.length === 0 ? 0 : offset + 1}–{Math.min(offset + rows.length, totalCount)} of {totalCount} alerts
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            disabled={offset === 0}
+            onClick={() => setOffset(Math.max(0, offset - limit))}
+            className="px-3 py-1 rounded bg-surface-container border border-outline-variant/40 disabled:opacity-40 cursor-pointer"
+          >
+            Previous
+          </button>
+          <button
+            disabled={offset + limit >= totalCount}
+            onClick={() => setOffset(offset + limit)}
+            className="px-3 py-1 rounded bg-surface-container border border-outline-variant/40 disabled:opacity-40 cursor-pointer"
+          >
+            Next
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -14,6 +14,7 @@ export default function AppShell({
   systemStatus = 'NORMAL',
   isConnected = false,
   alertCount = 0,
+  notificationHealth = { failed_or_dead_1h: 0, circuit_open_count: 0 },
   onOpenAddModal,
   children
 }) {
@@ -186,6 +187,20 @@ export default function AppShell({
             <span className="material-symbols-outlined text-[16px]">add_circle</span>
             <span>+ Add Asset</span>
           </button>
+
+          {/* Notification Delivery Failure / Circuit Breaker Indicator */}
+          {((notificationHealth?.failed_or_dead_1h || 0) > 0 || (notificationHealth?.circuit_open_count || 0) > 0) && (
+            <button
+              onClick={() => onNavigate('settings')}
+              title="Notification delivery failures or open channel circuit breakers detected"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-error/15 border border-error/40 text-error font-label-caps text-[10px] font-semibold cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[14px]">mail_lock</span>
+              <span>
+                Delivery Warn ({notificationHealth.failed_or_dead_1h || 0}F/{notificationHealth.circuit_open_count || 0}C)
+              </span>
+            </button>
+          )}
 
           {/* System Status Pill */}
           <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full font-label-caps text-[11px] font-semibold border ${statusStyle.badge}`}>

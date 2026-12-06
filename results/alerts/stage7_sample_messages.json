@@ -1,0 +1,72 @@
+{
+  "captured_at_utc": "2026-12-06T19:56:59.096904+00:00",
+  "mailpit_delivered_sample": {
+    "subject": "[STORM SUMMARY] High alert volume on KW51 Stage 7 Replay Bridge",
+    "from": {
+      "Name": "",
+      "Address": "alerts@structureiq.local"
+    },
+    "to": [
+      {
+        "Name": "",
+        "Address": "kw51-ops@example.org"
+      }
+    ],
+    "text": "Multiple notifications grouped under storm control for KW51 Stage 7 Replay Bridge. Latest alert #6: Sensor fault/offline on KW51 Stage 7 Replay Bridge: k2_z",
+    "html": "<p>Multiple notifications grouped under storm control for <b>KW51 Stage 7 Replay Bridge</b>. Latest alert #6.</p>"
+  },
+  "slack_sample": {
+    "text": "*[STRUCTURAL WARNING] KW51 Stage 7 Replay Bridge (spectral_tracking)*\nStructural Alert #1 \u2014 KW51 Stage 7 Replay Bridge (kw51_stage7_replay)\nDetector: spectral_tracking (version v_kw51_s1_20261128_172304, cadence 300s)\nConfirmation: confirmed after about 10 minutes (2 recordings at 300s cadence)\nCalibrated temperature range: [1.5, 23.5] C (current: 12.82 C \u2014 inside calibrated range).\nEvidence time range: N/A to N/A\nAffected modes/nodes: Mode 1\nSummary: Matched persistence criteria across changed-state KW51 replay recordings.\nAlert view: http://127.0.0.1:5173/alerts/1\nHistory view: http://127.0.0.1:5173/history?structure=kw51_stage7_replay\nNotification preferences: http://127.0.0.1:5173/settings/notifications"
+  },
+  "signed_webhook_sample": {
+    "job_id": 6,
+    "headers": {
+      "X-SHM-Delivery-Id": "6",
+      "X-SHM-Timestamp": "1796587018",
+      "X-SHM-Signature": "v1=01d1088d1ba1cd03731bb01b2b291b8be6318f0ed48b9fbe62448bd45f5cb7f9"
+    },
+    "payload": {
+      "alert": {
+        "id": 2,
+        "summary": "Sensor fault/offline on KW51 Stage 7 Replay Bridge: k1_y",
+        "severity": "WARNING",
+        "last_seen": "2026-12-06T19:56:40.286907+00:00",
+        "first_seen": "2026-12-06T19:56:40.286907+00:00",
+        "alert_class": "MAINTENANCE",
+        "detector_id": "quality_layer",
+        "evidence_to": "2026-12-06T19:56:40.286907+00:00",
+        "structure_id": "kw51_stage7_replay",
+        "alert_subtype": "SENSOR_FAULT",
+        "evidence_from": "2026-12-06T19:56:40.286907+00:00",
+        "affected_items": [
+          "k1_y"
+        ],
+        "coverage_flags": {
+          "since": "2026-12-06T19:56:40.286907+00:00",
+          "faulted_channels": [
+            "k1_y"
+          ],
+          "offline_channels": [],
+          "availability_24h_pct": 85.0
+        },
+        "structure_name": "KW51 Stage 7 Replay Bridge",
+        "cadence_seconds": 300.02,
+        "detector_version": "unversioned",
+        "confirmation_count": 1,
+        "confirmation_units": "frames"
+      },
+      "links": {
+        "alert_url": "http://127.0.0.1:5173/alerts/2",
+        "history_url": "http://127.0.0.1:5173/history?structure=kw51_stage7_replay",
+        "unsubscribe_url": "http://127.0.0.1:5173/settings/notifications"
+      },
+      "is_test": false,
+      "event_type": "ALERT_NOTIFICATION",
+      "source_mode": "replay",
+      "run_namespace": "stage7_j13",
+      "schema_version": "1.0",
+      "delivery_id": "6"
+    },
+    "rendered_slack_text": "*[MAINTENANCE WARNING] KW51 Stage 7 Replay Bridge \u2014 Sensor / Source Issue*\nMaintenance Notice #2 \u2014 KW51 Stage 7 Replay Bridge (kw51_stage7_replay)\nAffected sensor/source: k1_y (since 2026-12-06T19:56:40.286907+00:00)\nSource detector/monitor: quality_layer\nEvidence time range: 2026-12-06T19:56:40.286907+00:00 to 2026-12-06T19:56:40.286907+00:00\nSummary: Sensor fault/offline on KW51 Stage 7 Replay Bridge: k1_y\nAlert view: http://127.0.0.1:5173/alerts/2\nHistory view: http://127.0.0.1:5173/history?structure=kw51_stage7_replay\nUnsubscribe / preferences: http://127.0.0.1:5173/settings/notifications"
+  }
+}

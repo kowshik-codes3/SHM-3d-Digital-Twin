@@ -1,24 +1,28 @@
-"""PostgreSQL / TimescaleDB Repository for Structural Anomaly Alerts."""
+"""PostgreSQL / TimescaleDB Repository for Structural, Advisory & Maintenance Alerts."""
 
 from __future__ import annotations
 
 import datetime
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import desc, func, insert, select, update
+from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.db.models import Alert
+from app.alerts.policy import AlertCandidateEvent
+from app.db.models import Alert, AlertHistory, NotificationJob
 from app.db.session import get_async_session_maker
 
 logger = logging.getLogger("SHM.AlertRepository")
 
+LIFECYCLE_STATUS_VALUES = frozenset({"OPEN", "ACKNOWLEDGED", "RESOLVED", "FALSE_ALARM", "SUPPRESSED", "REOPENED"})
+LEGACY_SYSTEM_STATUS_VALUES = frozenset({"WARNING", "CRITICAL"})
+
 
 @dataclass
 class AlertRecord:
-    """Lightweight alert row for list responses."""
+    """Alert list row preserving Stage 5 fields plus additive Stage 7 metadata."""
     id: int
     structure_id: str
     structure_name: str
@@ -27,17 +31,41 @@ class AlertRecord:
     localized_defect_node: Optional[str]
     acknowledged: bool
     created_at: str
+    alert_class: str = "STRUCTURAL"
+    alert_subtype: Optional[str] = None
+    severity: str = "WARNING"
+    lifecycle_status: str = "OPEN"
+    condition_cleared: bool = False
+    is_flapping: bool = False
+    flapping_count: int = 0
+    occurrence_count: int = 1
+    first_seen: Optional[str] = None
+    last_seen: Optional[str] = None
+    detector_id: Optional[str] = None
+    detector_version: Optional[str] = None
+    config_version: Optional[int] = None
+    source_mode: str = "live"
+    run_namespace: str = "live"
+    suppressed_reason: Optional[str] = None
+    migrated: bool = False
 
 
 @dataclass
 class AlertDetail(AlertRecord):
-    """Full alert with per-node sensor snapshot included."""
-    nodes: Dict[str, Any]
+    """Full alert dossier with node snapshot, evidence window, coverage flags & history."""
+    nodes: Dict[str, Any] = field(default_factory=dict)
+    affected_items: List[str] = field(default_factory=list)
+    coverage_flags: Dict[str, Any] = field(default_factory=dict)
+    evidence_from: Optional[str] = None
+    evidence_to: Optional[str] = None
+    event_id: Optional[int] = None
+    history: List[Dict[str, Any]] = field(default_factory=list)
+    notification_jobs: List[Dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
 class AlertStats:
-    """Summary counts per structure."""
+    """Summary counts per structure (preserves legacy Stage 5 shape cleanly)."""
     structure_id: str
     total: int
     critical: int
@@ -47,35 +75,65 @@ class AlertStats:
 
 
 def _to_dt(ts: float | datetime.datetime) -> datetime.datetime:
-    """Convert float epoch seconds or naive datetime to timezone-aware UTC datetime."""
     if isinstance(ts, (int, float)):
         return datetime.datetime.fromtimestamp(ts, tz=datetime.timezone.utc)
     if isinstance(ts, datetime.datetime):
-        if ts.tzinfo is None:
-            return ts.replace(tzinfo=datetime.timezone.utc)
-        return ts.astimezone(datetime.timezone.utc)
+        return ts.replace(tzinfo=datetime.timezone.utc) if ts.tzinfo is None else ts.astimezone(datetime.timezone.utc)
     raise ValueError(f"Cannot convert timestamp of type {type(ts)}: {ts!r}")
 
 
-def _format_created_at(dt: datetime.datetime | str) -> str:
-    """Format datetime as ISO 8601 UTC string."""
+def _fmt_iso(dt: Optional[datetime.datetime | str]) -> Optional[str]:
+    if dt is None:
+        return None
     if isinstance(dt, datetime.datetime):
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=datetime.timezone.utc)
-        else:
-            dt = dt.astimezone(datetime.timezone.utc)
-        return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+        d = dt.replace(tzinfo=datetime.timezone.utc) if dt.tzinfo is None else dt.astimezone(datetime.timezone.utc)
+        return d.strftime("%Y-%m-%dT%H:%M:%SZ")
     return str(dt)
 
 
-class AlertRepository:
-    """Async repository gateway for the PostgreSQL `alerts` table."""
+def _row_to_record(r: Alert) -> AlertRecord:
+    return AlertRecord(
+        id=r.id,
+        structure_id=r.structure_id,
+        structure_name=r.structure_name,
+        timestamp=r.timestamp.timestamp(),
+        system_status=r.system_status,
+        localized_defect_node=r.localized_defect_node,
+        acknowledged=r.acknowledged,
+        created_at=_fmt_iso(r.created_at) or "",
+        alert_class=r.alert_class,
+        alert_subtype=r.alert_subtype,
+        severity=r.severity,
+        lifecycle_status=r.lifecycle_status,
+        condition_cleared=r.condition_cleared,
+        is_flapping=r.is_flapping,
+        flapping_count=r.flapping_count,
+        occurrence_count=r.occurrence_count,
+        first_seen=_fmt_iso(r.first_seen),
+        last_seen=_fmt_iso(r.last_seen),
+        detector_id=r.detector_id,
+        detector_version=r.detector_version,
+        config_version=r.config_version,
+        source_mode=r.source_mode,
+        run_namespace=r.run_namespace,
+        suppressed_reason=r.suppressed_reason,
+        migrated=r.migrated,
+    )
 
-    def __init__(
-        self,
-        session_maker: Optional[async_sessionmaker[AsyncSession]] = None,
-    ) -> None:
+
+class AlertRepository:
+    """Async repository gateway for PostgreSQL `alerts` + Stage 7 lifecycle queries."""
+
+    def __init__(self, session_maker: Optional[async_sessionmaker[AsyncSession]] = None) -> None:
         self._session_maker = session_maker or get_async_session_maker()
+        self._service: Optional[Any] = None
+
+    @property
+    def service(self) -> Any:
+        if self._service is None:
+            from app.alerts.service import AlertService
+            self._service = AlertService()
+        return self._service
 
     async def insert_alert(
         self,
@@ -87,52 +145,64 @@ class AlertRepository:
         nodes: Dict[str, Any],
         org_id: str = "default_org",
         event_id: Optional[int] = None,
+        source_mode: str = "live",
+        run_namespace: str = "live",
     ) -> int:
-        """Persist a new alert event and return the inserted bigint ID."""
+        """Persist a single legacy/direct alert row preserving Stage 4/5 row-insert semantics."""
         dt_ts = _to_dt(timestamp)
-        clean_status = system_status.upper().strip()
-
-        stmt = (
-            insert(Alert)
-            .values(
-                org_id=org_id,
-                structure_id=structure_id,
-                structure_name=structure_name,
-                timestamp=dt_ts,
-                system_status=clean_status,
-                localized_defect_node=localized_defect_node,
-                nodes_json=nodes,
-                acknowledged=False,
-                event_id=event_id,
-            )
-            .returning(Alert.id)
-        )
-
-        async with self._session_maker() as session:
-            result = await session.execute(stmt)
-            await session.commit()
-            alert_id = int(result.scalar_one())
-
-        logger.info(
-            f"Alert #{alert_id} persisted in PostgreSQL: [{clean_status}] "
-            f"{structure_id} -> {localized_defect_node}"
-        )
-        return alert_id
-
-    async def acknowledge_alert(self, alert_id: int) -> bool:
-        """Mark an alert as acknowledged. Returns True if a row was updated."""
-        stmt = (
-            update(Alert)
-            .where(Alert.id == alert_id)
-            .values(
-                acknowledged=True,
-                updated_at=func.now(),
-            )
+        st_norm = system_status.upper().strip()
+        row = Alert(
+            org_id=org_id,
+            structure_id=structure_id,
+            structure_name=structure_name,
+            timestamp=dt_ts,
+            system_status=st_norm,
+            localized_defect_node=localized_defect_node,
+            nodes_json=nodes,
+            acknowledged=False,
+            event_id=event_id,
+            alert_class="STRUCTURAL",
+            severity=st_norm if st_norm in ("WARNING", "CRITICAL") else "WARNING",
+            lifecycle_status="OPEN",
+            incident_key=None,
+            first_seen=dt_ts,
+            last_seen=dt_ts,
+            occurrence_count=1,
+            source_mode=source_mode,
+            run_namespace=run_namespace,
+            detector_id="legacy_runtime",
+            affected_items=[localized_defect_node] if localized_defect_node else [],
+            migrated=False,
+            created_at=dt_ts,
+            updated_at=dt_ts,
         )
         async with self._session_maker() as session:
-            result = await session.execute(stmt)
+            session.add(row)
             await session.commit()
-            return result.rowcount > 0
+            await session.refresh(row)
+            return int(row.id)
+
+    async def acknowledge_alert(self, alert_id: int, actor: str = "operator", note: Optional[str] = None) -> bool:
+        """Mark an alert ACKNOWLEDGED via Stage 7 state machine (recording audit history)."""
+        async with self._session_maker() as session:
+            try:
+                await self.service.apply_user_transition(
+                    session,
+                    alert_id=alert_id,
+                    target_status="ACKNOWLEDGED",
+                    actor=actor,
+                    note=note,
+                )
+                await session.commit()
+                return True
+            except LookupError:
+                return False
+            except ValueError:
+                # Preserve legacy idempotent behavior if already acknowledged
+                row = (await session.execute(select(Alert).where(Alert.id == alert_id))).scalar_one_or_none()
+                if row is not None and row.acknowledged:
+                    return True
+                raise
 
     async def get_alerts(
         self,
@@ -141,15 +211,53 @@ class AlertRepository:
         acknowledged: Optional[bool] = None,
         limit: int = 50,
         offset: int = 0,
+        alert_class: Optional[str] = "STRUCTURAL",
+        lifecycle_status: Optional[str] = None,
+        severity: Optional[str] = None,
+        from_ts: Optional[datetime.datetime] = None,
+        to_ts: Optional[datetime.datetime] = None,
+        q: Optional[str] = None,
+        org_id: Optional[str] = None,
     ) -> Tuple[List[AlertRecord], int]:
-        """Fetch paginated alert list with optional filters and total count."""
+        """Fetch paginated alert list. Legacy callers default to alert_class='STRUCTURAL'."""
         conditions = []
+        if org_id:
+            conditions.append(Alert.org_id == org_id)
         if structure_id:
             conditions.append(Alert.structure_id == structure_id)
+        if alert_class and alert_class.upper().strip() != "ALL":
+            conditions.append(Alert.alert_class == alert_class.upper().strip())
+
         if status:
-            conditions.append(func.lower(Alert.system_status) == status.lower().strip())
+            st_up = status.upper().strip()
+            if st_up in LEGACY_SYSTEM_STATUS_VALUES:
+                conditions.append(Alert.system_status == st_up)
+            elif st_up in LIFECYCLE_STATUS_VALUES:
+                conditions.append(Alert.lifecycle_status == st_up)
+            else:
+                conditions.append(Alert.lifecycle_status == st_up)
+
+        if lifecycle_status:
+            conditions.append(Alert.lifecycle_status == lifecycle_status.upper().strip())
+        if severity:
+            conditions.append(Alert.severity == severity.upper().strip())
         if acknowledged is not None:
             conditions.append(Alert.acknowledged == bool(acknowledged))
+        if from_ts is not None:
+            conditions.append(Alert.timestamp >= from_ts)
+        if to_ts is not None:
+            conditions.append(Alert.timestamp <= to_ts)
+        if q:
+            like_q = f"%{q.strip()}%"
+            conditions.append(
+                or_(
+                    Alert.structure_id.ilike(like_q),
+                    Alert.structure_name.ilike(like_q),
+                    Alert.localized_defect_node.ilike(like_q),
+                    Alert.detector_id.ilike(like_q),
+                    Alert.suppressed_reason.ilike(like_q),
+                )
+            )
 
         count_stmt = select(func.count(Alert.id))
         if conditions:
@@ -158,58 +266,69 @@ class AlertRepository:
         select_stmt = select(Alert)
         if conditions:
             select_stmt = select_stmt.where(*conditions)
-        select_stmt = (
-            select_stmt.order_by(desc(Alert.timestamp), desc(Alert.id))
-            .limit(limit)
-            .offset(offset)
-        )
+        select_stmt = select_stmt.order_by(desc(Alert.timestamp), desc(Alert.id)).limit(limit).offset(offset)
 
         async with self._session_maker() as session:
-            count_res = await session.execute(count_stmt)
-            total = int(count_res.scalar() or 0)
+            total = int((await session.execute(count_stmt)).scalar() or 0)
+            rows = (await session.execute(select_stmt)).scalars().all()
 
-            rows_res = await session.execute(select_stmt)
-            rows = rows_res.scalars().all()
-
-        records = [
-            AlertRecord(
-                id=r.id,
-                structure_id=r.structure_id,
-                structure_name=r.structure_name,
-                timestamp=r.timestamp.timestamp(),
-                system_status=r.system_status,
-                localized_defect_node=r.localized_defect_node,
-                acknowledged=r.acknowledged,
-                created_at=_format_created_at(r.created_at),
-            )
-            for r in rows
-        ]
-        return records, total
+        return [_row_to_record(r) for r in rows], total
 
     async def get_alert(self, alert_id: int) -> Optional[AlertDetail]:
-        """Fetch full alert detail including per-node snapshot."""
-        stmt = select(Alert).where(Alert.id == alert_id)
+        """Fetch full alert detail including history, coverage, and outbox delivery status."""
         async with self._session_maker() as session:
-            res = await session.execute(stmt)
-            row = res.scalar_one_or_none()
+            row = (await session.execute(select(Alert).where(Alert.id == alert_id))).scalar_one_or_none()
+            if row is None:
+                return None
+            hist_rows = (
+                await session.execute(
+                    select(AlertHistory).where(AlertHistory.alert_id == alert_id).order_by(AlertHistory.created_at.asc(), AlertHistory.id.asc())
+                )
+            ).scalars().all()
+            job_rows = (
+                await session.execute(
+                    select(NotificationJob).where(NotificationJob.alert_id == alert_id).order_by(NotificationJob.id.asc())
+                )
+            ).scalars().all()
 
-        if row is None:
-            return None
-
+        rec = _row_to_record(row)
         return AlertDetail(
-            id=row.id,
-            structure_id=row.structure_id,
-            structure_name=row.structure_name,
-            timestamp=row.timestamp.timestamp(),
-            system_status=row.system_status,
-            localized_defect_node=row.localized_defect_node,
-            acknowledged=row.acknowledged,
-            created_at=_format_created_at(row.created_at),
+            **rec.__dict__,
             nodes=row.nodes_json,
+            affected_items=list(row.affected_items or []),
+            coverage_flags=dict(row.coverage_flags or {}),
+            evidence_from=_fmt_iso(row.evidence_from),
+            evidence_to=_fmt_iso(row.evidence_to),
+            event_id=row.event_id,
+            history=[
+                {
+                    "id": h.id,
+                    "actor": h.actor,
+                    "from_status": h.from_status,
+                    "to_status": h.to_status,
+                    "reason": h.reason,
+                    "note": h.note,
+                    "details": h.details,
+                    "created_at": _fmt_iso(h.created_at),
+                }
+                for h in hist_rows
+            ],
+            notification_jobs=[
+                {
+                    "id": j.id,
+                    "channel_type": j.channel_type,
+                    "recipient_address": j.recipient_address,
+                    "reason_tag": j.reason_tag,
+                    "status": j.status,
+                    "attempt_count": j.attempt_count,
+                    "sent_at": _fmt_iso(j.sent_at),
+                }
+                for j in job_rows
+            ],
         )
 
-    async def get_stats(self, structure_id: Optional[str] = None) -> List[AlertStats]:
-        """Return alert count breakdown (total, critical, warning, acknowledged) per structure."""
+    async def get_stats(self, structure_id: Optional[str] = None, alert_class: Optional[str] = "STRUCTURAL") -> List[AlertStats]:
+        """Return summary counts per structure (defaults to alert_class='STRUCTURAL' for legacy parity)."""
         stmt = select(
             Alert.structure_id,
             func.count(Alert.id).label("total"),
@@ -221,10 +340,11 @@ class AlertRepository:
 
         if structure_id:
             stmt = stmt.where(Alert.structure_id == structure_id)
+        if alert_class and alert_class.upper().strip() != "ALL":
+            stmt = stmt.where(Alert.alert_class == alert_class.upper().strip())
 
         async with self._session_maker() as session:
-            res = await session.execute(stmt)
-            rows = res.all()
+            rows = (await session.execute(stmt)).all()
 
         return [
             AlertStats(
