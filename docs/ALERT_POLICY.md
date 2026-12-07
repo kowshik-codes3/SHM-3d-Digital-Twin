@@ -115,3 +115,29 @@ Per-structure overrides are stored in configuration/rules with these system defa
 | `app/notifications/ssrf.py` | Line + Branch Coverage | **100.0%** |
 | `app/notifications/signing.py` | Line + Branch Coverage | **100.0%** |
 | All modules under `app/alerts/` and `app/notifications/` | Aggregate Statement Coverage | **$\ge 85.0\%$** |
+
+---
+
+## Amendment 4 (2026-12-07 — Pre-Registered Prior to Stage 7 Closeout Round 2 Runs)
+
+> **Governance Rule**: This amendment is committed to git **before** implementing Round 2 code updates or running Round 2 replays, crash tests, mutation tests, or soaks. All numeric parameters remain **unvalidated defaults, no field data**.
+
+1. **EWMA Drift-to-Alert Bridge & Boundary Persistence**:
+   - `SpectralTrackingDetector` exposes `ewma_tau` (defaulting to the 99th percentile of valid `healthy-val` EWMA scores with `span = 20`) and emits `details["drift_advisory"] = True` once `ewma_obs_count >= ewma_min_observations (10)` and `ewma_score >= ewma_tau`.
+   - `reset_on_recording_boundary` clears streaming signal/resampler buffers (`clear_persistence=False`) while preserving cross-recording persistence and EWMA state across scheduled recordings; `clear_persistence=True` is reserved for explicit resets.
+   - Healthy-month baseline target: measure `ADVISORY` alerts per recorded hour across `healthy-test-cold`, `healthy-test-warming`, and `healthy-test-warm` alongside `changed-val` and `changed-test` recall and delivered Mailpit Daily Digest emails.
+2. **Sustained Sensor-Unplug Persistence (`fault_persist_frames`)**:
+   - `QualityThresholdsConfig.fault_persist_frames = 3` *(unvalidated default, no field data)*. `DataQualityLayer` flags faulted/offline channels immediately on frame 1 (protecting structural detectors via `usable_mask -> LOW_CONFIDENCE`), while `StructureRuntime` waits until a bad channel set persists for `>= fault_persist_frames` consecutive frames before emitting a `MAINTENANCE (SENSOR_FAULT)` alert.
+   - Sustained unplug criterion (`> fault_persist_frames` frames with insufficient remaining channels): `>= 1` `MAINTENANCE` alert, `0` `STRUCTURAL` alerts, and all active structural detectors report `LOW_CONFIDENCE`.
+3. **Alert-Eligible Deduplication Metric**:
+   - Redefine `dedup_ratio = alert_eligible_events / incidents_created_or_reopened`, excluding `NORMAL`, `LOW_CONFIDENCE`, and `TRANSIENT_LOAD` transitions from the numerator and reporting the full stage-by-stage funnel table explicitly.
+4. **Real-Ingestion Dual-Limit Storm Soak (`J14 Round 2`)**:
+   - Duration: `600 s` real-time ingestion (`>= 4` live `StructureRuntime` pipelines pushing `Frame` objects through `DataQualityLayer -> Detectors -> RuntimeAlertBridge -> AlertService -> NotificationWorker`) with active alert volume exceeding BOTH `storm_limit_per_structure_hour (10/hr)` AND `storm_limit_per_org_hour (30/hr)`.
+   - Acceptance: `dead_jobs_total == 0`, `storm_grouped_count > 0`, `end_queue_depth == 0` after drain, effective ingestion rate `>= 90%` of nominal `frames/s`, plus explicit reporting of measured PID, steady-state `rss_mb` median/p10 & peak, and `private_mb` (`uss`) root-cause breakdown (no linear slope on a working-set sawtooth).
+5. **Extended Crash Recovery & Sweeper Delay Distribution (`J7a / J7b Round 2`)**:
+   - `J7a`: `N >= 200` (`240`) queued jobs with `OUTBOX_MAX_CONCURRENCY = 6` in flight, `>= 50` random kill rounds targeting both `claim-to-send` and `mid-send` (post-SMTP `DATA`, pre-DB commit) windows; `lost == 0` required, reporting the full per-job delivery-count histogram.
+   - `J7b`: `N >= 20` committed `Event` crash injections at random sub-interval offsets against a live periodic sweeper loop (`sweeper_interval_seconds = 1.0` in test); report `(alert.created_at - event.started_at)` distribution (`min`, `p50`, `p95`, `max`) vs configured interval with `recovered == N` and `idempotent_rerun == 0`.
+6. **Demo Isolation, Negative Controls, Mutation & Coverage Gates**:
+   - Alerts with `source_mode = 'demo'` are hidden by default from list/stats queries when `DEMO_MODE == False` (`include_demo=False` default), leaving all `567` migrated golden rows (`source_mode='live'`) unaffected.
+   - Explicit negative controls must fail when each guard (`CRITICAL` first-notification bypass, `suppress_structural` opt-in, non-live external channel block, `cooldown_seconds`, escalation) is disabled.
+   - Targets: `worker.py >= 88%`, `service.py >= 92%`, `secrets.py` & `email_smtp.py` error branches covered, and systematic AST mutation testing executed across `state_machine.py`, `ssrf.py`, `signing.py`, `service.py`, and `worker.py` with survivors addressed by new tests.
