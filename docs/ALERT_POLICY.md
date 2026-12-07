@@ -141,3 +141,33 @@ Per-structure overrides are stored in configuration/rules with these system defa
    - Alerts with `source_mode = 'demo'` are hidden by default from list/stats queries when `DEMO_MODE == False` (`include_demo=False` default), leaving all `567` migrated golden rows (`source_mode='live'`) unaffected.
    - Explicit negative controls must fail when each guard (`CRITICAL` first-notification bypass, `suppress_structural` opt-in, non-live external channel block, `cooldown_seconds`, escalation) is disabled.
    - Targets: `worker.py >= 88%`, `service.py >= 92%`, `secrets.py` & `email_smtp.py` error branches covered, and systematic AST mutation testing executed across `state_machine.py`, `ssrf.py`, `signing.py`, `service.py`, and `worker.py` with survivors addressed by new tests.
+
+---
+
+## Amendment 5 (2026-12-07 — Pre-Registered Prior to Stage 7 Closeout Round 3 Code & Runs)
+
+> **Governance Rule**: Committed to git **before** any Round 3 code changes, tests, replays, crash runs, mutation runs, or 1-hour soak benchmarks execute. All quantitative defaults remain **unvalidated defaults, no field data**.
+
+1. **Advisory Metric Definition & Temperature Stratification**:
+   - **Advisory transition events**: state-change edges (`cur_drift != prev_drift`, `cur_drift=True`) emitted to `AlertService` / Daily Digest.
+   - **Per-recording advisory rate (`DRIFTING` share)**: fraction `N_drifting_valid_recordings / N_valid_recordings` where `drift_advisory == True`, reported per healthy (`healthy-test-cold/warming/warm`) and changed (`changed-val/test`) split and stratified by calibrated temperature bin.
+   - Reconcile Round 3 (`129/129`, `tau_ewma = 6.6294 / 7.0825`) against runtime `SpectralTrackingDetector` (`ewma_tau = 5.6938`) strictly via code formulas, extraction filters, and channel order.
+2. **Configurable Boundary Persistence Reset (`clear_persistence_on_recording_boundary`)**:
+   - `IngestionSourceConfig.clear_persistence_on_recording_boundary: bool = True` *(default preserves original Stage 4 boundary behavior clearing both buffers and `consecutive_alerts` / `ewma_score`)*. Setting `false` *(as in `configs/kw51.yaml` for scheduled 5-min windows)* preserves cross-recording persistence & EWMA while resetting streaming sample buffers.
+   - Original Stage 4 boundary test stays unedited (`default=True`); a new Stage 7 test verifies `clear_persistence_on_recording_boundary=False`; both modes are compared on the canonical `0/91` hold-out and `changed-val`.
+3. **Honest Wording in Scheduled Mode & Transient Warnings**:
+   - Unconfirmed `WARNING` exceedances (`consecutive_alerts < persistence_k`) **MUST NEVER** contain the word `"confirmed"` in notifications or summaries.
+   - In `scheduled_recordings` mode, confirmation lines report recording counts and the observed typical hours between recordings (not `cadence_seconds * count / 60` wall minutes).
+   - `evidence_from` and `evidence_to` MUST be populated (window start to end UTC) and notification summaries must describe concrete detector state/metrics.
+4. **Replay Source-Mode Enforced Isolation**:
+   - `ReplaySource` and `DatabaseReplaySource` stamp `historical_replay=True` and `source_mode="replay"` unconditionally; runtime initialization/processing enforces `source_mode="replay"` regardless of `config.ingestion.type`. Verified by a negative-control test.
+5. **Dual-Limit Soak Reporting & 1-Hour (`3600 s`) Endurance Run**:
+   - Distinguish the `600 s` run from a full **`3600 s` (1-hour)** soak; verify PyTorch model residency and per-detector output counts (`waveform_ae` + `spectral_tracking`), and run a SQL completeness audit confirming every opened `STRUCTURAL CRITICAL` incident (`100%`) received a first external notification job.
+6. **Crash Redelivery Cap & Duplicate Headers**:
+   - Enforce `max_attempts` / redelivery cap before claiming and inside `reclaim_stale_sending` (exhausted jobs transition cleanly to `DEAD`).
+   - Both `SMTPEmailChannel` and `SignedWebhookChannel` always emit `X-SHM-Delivery-Id` (`str(job_id)`), and mark redeliveries (`attempt_count > 1`) with `X-SHM-Possible-Duplicate: true` (plus `[POSSIBLE DUPLICATE]` email subject prefix and `"possible_duplicate": true` webhook JSON field).
+7. **Mutation Re-Audit, Sensor-Fault Breakdown, UI Panel Fix & Coverage Marker**:
+   - Re-evaluate all Round 2 mutation survivors (`worker.py: 222, 229, 233, 248`; `service.py: 130, 252`), killing every non-equivalent mutant and accounting for equivalent/DB-constraint cases with exact counts.
+   - Break down the `158` `SENSOR_FAULT` transitions and `10` `MAINTENANCE` incidents by cause and channel, confirming `TRANSIENT_LOAD` never pages maintenance.
+   - Fix `AlertDetailModal.jsx` array filtering (`affected_items` no longer renders as a `mse=— | ratio=—` node card) and capture live UI screenshots under `DEMO_MODE=false`.
+   - Register `@pytest.mark.timing_sensitive` in `pytest.ini` so `--cov` runs deterministically without instrumentation timing false-failures.
