@@ -162,6 +162,30 @@ export default function AlertsInbox({
           )}
 
           <button
+            onClick={async () => {
+              setBulkMessage(null);
+              try {
+                const res = await fetch(`${API_BASE_URL}/api/v1/demo/reset`, { method: 'POST' });
+                const data = await res.json();
+                if (res.ok) {
+                  setBulkMessage({ type: 'ok', text: `Demo reset: cleared ${data.demo_alerts_cleared || 0} demo alerts.` });
+                  await fetchFilteredAlerts();
+                  onRefresh?.();
+                } else {
+                  setBulkMessage({ type: 'error', text: data.detail || 'Demo reset failed' });
+                }
+              } catch (err) {
+                setBulkMessage({ type: 'error', text: err.message });
+              }
+            }}
+            className="btn-ghost-cyan text-xs"
+            title="Safely resolve & archive source_mode=demo alerts without affecting live/migrated alerts"
+          >
+            <span className="material-symbols-outlined text-[16px]">restart_alt</span>
+            <span>Reset Demo</span>
+          </button>
+
+          <button
             onClick={() => {
               fetchFilteredAlerts();
               onRefresh?.();

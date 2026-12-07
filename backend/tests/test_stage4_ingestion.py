@@ -163,7 +163,7 @@ def test_j9_scheduled_recording_boundary_resets_buffers_and_persistence():
     assert len(s1.ring_buffer) == 100
     assert len(wf.buffer) > 0
 
-    # End Recording 1 -> state and persistence MUST reset cleanly
+    # End Recording 1 -> sample ring buffers MUST reset, while cross-recording K-persistence & EWMA persist (clear_persistence=False)
     rt.push_ingestion_item(
         LifecycleEvent(
             event_type=EventType.RECORDING_END,
@@ -174,6 +174,10 @@ def test_j9_scheduled_recording_boundary_resets_buffers_and_persistence():
     )
     assert len(s1.ring_buffer) == 0
     assert len(wf.buffer) == 0
+    assert s1.consecutive_alerts == 2
+    assert s1.ewma_score == 42.0
+    # Explicit full reset clears persistence & EWMA too
+    s1.reset_state(clear_persistence=True)
     assert s1.consecutive_alerts == 0
     assert s1.ewma_score is None
     assert rt.recordings_completed == 1

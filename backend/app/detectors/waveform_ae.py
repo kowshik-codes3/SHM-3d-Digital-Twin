@@ -170,14 +170,22 @@ class WaveformAEDetector(BaseDetector):
         th_map: Dict[str, ChannelThreshold] = {}
         for idx, ch_name in enumerate(self.target_channel_names):
             pct_val = float(np.percentile(mse_matrix[:, idx], (1.0 - target_far) * 100.0))
+            mu_val = float(np.mean(mse_matrix[:, idx]))
+            sig_val = max(float(np.std(mse_matrix[:, idx])), 1e-6)
             th_map[ch_name] = ChannelThreshold(
-                channel_name=ch_name,
+                name=ch_name,
+                mu=mu_val,
+                sigma=sig_val,
                 tau=pct_val,
-                tau_warning=pct_val * 0.75,
-                lambda_baseline=float(np.mean(mse_matrix[:, idx])),
+                warn=pct_val * 0.75,
+                k=3.0,
             )
 
-        self.threshold_config = ThresholdConfig(channels=th_map)
+        self.threshold_config = ThresholdConfig(
+            calibration_timestamp=time.time(),
+            k_multiplier=3.0,
+            channels=th_map,
+        )
         self.tau = float(np.mean([ct.tau for ct in th_map.values()]))
         self.state_machine = AnomalyStateMachine(
             config=self.threshold_config,
@@ -422,7 +430,7 @@ class WaveformAEDetector(BaseDetector):
             joblib.dump(self.scaler, p / "scaler.joblib")
         if self.threshold_config is not None:
             with open(p / "threshold_config.json", "w", encoding="utf-8") as f:
-                json.dump(self.threshold_config.to_dict(), f, indent=2)
+                json.dump(self.threshold_config.to_json(), f, indent=2)
         with open(p / "metadata.json", "w", encoding="utf-8") as f:
             json.dump(self.metadata(), f, indent=2)
 
@@ -442,7 +450,7 @@ class WaveformAEDetector(BaseDetector):
         if thresh_file.is_file():
             with open(thresh_file, "r", encoding="utf-8") as f:
                 th_data = json.load(f)
-            self.threshold_config = ThresholdConfig.from_dict(th_data)
+            self.threshold_config = ThresholdConfig.from_json(th_data)
             self.tau = float(np.mean([ct.tau for ct in self.threshold_config.channels.values()]))
             self.state_machine = AnomalyStateMachine(
                 config=self.threshold_config,

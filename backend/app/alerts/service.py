@@ -96,6 +96,25 @@ def _classify_event(ev: AlertCandidateEvent) -> Optional[Tuple[str, Optional[str
     raise ValueError(f"Unsupported detector_state for alert classification: '{ev.detector_state}'")
 
 
+def _is_first_structural_critical_bypass(alert_class: str, severity: str) -> bool:
+    """Guard: first notification of a new STRUCTURAL CRITICAL alert bypasses cooldown & storm limits."""
+    return alert_class == AlertClass.STRUCTURAL.value and severity == AlertSeverity.CRITICAL.value
+
+
+def _is_cooldown_active(last_notified_at: Optional[datetime.datetime], cooldown_seconds: int, ts: datetime.datetime) -> bool:
+    """Guard: suppress routine duplicate notifications while within configured cooldown window."""
+    if last_notified_at is None or cooldown_seconds <= 0:
+        return False
+    last_n = _ensure_utc(last_notified_at)
+    assert last_n is not None
+    return (ts - last_n).total_seconds() < int(cooldown_seconds)
+
+
+def _should_escalate_severity(current_severity: str, incoming_severity: str) -> bool:
+    """Guard: permit incident escalation only strictly upward (e.g. WARNING -> CRITICAL)."""
+    return severity_rank(incoming_severity) > severity_rank(current_severity)
+
+
 def _in_maintenance_window(win: MaintenanceWindow, ts: datetime.datetime, alert_class: str) -> bool:
     """Evaluate boundary rules and class opt-in for a maintenance window."""
     start = _ensure_utc(win.start_time)
@@ -447,7 +466,7 @@ class AlertService:
             alert.coverage_flags = merged_cov
 
         # Check escalation ONLY upward: WARNING -> CRITICAL
-        escalated = severity_rank(incoming_severity) > severity_rank(alert.severity)
+        escalated = _should_escalate_severity(alert.severity, incoming_severity)
         if escalated:
             old_sev = alert.severity
             alert.severity = incoming_severity
@@ -639,7 +658,7 @@ class AlertService:
         )
 
         if lifecycle_status == "OPEN":
-            is_first_crit = alert_class == AlertClass.STRUCTURAL.value and severity == AlertSeverity.CRITICAL.value
+            is_first_crit = _is_first_structural_critical_bypass(alert_class, severity)
             await self._enqueue_notifications(
                 session,
                 alert=alert,
@@ -737,10 +756,8 @@ class AlertService:
             return jobs_created
 
         # Check cooldown unless bypassed (first STRUCTURAL CRITICAL or escalation)
-        if not bypass_cooldown and not is_first_structural_critical and alert.last_notified_at is not None:
-            last_n = _ensure_utc(alert.last_notified_at)
-            assert last_n is not None
-            if (ts - last_n).total_seconds() < int(self.policy["cooldown_seconds"]):
+        if not bypass_cooldown and not is_first_structural_critical:
+            if _is_cooldown_active(alert.last_notified_at, int(self.policy["cooldown_seconds"]), ts):
                 return jobs_created
 
         # Check Storm Control limits (never block first notification of a new STRUCTURAL CRITICAL incident!)

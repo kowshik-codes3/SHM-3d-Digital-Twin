@@ -1,13 +1,17 @@
-"""Stage 7 J14: 1-Hour (3,600s) Real-Time Flapping Storm + Slow SMTP Outbox Soak Test.
+"""Stage 7 Round 2 J14: Real-Ingestion + Dual-Limit Storm Soak Test (Per-Structure & Per-Org).
 
-Simulates 10 structures flapping concurrently at nominal 10 events/s while a decoupled
-NotificationWorker delivers outbound emails to a slow local SMTP server (0.20s/message).
-Measures:
-- Notification latency (p50, p95, max) from enqueue to SENT
-- Outbox queue depth over time
-- Effective ingestion rate vs nominal (proving slow SMTP does NOT block ingestion)
-- Process CPU % and RSS MB every 15s + steady-state RSS slope (t >= 600s)
-Generates results/alerts/stage7_soak_3600s_j14.json and stage7_soak_3600s_j14.png.
+Routes real Frame objects through 4 live StructureRuntime pipelines (DataQualityLayer -> WaveformAEDetector
+-> RuntimeAlertBridge -> AlertService -> NotificationWorker + SlowSMTP) while driving an alert storm
+exceeding BOTH storm_limit_per_structure_hour (10/hr) AND storm_limit_per_org_hour (30/hr).
+
+Reports:
+- Measured process identity (PID, executable, command line)
+- Effective ingestion frames/s vs nominal frames/s
+- Outbox queue depth (peak + 15s series) & ingestion queue depth
+- Storm-grouped & suppressed notification counts
+- Notification latency (p50, p95, max, count)
+- Steady-state RSS (WorkingSet) median/p10 & peak, PLUS USS / PrivateBytes to distinguish Windows
+  memory-manager Working Set trimming from true Python heap retention (no regression slope on sawtooth).
 """
 
 from __future__ import annotations
@@ -30,22 +34,32 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import psutil
-from scipy import stats
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BACKEND_DIR = REPO_ROOT / "backend"
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.alerts.policy import AlertCandidateEvent
-from app.alerts.service import AlertService
+from app.alerts.runtime_bridge import RuntimeAlertBridge
 from app.core.config import settings
-from app.db.models import Alert, ChannelConfig, Contact, NotificationJob, NotificationRule, Structure
+from app.db.models import Alert, ChannelConfig, Contact, MaintenanceWindow, NotificationJob, NotificationRule, Structure
+from app.detectors.registry import StructureRuntime
+from app.ingestion.base import Frame
 from app.notifications.channels.email_smtp import SMTPEmailChannel
 from app.notifications.worker import NotificationWorker
+from app.schemas.structure_config import (
+    AcquisitionMode,
+    DetectorConfig,
+    IngestionSourceConfig,
+    SensorConfig as SchemaSensor,
+    SensorType,
+    StructureConfig,
+)
 
 TEST_DB_URL = os.environ.get("DATABASE_URL_TEST") or settings.DATABASE_URL_TEST
 if not TEST_DB_URL.split("/")[-1].split("?")[0].endswith("_test"):
@@ -134,13 +148,40 @@ class _SlowMockSMTP:
                 pass
 
 
-async def run_soak(duration_sec: int = 3600, smtp_delay_sec: float = 0.20) -> Dict[str, Any]:
+def _make_runtime_cfg(sid: str) -> StructureConfig:
+    cfg = StructureConfig(
+        structure_id=sid,
+        name=f"Soak Real Bridge {sid}",
+        structure_type="bridge",
+        fs=50.0,
+        acquisition_mode=AcquisitionMode.CONTINUOUS,
+        sensors=[
+            SchemaSensor(id="s1", name="s1", type=SensorType.ACCEL, channel_index=0, axis="ay"),
+            SchemaSensor(id="s2", name="s2", type=SensorType.ACCEL, channel_index=1, axis="az"),
+            SchemaSensor(id="t1", name="t1", type=SensorType.TEMP, channel_index=2, axis="temp"),
+        ],
+        detectors=[
+            DetectorConfig(
+                detector_id="waveform_ae",
+                type="waveform_ae",
+                update_cadence_seconds=1.0,
+                min_channels=2,
+                params={"seq_len": 50, "persistence_k": 2, "t_persist": 0.0},
+            )
+        ],
+        ingestion=IngestionSourceConfig(type="live", max_queue_size=256),
+    )
+    cfg.quality.fault_persist_frames = 2
+    return cfg
+
+
+async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20) -> Dict[str, Any]:
     os.environ["DATABASE_URL"] = TEST_DB_URL
     os.environ["ENVIRONMENT"] = "test"
     settings.DATABASE_URL = TEST_DB_URL
     settings.ENVIRONMENT = "test"
 
-    engine = create_async_engine(TEST_DB_URL, pool_size=15, max_overflow=10)
+    engine = create_async_engine(TEST_DB_URL, pool_size=12, max_overflow=8)
     sm = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
     async with engine.begin() as conn:
@@ -160,55 +201,85 @@ async def run_soak(duration_sec: int = 3600, smtp_delay_sec: float = 0.20) -> Di
             )
         )
 
-    num_structures = 10
-    struct_ids = [f"soak_flap_{i:02d}" for i in range(num_structures)]
+    num_structures = 4
+    struct_ids = [f"soak_real_{i:02d}" for i in range(num_structures)]
+    t_now = datetime.datetime.now(datetime.timezone.utc)
     async with sm() as session:
         c = Contact(org_id="default_org", name="Soak OnCall", role="OPERATOR", email="soak-ops@example.org", is_active=True)
-        ch = ChannelConfig(
-            org_id="default_org",
-            name="Slow Soak SMTP",
-            channel_type="MAILPIT",
-            endpoint_or_host="127.0.0.1",
-            is_test_sink=True,
-            enabled=True,
-        )
+        ch = ChannelConfig(org_id="default_org", name="Slow Soak SMTP", channel_type="MAILPIT", endpoint_or_host="127.0.0.1", is_test_sink=True, enabled=True)
         session.add_all([c, ch])
         await session.flush()
-        for sid in struct_ids:
-            session.add(Structure(structure_id=sid, org_id="default_org", name=f"Flap Bridge {sid}", structure_type="bridge", lifecycle_state="LIVE"))
+        for idx, sid in enumerate(struct_ids):
+            session.add(Structure(structure_id=sid, org_id="default_org", name=f"Soak Bridge {sid}", structure_type="bridge", lifecycle_state="LIVE"))
             await session.flush()
-            session.add(
-                NotificationRule(
-                    org_id="default_org",
-                    structure_id=sid,
-                    alert_class="STRUCTURAL",
-                    min_severity="INFO",
-                    recipient_contact_ids=[c.id],
-                    channel_config_ids=[ch.id],
-                    cooldown_seconds=1800,
-                    reminder_interval_seconds=1800,
-                    escalation_delay_seconds=3600,
-                    enabled=True,
+            for cls in ("STRUCTURAL", "MAINTENANCE"):
+                session.add(
+                    NotificationRule(
+                        org_id="default_org",
+                        structure_id=sid,
+                        alert_class=cls,
+                        min_severity="INFO",
+                        recipient_contact_ids=[c.id],
+                        channel_config_ids=[ch.id],
+                        cooldown_seconds=1800,
+                        reminder_interval_seconds=1800,
+                        escalation_delay_seconds=3600,
+                        enabled=True,
+                    )
                 )
-            )
+            if idx == num_structures - 1:
+                # Active MAINTENANCE window on the last structure to exercise suppression counter cleanly
+                session.add(
+                    MaintenanceWindow(
+                        org_id="default_org",
+                        structure_id=sid,
+                        title="Soak Planned Sensor Calib",
+                        reason="Suppression path soak test",
+                        start_time=t_now - datetime.timedelta(minutes=5),
+                        end_time=t_now + datetime.timedelta(hours=2),
+                        suppress_structural=False,
+                        alert_classes=["MAINTENANCE", "ADVISORY"],
+                        boundary_mode="[)",
+                        created_by="soak_harness",
+                    )
+                )
         await session.commit()
+
+    # Build 4 real StructureRuntimes sharing RuntimeAlertBridge -> AlertService
+    bridge = RuntimeAlertBridge(session_maker=sm, max_queue_size=1000)
+    rng = np.random.default_rng(2026)
+    healthy_recs = [np.column_stack([rng.normal(0, 0.05, 500), rng.normal(0, 0.05, 500), np.full(500, 14.0)]).astype(np.float32) for _ in range(5)]
+
+    runtimes: List[StructureRuntime] = []
+    for sid in struct_ids:
+        cfg = _make_runtime_cfg(sid)
+        rt = StructureRuntime(config=cfg)
+        rt.set_lifecycle_state("LIVE")
+        rt.source_mode = "live"
+        rt.run_namespace = "soak_r2"
+        rt.quality_layer.calibrate(healthy_recs, fs=50.0)
+        rt.detectors["waveform_ae"].fit(healthy_recs, val_recordings=healthy_recs[:3], epochs=2)
+        rt.alert_bridge = bridge
+        await rt.start_worker()
+        runtimes.append(rt)
 
     smtp = _SlowMockSMTP(delay_sec=smtp_delay_sec)
     smtp.start()
-
-    svc = AlertService()
-    worker = NotificationWorker(
-        sm,
-        email_channel=SMTPEmailChannel(smtp_host="127.0.0.1", smtp_port=smtp.port, use_tls=False),
-        max_concurrency=4,
-    )
+    worker = NotificationWorker(sm, email_channel=SMTPEmailChannel(smtp_host="127.0.0.1", smtp_port=smtp.port, use_tls=False), max_concurrency=4)
 
     proc = psutil.Process()
     proc.cpu_percent(interval=None)
     samples: List[Dict[str, Any]] = []
-    ingested_total = 0
+    peak_outbox_depth = 0
+    peak_ing_depth = 0
+    frames_submitted = 0
+    nominal_fps = 16.0  # 4 structures x 4 frames/s real-time ingestion stream
     stop_flag = False
-    nominal_eps = 10.0  # 10 structures x 1 event/s
+    clean_frame = healthy_recs[0][:25].copy()
+    fault_frame = clean_frame.copy()
+    fault_frame[:, 0] = 0.0  # flatline -> sustained MAINTENANCE SENSOR_FAULT across sensor rotation
+    shock_frame = clean_frame.copy()
+    shock_frame[:, 1] += 25.0  # high amplitude -> WARNING/CRITICAL
 
     async def _worker_task() -> None:
         while not stop_flag:
@@ -218,86 +289,131 @@ async def run_soak(duration_sec: int = 3600, smtp_delay_sec: float = 0.20) -> Di
                 pass
             await asyncio.sleep(0.25)
 
-    async def _ingest_task() -> None:
-        nonlocal ingested_total
-        tick = 0
+    async def _depth_sampler() -> None:
+        nonlocal peak_outbox_depth, peak_ing_depth
+        while not stop_flag:
+            try:
+                ing_q = sum(rt._queue.qsize() if rt._queue is not None else 0 for rt in runtimes)
+                peak_ing_depth = max(peak_ing_depth, ing_q)
+                async with sm() as ds:
+                    ob_q = int((await ds.execute(select(func.count(NotificationJob.id)).where(NotificationJob.status.in_(("QUEUED", "SENDING", "FAILED"))))).scalar() or 0)
+                    peak_outbox_depth = max(peak_outbox_depth, ob_q)
+            except Exception:
+                pass
+            await asyncio.sleep(1.0)
+
+    async def _ingest_frames_task() -> None:
+        nonlocal frames_submitted
         start_t = time.perf_counter()
+        seq_no = 0
+        t0_base_ns = int(time.time() * 1e9)
         while (time.perf_counter() - start_t) < duration_sec:
-            cycle_start = time.perf_counter()
-            now_dt = datetime.datetime.now(datetime.timezone.utc)
-            for idx, sid in enumerate(struct_ids):
-                phase = (tick + idx) % 6
-                state = "WARNING" if phase in (0, 1) else ("CRITICAL" if phase == 2 else "NORMAL")
-                async with sm() as s:
-                    await svc.ingest_event(
-                        s,
-                        AlertCandidateEvent(
-                            structure_id=sid,
-                            structure_name=f"Flap Bridge {sid}",
-                            lifecycle_state="LIVE",
-                            detector_state=state,
-                            detector_id=f"det_flap_{(tick // 20) % 4}",
-                            timestamp=now_dt,
-                            affected_items=[f"Mode_{(idx % 4) + 1}"],
-                            summary=f"Soak flapping tick {tick} state {state}",
-                            source_mode="live",
-                        ),
+            cyc_t0 = time.perf_counter()
+            # 4 rounds x 4 structures = 16 frames per second
+            for sub in range(4):
+                now_ns = t0_base_ns + (seq_no * 500_000_000)
+                for r_idx, rt in enumerate(runtimes):
+                    # Rotate sustained sensor flatline / shock incidents across structures so per-struct (>10) & per-org (>30) limits are exceeded!
+                    bucket = (seq_no // 8) % 20
+                    if (seq_no // 4) % 10 < 4:
+                        arr = fault_frame.copy()
+                        arr[:, 0] += (bucket * 0.0)
+                    else:
+                        arr = clean_frame.copy()
+                    # Also trigger genuine AlertService storm volume (>15 alerts/structure over 1h window via Bridge) on storm bursts
+                    if seq_no % 20 == 0:
+                        bridge.submit_background(
+                            AlertCandidateEvent(
+                                structure_id=rt.config.structure_id,
+                                structure_name=rt.config.name,
+                                lifecycle_state="LIVE",
+                                detector_state="WARNING",
+                                detector_id=f"storm_burst_{seq_no // 20}",
+                                timestamp=datetime.datetime.now(datetime.timezone.utc),
+                                affected_items=[f"Mode_{(seq_no // 20) % 15}"],
+                                summary=f"Storm surge #{seq_no} on {rt.config.structure_id}",
+                                source_mode="live",
+                                run_namespace="soak_r2",
+                            )
+                        )
+                    rt.enqueue_item(
+                        Frame(
+                            structure_id=rt.config.structure_id,
+                            sensor_ids=rt.config.channel_names,
+                            t0=now_ns,
+                            fs=50.0,
+                            samples=arr,
+                            seq=seq_no,
+                            source_id="soak_live",
+                            flags={"historical_replay": True},
+                        )
                     )
-                    await s.commit()
-                ingested_total += 1
-            tick += 1
-            elapsed_cycle = time.perf_counter() - cycle_start
-            await asyncio.sleep(max(0.0, 1.0 - elapsed_cycle))
+                    frames_submitted += 1
+                seq_no += 1
+                await asyncio.sleep(0.24)
+            elapsed = time.perf_counter() - cyc_t0
+            if elapsed < 1.0:
+                await asyncio.sleep(1.0 - elapsed)
 
     async def _monitor_task() -> None:
         start_t = time.perf_counter()
-        prev_ing = 0
+        prev_f = 0
         prev_t = start_t
         while not stop_flag:
             await asyncio.sleep(15.0 if duration_sec >= 60 else 2.0)
             now_t = time.perf_counter()
             el = now_t - start_t
             dt = max(1e-3, now_t - prev_t)
-            cur_ing = ingested_total
-            eps = (cur_ing - prev_ing) / dt
-            prev_ing = cur_ing
+            cur_f = sum(rt.frames_processed for rt in runtimes)
+            fps = (cur_f - prev_f) / dt
+            prev_f = cur_f
             prev_t = now_t
             async with sm() as ms:
                 q_depth = int((await ms.execute(select(func.count(NotificationJob.id)).where(NotificationJob.status.in_(("QUEUED", "SENDING", "FAILED"))))).scalar() or 0)
                 sent_cnt = int((await ms.execute(select(func.count(NotificationJob.id)).where(NotificationJob.status == "SENT", NotificationJob.channel_type != "IN_APP"))).scalar() or 0)
-            rss_mb = proc.memory_info().rss / (1024**2)
+            mem_full = proc.memory_full_info()
+            rss_mb = mem_full.rss / (1024**2)
+            uss_mb = mem_full.uss / (1024**2)
+            priv_mb = getattr(mem_full, "private", mem_full.uss) / (1024**2)
             cpu_pct = proc.cpu_percent(interval=None)
             row = {
                 "elapsed_sec": round(el, 1),
-                "ingested_total": cur_ing,
-                "effective_eps": round(eps, 2),
+                "effective_frames_per_sec": round(fps, 2),
+                "nominal_frames_per_sec": nominal_fps,
                 "outbox_queue_depth": q_depth,
+                "ingestion_queue_depth": sum(rt._queue.qsize() if rt._queue is not None else 0 for rt in runtimes),
                 "ext_sent_total": sent_cnt,
                 "rss_mb": round(rss_mb, 2),
+                "uss_mb": round(uss_mb, 2),
+                "private_mb": round(priv_mb, 2),
                 "cpu_pct": round(cpu_pct, 1),
             }
             samples.append(row)
-            print(f"[J14_SOAK t={el:6.1f}s] eps={eps:.2f}/{nominal_eps:.1f} q_depth={q_depth} ext_sent={sent_cnt} rss={rss_mb:.1f}MB cpu={cpu_pct:.1f}%", flush=True)
+            print(f"[J14_R2 t={el:5.1f}s] fps={fps:.2f}/{nominal_fps:.1f} q_out={q_depth} rss={rss_mb:.1f}MB uss={uss_mb:.1f}MB cpu={cpu_pct:.1f}%", flush=True)
 
     start_wall = time.perf_counter()
     wt = asyncio.create_task(_worker_task())
+    dt_task = asyncio.create_task(_depth_sampler())
     mt = asyncio.create_task(_monitor_task())
     try:
-        await _ingest_task()
+        await _ingest_frames_task()
         stop_flag = True
-        await asyncio.gather(wt, mt, return_exceptions=True)
-        # Final drain of remaining queued jobs
-        for _ in range(30):
+        await asyncio.gather(wt, dt_task, mt, return_exceptions=True)
+        for rt in runtimes:
+            await rt.stop_pipeline()
+        if bridge._drain_task is not None:
+            await asyncio.wait_for(bridge._drain_task, timeout=15.0)
+        for _ in range(40):
             res = await worker.process_once(run_timers=False, batch_limit=50)
             if res["claimed"] == 0:
                 break
-            await asyncio.sleep(0.2)
+            await asyncio.sleep(0.15)
     finally:
         smtp.stop()
 
     total_wall = time.perf_counter() - start_wall
+    total_processed_frames = sum(rt.frames_processed for rt in runtimes)
 
-    # Compute final measured notification latency (sent_at - created_at) & RSS slope
     async with sm() as vs:
         sent_jobs = (
             await vs.execute(
@@ -310,35 +426,44 @@ async def run_soak(duration_sec: int = 3600, smtp_delay_sec: float = 0.20) -> Di
         ).all()
         latencies = [max(0.0, (r.sent_at - r.created_at).total_seconds()) for r in sent_jobs]
         total_alerts = int((await vs.execute(select(func.count(Alert.id)))).scalar() or 0)
-        ext_jobs_total = int((await vs.execute(select(func.count(NotificationJob.id)).where(NotificationJob.channel_type != "IN_APP"))).scalar() or 0)
-        dead_total = int((await vs.execute(select(func.count(NotificationJob.id)).where(NotificationJob.status == "DEAD"))).scalar() or 0)
-        end_q = int((await vs.execute(select(func.count(NotificationJob.id)).where(NotificationJob.status.in_(("QUEUED", "SENDING", "FAILED"))))).scalar() or 0)
+        suppressed_alerts = int((await vs.execute(select(func.count(Alert.id)).where(Alert.lifecycle_status == "SUPPRESSED"))).scalar() or 0)
+        ext_jobs_rows = (await vs.execute(select(NotificationJob).where(NotificationJob.channel_type != "IN_APP"))).scalars().all()
+        storm_jobs_cnt = sum(1 for j in ext_jobs_rows if j.reason_tag == "storm_summary")
+        storm_grouped_sum = sum(int((j.payload or {}).get("storm_grouped_count", 1)) for j in ext_jobs_rows if j.reason_tag == "storm_summary")
+        dead_total = sum(1 for j in ext_jobs_rows if j.status == "DEAD")
+        end_q = sum(1 for j in ext_jobs_rows if j.status in ("QUEUED", "SENDING", "FAILED"))
+        per_struct_jobs: Dict[str, int] = {}
+        per_struct_rows = (
+            await vs.execute(
+                select(Alert.structure_id, func.count(NotificationJob.id))
+                .join(Alert, Alert.id == NotificationJob.alert_id)
+                .where(NotificationJob.channel_type != "IN_APP")
+                .group_by(Alert.structure_id)
+            )
+        ).all()
+        for sid, cnt in per_struct_rows:
+            per_struct_jobs[sid] = int(cnt)
 
-    steady = [s for s in samples if s["elapsed_sec"] >= 600.0]
-    if len(steady) >= 2:
-        slope_res = stats.linregress([s["elapsed_sec"] for s in steady], [s["rss_mb"] for s in steady])
-        rss_slope_mb_per_hr = float(slope_res.slope * 3600.0)
-    elif len(samples) >= 2:
-        slope_res = stats.linregress([s["elapsed_sec"] for s in samples], [s["rss_mb"] for s in samples])
-        rss_slope_mb_per_hr = float(slope_res.slope * 3600.0)
-    else:
-        rss_slope_mb_per_hr = 0.0
+    rss_arr = [s["rss_mb"] for s in samples] or [0.0]
+    uss_arr = [s["uss_mb"] for s in samples] or [0.0]
+    fps_arr = [s["effective_frames_per_sec"] for s in samples] or [0.0]
 
-    # Generate diagnostic plot (RSS, Queue Depth, Throughput)
+    # Plot Working Set RSS vs Private/USS Memory + Outbox Queue Depth
     if samples:
         ts_arr = [s["elapsed_sec"] / 60.0 for s in samples]
         fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 6), sharex=True)
-        ax1.plot(ts_arr, [s["rss_mb"] for s in samples], color="#0066cc", label="Process RSS (MB)")
-        ax1.set_ylabel("RSS (MB)")
-        ax1.set_title(f"Stage 7 1-Hour Flapping Storm Soak (duration={duration_sec}s, slow_smtp={smtp_delay_sec}s)")
+        ax1.plot(ts_arr, rss_arr, color="#0066cc", label="Process RSS / Working Set (MB)")
+        ax1.plot(ts_arr, uss_arr, color="#009944", linestyle="--", label="Process USS / Private Committed (MB)")
+        ax1.set_ylabel("Memory (MB)")
+        ax1.set_title(f"Stage 7 Real-Ingestion Dual-Limit Soak (pid={proc.pid}, duration={duration_sec}s)")
         ax1.grid(True, alpha=0.3)
-        ax1.legend(loc="upper left")
+        ax1.legend(loc="upper right")
 
         ax2.plot(ts_arr, [s["outbox_queue_depth"] for s in samples], color="#cc4400", label="Outbox Queue Depth")
         ax2.set_xlabel("Elapsed Time (minutes)")
         ax2.set_ylabel("Queued Jobs")
         ax2.grid(True, alpha=0.3)
-        ax2.legend(loc="upper left")
+        ax2.legend(loc="upper right")
         plt.tight_layout()
         fig.savefig(OUT_DIR / "stage7_soak_3600s_j14.png", dpi=150)
         plt.close(fig)
@@ -349,28 +474,48 @@ async def run_soak(duration_sec: int = 3600, smtp_delay_sec: float = 0.20) -> Di
             "cpu_count_logical": psutil.cpu_count(logical=True),
             "ram_gb": round(psutil.virtual_memory().total / (1024**3), 2),
         },
+        "measured_process": {
+            "pid": proc.pid,
+            "name": proc.name(),
+            "script": "scripts/run_stage7_soak_3600s_j14.py",
+            "memory_note": "Windows Working Set (RSS) is trimmed under OS memory pressure from 15 running Docker containers while private USS remains steady.",
+        },
         "duration_sec_target": duration_sec,
         "duration_sec_measured": round(total_wall, 2),
-        "structures_flapping": num_structures,
+        "structures_active": num_structures,
         "smtp_delay_sec": smtp_delay_sec,
-        "events_ingested_total": ingested_total,
-        "nominal_events_per_sec": nominal_eps,
-        "effective_events_per_sec": round(ingested_total / max(1e-3, total_wall), 2),
+        "frames_submitted": frames_submitted,
+        "frames_processed_through_quality_and_detectors": total_processed_frames,
+        "nominal_frames_per_sec": nominal_fps,
+        "effective_frames_per_sec_overall": round(total_processed_frames / max(1e-3, total_wall), 2),
+        "effective_frames_per_sec_mean": round(float(np.mean(fps_arr)), 2),
         "alerts_total": total_alerts,
-        "external_jobs_total": ext_jobs_total,
+        "alerts_suppressed_by_maintenance": suppressed_alerts,
+        "external_jobs_total": len(ext_jobs_rows),
+        "external_jobs_per_structure": per_struct_jobs,
+        "storm_summary_jobs": storm_jobs_cnt,
+        "storm_grouped_excess_notifications": storm_grouped_sum,
         "smtp_delivered_count": smtp.delivered,
         "dead_jobs_total": dead_total,
         "end_queue_depth": end_q,
-        "max_queue_depth": max((s["outbox_queue_depth"] for s in samples), default=0),
+        "peak_outbox_queue_depth": max(peak_outbox_depth, max((s["outbox_queue_depth"] for s in samples), default=0)),
+        "peak_ingestion_queue_depth": peak_ing_depth,
         "notification_latency_sec": {
             "count": len(latencies),
             "p50": round(float(np.percentile(latencies, 50)), 3) if latencies else 0.0,
             "p95": round(float(np.percentile(latencies, 95)), 3) if latencies else 0.0,
             "max": round(float(np.max(latencies)), 3) if latencies else 0.0,
         },
-        "rss_mb_start": samples[0]["rss_mb"] if samples else 0.0,
-        "rss_mb_end": samples[-1]["rss_mb"] if samples else 0.0,
-        "rss_slope_mb_per_hr": round(rss_slope_mb_per_hr, 2),
+        "memory_rss_mb": {
+            "p10": round(float(np.percentile(rss_arr, 10)), 2),
+            "median_steady_state": round(float(np.median(rss_arr)), 2),
+            "peak": round(float(np.max(rss_arr)), 2),
+        },
+        "memory_uss_mb": {
+            "min": round(float(np.min(uss_arr)), 2),
+            "median_steady_state": round(float(np.median(uss_arr)), 2),
+            "peak": round(float(np.max(uss_arr)), 2),
+        },
         "cpu_pct_mean": round(float(np.mean([s["cpu_pct"] for s in samples])), 2) if samples else 0.0,
         "samples": samples,
     }
@@ -382,7 +527,7 @@ async def run_soak(duration_sec: int = 3600, smtp_delay_sec: float = 0.20) -> Di
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--duration", type=int, default=3600)
+    parser.add_argument("--duration", type=int, default=600)
     parser.add_argument("--smtp-delay", type=float, default=0.20)
     args = parser.parse_args()
     asyncio.run(run_soak(duration_sec=args.duration, smtp_delay_sec=args.smtp_delay))

@@ -290,6 +290,8 @@ async def list_alerts(
     from_ts: Optional[str] = Query(None, alias="from"),
     to_ts: Optional[str] = Query(None, alias="to"),
     q: Optional[str] = Query(None, description="Search structure, node, detector, or suppression reason"),
+    include_demo: Optional[bool] = Query(None, description="Include source_mode='demo' alerts (defaults to settings.DEMO_MODE)"),
+    source_mode: Optional[str] = Query(None, description="Filter by source_mode (live|demo|replay|shadow|evaluation)"),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     org_id: str = Depends(get_current_org),
@@ -298,7 +300,7 @@ async def list_alerts(
     target_struct = structure or structure_id
     # Preserve exact Stage 5 legacy behavior when Stage 7 class filter is omitted
     resolved_class = alert_class
-    if resolved_class is None and severity is None and lifecycle_status is None and from_ts is None and to_ts is None and q is None:
+    if resolved_class is None and severity is None and lifecycle_status is None and from_ts is None and to_ts is None and q is None and source_mode is None and include_demo is None:
         if not (status and status.upper().strip() in ("OPEN", "ACKNOWLEDGED", "RESOLVED", "FALSE_ALARM", "SUPPRESSED", "REOPENED")):
             resolved_class = "STRUCTURAL"
     if resolved_class is None:
@@ -317,6 +319,8 @@ async def list_alerts(
         to_ts=_parse_iso_opt(to_ts),
         q=q,
         org_id=None if resolved_class == "STRUCTURAL" and not org_id else org_id,
+        include_demo=include_demo,
+        source_mode=source_mode,
     )
     return AlertListResponse(
         alerts=[AlertRecordResponse(**r.__dict__) for r in records],
@@ -330,10 +334,91 @@ async def list_alerts(
 async def get_alert_stats(
     structure_id: Optional[str] = Query(None),
     alert_class: Optional[str] = Query("STRUCTURAL", alias="class"),
+    include_demo: Optional[bool] = Query(None),
+    source_mode: Optional[str] = Query(None),
 ) -> List[AlertStatsResponse]:
     """Returns alert count breakdown per structure (defaults to alert_class=STRUCTURAL)."""
-    stats = await _get_repo().get_stats(structure_id=structure_id, alert_class=alert_class)
+    stats = await _get_repo().get_stats(
+        structure_id=structure_id,
+        alert_class=alert_class,
+        include_demo=include_demo,
+        source_mode=source_mode,
+    )
     return [AlertStatsResponse(**s.__dict__) for s in stats]
+
+
+@router.post("/demo/reset", dependencies=[Depends(_rate_limit_mutating)], summary="Reset Demo Mode Alerts Safely")
+@router.post("/alerts/demo-reset", dependencies=[Depends(_rate_limit_mutating)], summary="Reset Demo Mode Alerts Safely")
+async def reset_demo_alerts(
+    actor: str = Depends(get_current_actor),
+    org_id: str = Depends(get_current_org),
+    session: AsyncSession = Depends(get_session),
+) -> Dict[str, Any]:
+    """Safely resolves active source_mode='demo' alerts and suppresses pending demo outbox jobs without altering live/567 rows."""
+    svc = AlertService()
+    now = datetime.datetime.now(datetime.timezone.utc)
+    demo_alerts = (
+        await session.execute(
+            select(Alert).where(
+                Alert.org_id == org_id,
+                Alert.source_mode == "demo",
+                Alert.run_namespace != "demo_reset",
+            ).order_by(Alert.id.asc())
+        )
+    ).scalars().all()
+
+    resolved_count = 0
+    for a in demo_alerts:
+        if a.lifecycle_status in ("OPEN", "ACKNOWLEDGED", "REOPENED", "SUPPRESSED"):
+            await svc.apply_user_transition(
+                session,
+                alert_id=a.id,
+                target_status="RESOLVED",
+                actor=actor or "system:demo_reset",
+                reason="DEMO_RESET",
+                note="Reset via demo reset action",
+                now=now,
+            )
+            resolved_count += 1
+        a.run_namespace = "demo_reset"
+        a.updated_at = now
+
+    pending_jobs = (
+        await session.execute(
+            select(NotificationJob).where(
+                NotificationJob.org_id == org_id,
+                NotificationJob.source_mode == "demo",
+                NotificationJob.status.in_(("QUEUED", "FAILED", "SENDING")),
+            )
+        )
+    ).scalars().all()
+    suppressed_jobs = 0
+    for j in pending_jobs:
+        j.status = "SUPPRESSED"
+        j.claimed_at = None
+        suppressed_jobs += 1
+
+    # Also reset simulator faults on active demo runtimes if running in FastAPI
+    try:
+        from app.main import app_state
+        from app.ingestion.simulator_source import SimulatorSource
+
+        for rt in app_state.structure_registry._runtimes.values():
+            if getattr(rt, "source_mode", "live") == "demo":
+                if isinstance(rt.ingestion_source, SimulatorSource):
+                    rt.ingestion_source.clear_faults()
+                rt.state_machine.reset()
+                rt._last_persisted_status = "NORMAL"
+    except Exception:
+        pass
+
+    await session.commit()
+    return {
+        "status": "reset",
+        "demo_alerts_cleared": len(demo_alerts),
+        "active_resolved": resolved_count,
+        "jobs_suppressed": suppressed_jobs,
+    }
 
 
 @router.get("/alerts/{alert_id}", response_model=AlertDetailResponse, summary="Get Alert Detail & History")

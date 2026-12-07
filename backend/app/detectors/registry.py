@@ -160,8 +160,10 @@ class StructureRuntime:
             self.source_mode = "demo"
         elif self.source_mode not in ("live", "demo", "replay", "shadow", "evaluation"):
             self.source_mode = "live"
-        self.run_namespace: str = "live"
+        self.run_namespace: str = "demo" if self.source_mode == "demo" else ("replay" if self.source_mode == "replay" else "live")
         self._last_alert_states: Dict[str, str] = {}
+        self._last_advisory_states: Dict[str, bool] = {}
+        self._quality_fault_streaks: Dict[str, int] = {}
         self._last_quality_fault_keys: set[str] = set()
 
         # Initialize detector instances from config
@@ -433,7 +435,7 @@ class StructureRuntime:
         self.resampler.reset()
         self.shared_buffer = np.zeros((0, self.config.num_channels), dtype=np.float32)
         for det in self.detectors.values():
-            det.reset_state(clear_persistence=True)
+            det.reset_state(clear_persistence=False)
         for det_id in self._samples_since_det_run:
             self._samples_since_det_run[det_id] = 0
         logger.debug("Structure %s reset pipeline state (%s)", self.config.structure_id, reason)
@@ -518,8 +520,82 @@ class StructureRuntime:
             )
         self._last_alert_states[det_id] = cur_st
 
+        # Observe EWMA slow-drift advisory transitions without changing detector states/thresholds
+        cur_drift = bool(cur_out.details.get("drift_advisory", False))
+        prev_drift = self._last_advisory_states.get(det_id, False)
+        if cur_drift != prev_drift:
+            from app.alerts.policy import AlertCandidateEvent
+
+            ts_dt = datetime.datetime.fromtimestamp(cur_out.timestamp, tz=datetime.timezone.utc)
+            det = self.detectors.get(det_id)
+            t_min, t_max = getattr(det, "training_temp_range", (-999.0, 999.0)) if det else (-999.0, 999.0)
+            avail_pct = round(float(q_report.overall_quality) * 100.0, 1) if q_report is not None else 100.0
+            if cur_drift:
+                self.alert_bridge.submit_background(
+                    AlertCandidateEvent(
+                        structure_id=self.config.structure_id,
+                        structure_name=self.config.name,
+                        lifecycle_state=self.lifecycle_state,
+                        detector_state="DRIFTING",
+                        alert_subtype="POSSIBLE_SLOW_SHIFT",
+                        detector_id=f"{det_id}_ewma",
+                        detector_version=getattr(det, "version", None) if det else None,
+                        cadence_seconds=float(cur_out.update_cadence_seconds or 300.0),
+                        confirmation_count=int(cur_out.details.get("ewma_obs_count") or 10),
+                        confirmation_units="evaluations",
+                        timestamp=ts_dt,
+                        evidence_from=ts_dt,
+                        evidence_to=ts_dt,
+                        affected_items=["slow_drift_ewma"],
+                        nodes_json={"score": cur_out.score, "tau": cur_out.tau, "details": cur_out.details},
+                        coverage_flags={
+                            "temperature_min_c": round(float(t_min), 2) if t_min > -900 else None,
+                            "temperature_max_c": round(float(t_max), 2) if t_max < 900 else None,
+                            "ewma_score": cur_out.details.get("ewma_score"),
+                            "ewma_tau": cur_out.details.get("ewma_tau"),
+                            "availability_24h_pct": avail_pct,
+                            "since": ts_dt.isoformat(),
+                        },
+                        summary=(
+                            f"Slow-drift EWMA advisory on {self.config.name} "
+                            f"({det_id}: ewma={cur_out.details.get('ewma_score')} >= ewma_tau={cur_out.details.get('ewma_tau')})"
+                        ),
+                        score=float(cur_out.details.get("ewma_score") or cur_out.score),
+                        source_mode=self.source_mode,
+                        run_namespace=self.run_namespace,
+                    )
+                )
+            else:
+                self.alert_bridge.submit_background(
+                    AlertCandidateEvent(
+                        structure_id=self.config.structure_id,
+                        structure_name=self.config.name,
+                        lifecycle_state=self.lifecycle_state,
+                        detector_state="NORMAL",
+                        detector_id=f"{det_id}_ewma",
+                        cadence_seconds=float(cur_out.update_cadence_seconds or 300.0),
+                        confirmation_count=1,
+                        confirmation_units="evaluations",
+                        timestamp=ts_dt,
+                        evidence_from=ts_dt,
+                        evidence_to=ts_dt,
+                        affected_items=["slow_drift_ewma"],
+                        summary=f"Slow-drift EWMA returned to normal on {self.config.name}",
+                        source_mode=self.source_mode,
+                        run_namespace=self.run_namespace,
+                    )
+                )
+            self._last_advisory_states[det_id] = cur_drift
+
     def handle_lifecycle_event(self, event: LifecycleEvent) -> None:
         """Process stream lifecycle event (recording boundaries, source status, gaps)."""
+        if event.event_type == EventType.RECORDING_END:
+            # Flush any frame remaining in the reorder heap before boundary clears it
+            pending_pairs = self.quality_layer.evaluate_pending_reorder(wall_now=time.time())
+            if pending_pairs:
+                now = time.time()
+                for ord_frame, q_report in pending_pairs:
+                    self._process_evaluated_pair(ord_frame, q_report, now)
         self.quality_layer.handle_lifecycle_event(event)
         if event.event_type == EventType.SOURCE_UP:
             was_down = self.source_status == "DOWN"
@@ -639,6 +715,14 @@ class StructureRuntime:
         self.last_data_timestamp = now
 
         for ord_frame, q_report in evaluated_pairs:
+            latest_payload = self._process_evaluated_pair(ord_frame, q_report, now)
+
+        return latest_payload
+
+    def _process_evaluated_pair(self, ord_frame: Frame, q_report: QualityReport, now: float) -> Dict[str, Any]:
+        """Process one ordered quality-evaluated Frame through detectors & unified alerts."""
+        target_fs = self.config.effective_detector_fs
+        if True:
             self.last_quality_report = q_report
             arr = ord_frame.samples
             if arr.ndim == 1:
@@ -673,13 +757,23 @@ class StructureRuntime:
             else:
                 self.hardware_fault_reason = None
 
-            # Emit Stage 7 MAINTENANCE alert when individual sensors fault/go offline or recover
+            # Track fault persistence streak (fault_persist_frames) before emitting MAINTENANCE alert
             cur_bad_sensors = set(q_report.faulted_channels.keys()) | set(q_report.offline_channels or [])
-            if self.alert_bridge is not None and cur_bad_sensors != self._last_quality_fault_keys:
+            persist_need = max(1, int(getattr(self.config.quality, "fault_persist_frames", 3)))
+            for sid in list(self._quality_fault_streaks.keys()):
+                if sid not in cur_bad_sensors:
+                    self._quality_fault_streaks[sid] = 0
+            for sid in cur_bad_sensors:
+                self._quality_fault_streaks[sid] = self._quality_fault_streaks.get(sid, 0) + 1
+            persisted_bad = {sid for sid in cur_bad_sensors if self._quality_fault_streaks.get(sid, 0) >= persist_need}
+
+            # Emit MAINTENANCE on sustained fault persistence, OR recover only after all bad sensors clear
+            next_fault_keys = persisted_bad if cur_bad_sensors else set()
+            if self.alert_bridge is not None and next_fault_keys != self._last_quality_fault_keys:
                 from app.alerts.policy import AlertCandidateEvent
 
                 q_dt = datetime.datetime.now(datetime.timezone.utc)
-                if cur_bad_sensors:
+                if next_fault_keys:
                     sev_ovr = "CRITICAL" if not q_report.usable_channels else "WARNING"
                     self.alert_bridge.submit_background(
                         AlertCandidateEvent(
@@ -690,19 +784,20 @@ class StructureRuntime:
                             severity_override=sev_ovr,
                             detector_id="quality_layer",
                             cadence_seconds=max(float(ord_frame.samples.shape[0]) / max(ord_frame.fs, 1e-6), 1.0),
-                            confirmation_count=1,
+                            confirmation_count=persist_need,
                             confirmation_units="frames",
                             timestamp=q_dt,
                             evidence_from=q_dt,
                             evidence_to=q_dt,
-                            affected_items=sorted(cur_bad_sensors),
+                            affected_items=sorted(next_fault_keys),
                             coverage_flags={
                                 "since": q_dt.isoformat(),
                                 "availability_24h_pct": round(float(q_report.overall_quality) * 100.0, 1),
                                 "faulted_channels": list(q_report.faulted_channels.keys()),
                                 "offline_channels": list(q_report.offline_channels or []),
+                                "fault_persist_frames": persist_need,
                             },
-                            summary=f"Sensor fault/offline on {self.config.name}: {', '.join(sorted(cur_bad_sensors))}",
+                            summary=f"Sensor fault/offline on {self.config.name}: {', '.join(sorted(next_fault_keys))}",
                             source_mode=self.source_mode,
                             run_namespace=self.run_namespace,
                         )
@@ -727,7 +822,7 @@ class StructureRuntime:
                             run_namespace=self.run_namespace,
                         )
                     )
-                self._last_quality_fault_keys = set(cur_bad_sensors)
+                self._last_quality_fault_keys = set(next_fault_keys)
 
             # Update lag & 1-minute throughput telemetry
             end_data_sec = (ord_frame.t0 / 1e9) + (n_new / max(ord_frame.fs, 1e-6))
@@ -814,8 +909,7 @@ class StructureRuntime:
                         pass
                 else:
                     self.broadcast_fn(latest_payload)
-
-        return latest_payload
+            return latest_payload
 
     def enqueue_item(self, item: IngestionStreamItem) -> bool:
         """Push an item onto the bounded ingestion queue with drop-oldest backpressure."""

@@ -1058,6 +1058,7 @@ async def simulate_fault_for_structure(structure_id: str, req: FaultInjectionReq
         if isinstance(rt.ingestion_source, SimulatorSource):
             rt.ingestion_source.clear_faults()
         rt.state_machine.reset()
+        rt._last_persisted_status = "NORMAL"
         return FaultInjectionResponse(
             status="success",
             message=f"All faults reset to baseline for '{structure_id}'.",

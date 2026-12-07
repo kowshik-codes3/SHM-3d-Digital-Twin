@@ -4,40 +4,170 @@
     "cpu_count_logical": 12,
     "ram_gb": 7.2
   },
-  "structure_id": "kw51_stage7_replay",
-  "source_mode": "replay",
-  "recordings_replayed": 799,
-  "events_emitted_total": 549,
-  "alerts_created_total": 11,
-  "alerts_by_class": {
-    "STRUCTURAL": 1,
-    "MAINTENANCE": 10
+  "ewma_tau_calibrated_healthy_val": 5.6938,
+  "replay_799_months": {
+    "ambient_201909": {
+      "count": 175,
+      "min": "2019-09-01T00:00:00",
+      "max": "2019-09-30T20:00:00"
+    },
+    "ambient_201910": {
+      "count": 186,
+      "min": "2019-10-01T00:00:00",
+      "max": "2019-10-31T20:00:00"
+    },
+    "ambient_201911": {
+      "count": 179,
+      "min": "2019-11-01T00:00:00",
+      "max": "2019-11-30T20:00:00"
+    },
+    "ambient_201912": {
+      "count": 169,
+      "min": "2019-12-01T00:00:00",
+      "max": "2019-12-31T20:00:00"
+    },
+    "ambient_202001": {
+      "count": 90,
+      "min": "2020-01-01T00:00:00",
+      "max": "2020-01-15T20:00:00"
+    }
   },
-  "dedup_ratio": 49.91,
-  "confirm_to_enqueue_latency_ms": {
-    "p50": 4.8,
-    "p95": 17.47,
-    "max": 303.14
+  "first_structural_alert_799": {
+    "detector_id": "spectral_tracking",
+    "detector_state": "WARNING",
+    "score": 37.638,
+    "summary": "WARNING: Transient threshold exceedance (1/2)",
+    "month": "ambient_201909",
+    "recording_id": "ambient_20190901_000000",
+    "rec_ts": "2019-09-01T00:00:00"
   },
-  "sensor_unplug_check": {
-    "maintenance_events_emitted": 0,
-    "structural_events_from_quality_layer": 0,
-    "quality_fault_alert_created": true
+  "funnel_799": {
+    "recordings_replayed": 799,
+    "recorded_hours": 66.59,
+    "raw_transitions_total": 1017,
+    "raw_transitions_by_state": {
+      "WARNING": 62,
+      "CRITICAL": 111,
+      "SENSOR_FAULT": 158,
+      "NORMAL": 541,
+      "DRIFTING": 145
+    },
+    "alert_eligible_events": 476,
+    "non_eligible_clear_transitions": 541,
+    "incidents_created": 13,
+    "alerts_by_class": {
+      "STRUCTURAL": 2,
+      "MAINTENANCE": 10,
+      "ADVISORY": 1
+    },
+    "dedup_ratio_alert_eligible": 36.62,
+    "dedup_ratio_legacy_all_events": 78.23,
+    "jobs_by_channel": {
+      "IN_APP": 39,
+      "MAILPIT": 6,
+      "MOCK": 6
+    },
+    "jobs_by_status": {
+      "SENT": 51
+    },
+    "jobs_by_reason": {
+      "initial_open": 21,
+      "escalated_warning_to_critical_occ_2": 3,
+      "reopened_2": 5,
+      "flapping_5": 2,
+      "flapping_7": 2,
+      "flapping_9": 2,
+      "flapping_11": 2,
+      "flapping_13": 2,
+      "flapping_15": 2,
+      "flapping_17": 2,
+      "reopened_65": 1,
+      "flapping_19": 2,
+      "flapping_21": 1,
+      "flapping_23": 1,
+      "flapping_25": 1,
+      "storm_summary": 2
+    },
+    "storm_grouped_excess_notifications": 16,
+    "reconciliation_note": "IN_APP jobs (39) are committed directly as SENT during AlertService ingestion; worker claimed and delivered 12 external test-sink jobs (MAILPIT=6, MOCK=6; capped at 10 + storm_summary=2 under 10/hr/structure limit); production EMAIL=0 blocked by source_mode=replay."
   },
-  "delivery": {
-    "worker_drain": {
+  "changed_splits_active_detectors": {
+    "changed-val": {
+      "recordings": 205,
+      "recorded_hours": 17.08,
+      "advisory_drifting_events": 35,
+      "structural_events": 12,
+      "by_detector": {
+        "spectral_tracking_structural": 10,
+        "spectral_tracking_ewma_advisory": 35,
+        "waveform_ae_structural": 2
+      }
+    },
+    "changed-test": {
+      "recordings": 438,
+      "recorded_hours": 36.5,
+      "advisory_drifting_events": 81,
+      "structural_events": 56,
+      "by_detector": {
+        "spectral_tracking_structural": 47,
+        "spectral_tracking_ewma_advisory": 81,
+        "waveform_ae_structural": 9
+      }
+    }
+  },
+  "healthy_months_advisories": {
+    "healthy-test-cold": {
+      "recordings": 185,
+      "recorded_hours": 15.42,
+      "advisory_events": 0,
+      "advisories_per_recorded_hour": 0.0
+    },
+    "healthy-test-warming": {
+      "recordings": 504,
+      "recorded_hours": 42.0,
+      "advisory_events": 31,
+      "advisories_per_recorded_hour": 0.7381
+    },
+    "healthy-test-warm": {
+      "recordings": 84,
+      "recorded_hours": 7.0,
+      "advisory_events": 7,
+      "advisories_per_recorded_hour": 1.0
+    }
+  },
+  "healthy_total_advisories": 38,
+  "healthy_total_hours": 64.42,
+  "healthy_advisories_per_recorded_hour": 0.5899,
+  "daily_digest": {
+    "digest_run_id": 1,
+    "timezone": "Europe/Brussels",
+    "local_date": "2026-12-08",
+    "advisory_count": 1,
+    "open_reminder_count": 5,
+    "drift_monitor_state": "WATCH",
+    "digest_worker_drain": {
       "reclaimed": 0,
-      "claimed": 12,
-      "sent": 12,
+      "claimed": 2,
+      "sent": 2,
       "failed": 0,
       "dead": 0,
       "suppressed": 0
     },
-    "jobs_by_status": {
-      "SENT": 48
-    },
-    "mailpit_messages_received": 6,
-    "mock_webhooks_captured": 6,
-    "prod_email_jobs_unblocked": 0
-  }
+    "mailpit_digest_received": true
+  },
+  "sustained_sensor_unplug": {
+    "fault_persist_frames": 3,
+    "frames_sent": 6,
+    "maintenance_events_before_threshold": 0,
+    "maintenance_events_after_sustained": 1,
+    "structural_events": 0,
+    "spectral_tracking_state": "LOW_CONFIDENCE",
+    "waveform_ae_state": "LOW_CONFIDENCE"
+  },
+  "confirm_to_enqueue_latency_ms": {
+    "p50": 7.48,
+    "p95": 20.99,
+    "max": 281.0
+  },
+  "mailpit_total_messages": 7
 }

@@ -60,6 +60,9 @@ export default function AlertDetailModal({
   const nodes = data.nodes || {};
   const history = data.history || [];
   const jobs = data.notification_jobs || [];
+  const evSeries = data.evidence_series || { frequencies: [], detector_scores: [] };
+  const detSeries = evSeries.detector_scores || [];
+  const freqSeries = evSeries.frequencies || [];
   const lifecycle = data.lifecycle_status || (data.acknowledged ? 'ACKNOWLEDGED' : 'OPEN');
   const availPct = cov.availability_24h_pct;
   const tMin = cov.temperature_min_c;
@@ -199,6 +202,66 @@ export default function AlertDetailModal({
               <pre className="text-[11px] font-mono text-on-surface-variant overflow-x-auto bg-surface-container-lowest p-3 rounded-lg">
                 {JSON.stringify(nodes, null, 2)}
               </pre>
+            )}
+          </div>
+
+          {/* Evidence Window Time-Series (evidence_series) */}
+          <div className="p-4 rounded-xl bg-surface-container border border-outline-variant/30">
+            <h3 className="font-headline-sm text-sm font-semibold text-on-surface mb-2">
+              Evidence Window Time-Series ({detSeries.length} detector pts · {freqSeries.length} modal pts)
+            </h3>
+            {detSeries.length > 0 || freqSeries.length > 0 ? (
+              <div className="space-y-3">
+                {detSeries.length > 0 && (() => {
+                  const vals = detSeries.map(d => Number(d.score || 0));
+                  const taus = detSeries.map(d => d.tau).filter(v => v !== null && v !== undefined).map(Number);
+                  const maxVal = Math.max(...vals, ...(taus.length ? taus : [0]), 1e-6);
+                  const w = 520;
+                  const h = 72;
+                  const pts = detSeries.map((d, i) => {
+                    const x = detSeries.length === 1 ? w / 2 : (i / (detSeries.length - 1)) * (w - 16) + 8;
+                    const y = h - 8 - (Number(d.score || 0) / maxVal) * (h - 16);
+                    return `${x.toFixed(1)},${y.toFixed(1)}`;
+                  }).join(' ');
+                  const tauRef = taus.length ? taus[taus.length - 1] : null;
+                  const tauY = tauRef !== null ? h - 8 - (tauRef / maxVal) * (h - 16) : null;
+                  return (
+                    <div className="p-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/20">
+                      <div className="flex justify-between text-[11px] font-mono text-on-surface-variant mb-1">
+                        <span>Detector Score Trajectory ({detSeries[0]?.detector_id || 'spectral_tracking'})</span>
+                        <span>peak={Math.max(...vals).toFixed(3)}{tauRef !== null ? ` · tau=${tauRef.toFixed(3)}` : ''}</span>
+                      </div>
+                      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-20">
+                        {tauY !== null && (
+                          <line x1="8" y1={tauY.toFixed(1)} x2={w - 8} y2={tauY.toFixed(1)} stroke="#f59e0b" strokeDasharray="4 3" strokeWidth="1.5" />
+                        )}
+                        <polyline fill="none" stroke="#ef4444" strokeWidth="2" points={pts} />
+                        {detSeries.map((d, i) => {
+                          const x = detSeries.length === 1 ? w / 2 : (i / (detSeries.length - 1)) * (w - 16) + 8;
+                          const y = h - 8 - (Number(d.score || 0) / maxVal) * (h - 16);
+                          return <circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r="3" fill={d.state === 'CRITICAL' ? '#ef4444' : '#38bdf8'} />;
+                        })}
+                      </svg>
+                    </div>
+                  );
+                })()}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono max-h-36 overflow-y-auto">
+                  {detSeries.slice(-6).map((d, idx) => (
+                    <div key={idx} className="p-2 rounded bg-surface-container-low border border-outline-variant/20 flex justify-between">
+                      <span>{d.detector_id} [{d.state}]</span>
+                      <span>score={Number(d.score).toFixed(4)}</span>
+                    </div>
+                  ))}
+                  {freqSeries.slice(-6).map((f, idx) => (
+                    <div key={`f-${idx}`} className="p-2 rounded bg-surface-container-low border border-outline-variant/20 flex justify-between">
+                      <span>{f.mode} @ {f.temp_c !== null && f.temp_c !== undefined ? `${Number(f.temp_c).toFixed(1)}°C` : '—'}</span>
+                      <span>{Number(f.hz).toFixed(4)} Hz</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="text-xs text-on-surface-variant">No time-series points recorded inside evidence window.</div>
             )}
           </div>
 

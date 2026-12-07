@@ -127,6 +127,7 @@ class QualityThresholdsConfig(BaseModel):
     offline_timeout_sec: float = 10.0
     temp_range_c: Tuple[float, float] = (-40.0, 70.0)
     temp_max_roc_c_per_min: float = 5.0
+    fault_persist_frames: int = 3
     weight_completeness: float = 0.4
     weight_timing: float = 0.2
     weight_signal_health: float = 0.4

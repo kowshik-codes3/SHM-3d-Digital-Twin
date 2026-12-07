@@ -261,6 +261,8 @@ class DataQualityLayer:
         if event.event_type in (EventType.RECORDING_START, EventType.RECORDING_END):
             self._expected_next_t0_by_source.clear()
             self._clock_ref.clear()
+            self._last_seq_by_source.clear()
+            self._max_seq_seen_by_source.clear()
             self._reorder_heap.clear()
         elif event.event_type == EventType.SOURCE_DOWN:
             self.source_online = False
@@ -352,6 +354,18 @@ class DataQualityLayer:
             item = heapq.heappop(self._reorder_heap)
             out.append((item.frame, self._update_timing_stats(item.frame, is_ooo=False)))
         return out
+
+    def evaluate_pending_reorder(self, wall_now: Optional[float] = None) -> List[Tuple[Frame, QualityReport]]:
+        """Flush and score any remaining buffered reorder frames (e.g. before RECORDING_END reset)."""
+        now_sec = wall_now if wall_now is not None else time.time()
+        ready = self.flush_reorder_buffer()
+        results: List[Tuple[Frame, QualityReport]] = []
+        for ord_frame, timing in ready:
+            report = self._score_frame(ord_frame, timing, now_sec)
+            self.counters["frames_out"] += 1
+            self.last_report = report
+            results.append((ord_frame, report))
+        return results
 
     def _update_timing_stats(self, frame: Frame, is_ooo: bool) -> Dict[str, float]:
         """Compute per-frame sequence gap, timestamp gap, clock offset, drift ppm, and jump."""

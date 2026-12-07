@@ -38,6 +38,8 @@ class DriftMonitor:
         lookback_hours: float = 72.0,
         recent_readings: Optional[Dict[str, Any]] = None,
         active_bundle: Optional[Dict[str, Any]] = None,
+        source_mode: str = "live",
+        run_namespace: str = "live",
     ) -> Dict[str, Any]:
         """Run full Section G operational drift assessment for a structure."""
         now = datetime.datetime.now(datetime.timezone.utc)
@@ -194,8 +196,8 @@ class DriftMonitor:
                         affected_items=["calibration"],
                         coverage_flags={"since": now.isoformat(), "lookback_hours": lookback_hours},
                         summary=action_recommendation,
-                        source_mode="live",
-                        run_namespace="live",
+                        source_mode=source_mode,
+                        run_namespace=run_namespace,
                     ),
                 )
             except Exception as exc:

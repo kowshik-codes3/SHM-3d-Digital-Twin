@@ -66,6 +66,8 @@ class SpectralTrackingDetector(BaseDetector):
         self.persistence_k: int = p.get("persistence_k", 2)
         self.tau: float = p.get("operating_threshold_tau", 28.91)
         self.slow_drift_ewma_span: int = p.get("slow_drift_ewma_span", 20)
+        self.ewma_tau: Optional[float] = p.get("ewma_tau")
+        self.ewma_min_observations: int = int(p.get("ewma_min_observations", 10))
         self.temp_channel_index: int = temp_channel_index
         self.channel_axes: Optional[List[str]] = channel_axes
         self.sensor_ids: Optional[List[str]] = sensor_ids
@@ -99,6 +101,7 @@ class SpectralTrackingDetector(BaseDetector):
         self.ring_buffer = np.zeros((0, self.temp_channel_index + 1), dtype=np.float32)
         self.consecutive_alerts: int = 0
         self.ewma_score: Optional[float] = None
+        self.ewma_obs_count: int = 0
         self.last_modal_frequencies: Optional[List[float]] = None
         self.last_residuals: Optional[List[float]] = None
         self.last_temperature: Optional[float] = None
@@ -288,6 +291,16 @@ class SpectralTrackingDetector(BaseDetector):
 
         self.target_far = target_far
         self.tau = float(np.percentile(scores, (1.0 - target_far) * 100.0))
+
+        # Also calibrate EWMA slow-drift advisory threshold on validation score trajectory
+        alpha = 2.0 / (self.slow_drift_ewma_span + 1.0)
+        ewma_series = []
+        cur_ewma: Optional[float] = None
+        for sc in scores:
+            cur_ewma = float(sc) if cur_ewma is None else (alpha * float(sc) + (1.0 - alpha) * cur_ewma)
+            ewma_series.append(cur_ewma)
+        if ewma_series:
+            self.ewma_tau = float(np.percentile(ewma_series, (1.0 - target_far) * 100.0))
         return self.tau
 
     def _compute_mahalanobis(self, f_vec: np.ndarray, temp: float) -> Tuple[float, List[float]]:
@@ -307,6 +320,7 @@ class SpectralTrackingDetector(BaseDetector):
         if clear_persistence:
             self.consecutive_alerts = 0
             self.ewma_score = None
+            self.ewma_obs_count = 0
 
     def update(
         self,
@@ -510,6 +524,12 @@ class SpectralTrackingDetector(BaseDetector):
             self.ewma_score = score
         else:
             self.ewma_score = alpha * score + (1.0 - alpha) * self.ewma_score
+        self.ewma_obs_count += 1
+        drift_advisory = bool(
+            self.ewma_tau is not None
+            and self.ewma_obs_count >= self.ewma_min_observations
+            and self.ewma_score >= self.ewma_tau
+        )
 
         # Persistence Filter (K = 2 consecutive exceedances)
         if score >= self.tau:
@@ -534,6 +554,9 @@ class SpectralTrackingDetector(BaseDetector):
         details = {
             "instantaneous_score": round(score, 4),
             "ewma_score": round(self.ewma_score, 4) if self.ewma_score is not None else None,
+            "ewma_tau": round(float(self.ewma_tau), 4) if self.ewma_tau is not None else None,
+            "ewma_obs_count": self.ewma_obs_count,
+            "drift_advisory": drift_advisory,
             "consecutive_alerts": self.consecutive_alerts,
             "persistence_k": self.persistence_k,
             "temperature": self.last_temperature,
@@ -571,6 +594,11 @@ class SpectralTrackingDetector(BaseDetector):
         with open(p / "metadata.json", "w", encoding="utf-8") as f:
             json.dump(meta, f, indent=2)
 
+    def metadata(self) -> Dict[str, Any]:
+        meta = super().metadata()
+        meta["ewma_tau"] = self.ewma_tau
+        return meta
+
     def load(self, path: Union[str, Path]) -> None:
         p = Path(path)
         reg_file = p / "regressors.joblib"
@@ -589,6 +617,8 @@ class SpectralTrackingDetector(BaseDetector):
             with open(meta_file, "r", encoding="utf-8") as f:
                 meta = json.load(f)
             self.tau = meta.get("tau", self.tau)
+            if meta.get("ewma_tau") is not None:
+                self.ewma_tau = float(meta["ewma_tau"])
             self.training_temp_range = tuple(meta.get("training_temp_range", (-999.0, 999.0)))
             self.healthy_hours_trained = meta.get("healthy_hours_trained", 0.0)
 

@@ -1,0 +1,30 @@
+{
+  "j7a": {
+    "total_jobs": 240,
+    "crash_rounds": 16,
+    "kill_phases": {
+      "claim_to_send": 8,
+      "mid_send": 8
+    },
+    "max_inflight_observed": 50,
+    "lost": 0,
+    "total_smtp_deliveries": 288,
+    "duplicate_deliveries": 48,
+    "dup_rate": 0.2,
+    "deliveries_per_job_distribution": {
+      "9": 6,
+      "1": 234
+    }
+  },
+  "j7b": {
+    "configured_sweeper_interval_sec": 1.0,
+    "events_injected": 25,
+    "recovered": 25,
+    "idempotent_rerun": 0,
+    "delay_min_sec": 0.497,
+    "delay_p50_sec": 1.162,
+    "delay_mean_sec": 1.197,
+    "delay_p95_sec": 1.883,
+    "delay_max_sec": 1.994
+  }
+}

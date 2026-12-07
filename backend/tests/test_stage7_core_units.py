@@ -74,6 +74,8 @@ def test_state_machine_full_branch_coverage():
         transition_alert_status("OPEN", "FALSE_ALARM", false_alarm_reason="")
     with pytest.raises(ValueError, match="reopen window"):
         transition_alert_status("RESOLVED", "REOPENED", inside_reopen_window=False)
+    with pytest.raises(ValueError, match="reopen window"):
+        transition_alert_status("RESOLVED", "REOPENED")  # default kwarg inside_reopen_window=False
     with pytest.raises(ValueError, match="non-empty actor"):
         transition_alert_status("OPEN", "ACKNOWLEDGED", actor="   ")
 
@@ -131,6 +133,8 @@ def test_ssrf_full_branch_coverage():
         resolver=_fake_resolver_factory(["93.184.216.34"]),
     )
     assert isinstance(pinned, PinnedTarget)
+    with pytest.raises(Exception):
+        pinned.pinned_ip = "0.0.0.0"  # frozen=True dataclass immutability
     assert pinned.pinned_ip == "93.184.216.34"
     assert pinned.pinned_url == "https://93.184.216.34:443/hook?foo=1"
 
@@ -164,9 +168,13 @@ def test_ssrf_full_branch_coverage():
     )
     assert pinned_root.path_and_query == "/"
 
-    # Credentials rejected
+    # Credentials rejected (user-only and pass-only)
     with pytest.raises(SSRFError, match="Credentials"):
         validate_and_pin_url("https://user:pass@example.com/hook", resolver=_fake_resolver_factory(["93.184.216.34"]))
+    with pytest.raises(SSRFError, match="Credentials"):
+        validate_and_pin_url("https://user@example.com/hook", resolver=_fake_resolver_factory(["93.184.216.34"]))
+    with pytest.raises(SSRFError, match="Credentials"):
+        validate_and_pin_url("https://:pass@example.com/hook", resolver=_fake_resolver_factory(["93.184.216.34"]))
 
     # Missing hostname rejected
     with pytest.raises(SSRFError, match="hostname"):
@@ -176,9 +184,15 @@ def test_ssrf_full_branch_coverage():
     with pytest.raises(SSRFError, match="Disallowed URL scheme"):
         validate_and_pin_url("http://example.com/hook", environment="production", allow_test_http=True)
 
-    # HTTP rejected if allow_test_http=False in test
+    # HTTP rejected by default (allow_test_http=False) even in test
     with pytest.raises(SSRFError, match="Disallowed URL scheme"):
-        validate_and_pin_url("http://example.com/hook", environment="test", allow_test_http=False)
+        validate_and_pin_url("http://example.com/hook", environment="test")
+
+    # Production MUST reject Slack test host & loopback IP bypass even if allowed_test_hosts supplied
+    with pytest.raises(SSRFError, match="SLACK_ALLOWED_HOSTS"):
+        validate_and_pin_url("https://localhost/hook", channel_type="SLACK", environment="production", allowed_test_hosts={"localhost"}, resolver=_fake_resolver_factory(["127.0.0.1"]))
+    with pytest.raises(SSRFError, match="blocked by SSRF policy"):
+        validate_and_pin_url("https://localhost/hook", channel_type="WEBHOOK", environment="production", allowed_test_hosts={"localhost"}, resolver=_fake_resolver_factory(["127.0.0.1"]))
 
     # Disallowed Slack host rejected
     with pytest.raises(SSRFError, match="SLACK_ALLOWED_HOSTS"):
@@ -211,9 +225,9 @@ def test_webhook_signing_full_branch_coverage():
     assert sig.startswith("v1=") and len(sig) == 67
 
     seen = set()
-    # Missing headers
-    assert verify_webhook_signature(body, secret, None, sig, now_ts=ts)[0] is False
-    assert verify_webhook_signature(body, secret, str(ts), "", now_ts=ts)[0] is False
+    # Missing headers exact reason
+    assert verify_webhook_signature(body, secret, None, sig, now_ts=ts) == (False, "missing_headers")
+    assert verify_webhook_signature(body, secret, str(ts), "", now_ts=ts) == (False, "missing_headers")
     # Non-integer timestamp
     assert verify_webhook_signature(body, secret, "abc", sig, now_ts=ts) == (False, "invalid_timestamp")
     # Expired timestamp (>300s)

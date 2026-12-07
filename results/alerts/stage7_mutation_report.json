@@ -1,0 +1,185 @@
+{
+  "hardware": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "cpu_count_logical": 12,
+    "ram_gb": 7.2
+  },
+  "modules": {
+    "state_machine.py": {
+      "file": "backend/app/alerts/state_machine.py",
+      "total_mutants": 23,
+      "killed": 22,
+      "survived": 1,
+      "mutation_score_pct": 95.65,
+      "duration_sec": 65.57,
+      "survivors": [
+        {
+          "line": 33,
+          "desc": "BoolConst False->True"
+        }
+      ]
+    },
+    "signing.py": {
+      "file": "backend/app/notifications/signing.py",
+      "total_mutants": 11,
+      "killed": 10,
+      "survived": 1,
+      "mutation_score_pct": 90.91,
+      "duration_sec": 34.79,
+      "survivors": [
+        {
+          "line": 28,
+          "desc": "BoolOp Or->And"
+        }
+      ]
+    },
+    "ssrf.py": {
+      "file": "backend/app/notifications/ssrf.py",
+      "total_mutants": 29,
+      "killed": 24,
+      "survived": 5,
+      "mutation_score_pct": 82.76,
+      "duration_sec": 76.76,
+      "survivors": [
+        {
+          "line": 18,
+          "desc": "BoolConst True->False"
+        },
+        {
+          "line": 50,
+          "desc": "BoolConst False->True"
+        },
+        {
+          "line": 63,
+          "desc": "BoolOp Or->And"
+        },
+        {
+          "line": 78,
+          "desc": "BoolOp And->Or"
+        },
+        {
+          "line": 90,
+          "desc": "BoolOp And->Or"
+        }
+      ]
+    },
+    "worker_claim_retry": {
+      "file": "backend/app/notifications/worker.py",
+      "total_mutants": 20,
+      "killed": 9,
+      "survived": 11,
+      "mutation_score_pct": 45.0,
+      "duration_sec": 606.17,
+      "survivors": [
+        {
+          "line": 72,
+          "desc": "Compare Eq->NotEq"
+        },
+        {
+          "line": 77,
+          "desc": "BoolOp Or->And"
+        },
+        {
+          "line": 153,
+          "desc": "BoolOp Or->And"
+        },
+        {
+          "line": 154,
+          "desc": "BoolOp And->Or"
+        },
+        {
+          "line": 174,
+          "desc": "BoolOp And->Or"
+        },
+        {
+          "line": 215,
+          "desc": "BoolConst True->False"
+        },
+        {
+          "line": 220,
+          "desc": "BoolConst True->False"
+        },
+        {
+          "line": 222,
+          "desc": "Compare Eq->NotEq"
+        },
+        {
+          "line": 229,
+          "desc": "Compare Eq->NotEq"
+        },
+        {
+          "line": 233,
+          "desc": "BoolOp And->Or"
+        },
+        {
+          "line": 248,
+          "desc": "BoolConst False->True"
+        }
+      ]
+    },
+    "service_core_guards": {
+      "file": "backend/app/alerts/service.py",
+      "total_mutants": 20,
+      "killed": 8,
+      "survived": 12,
+      "mutation_score_pct": 40.0,
+      "duration_sec": 650.64,
+      "survivors": [
+        {
+          "line": 101,
+          "desc": "BoolOp And->Or"
+        },
+        {
+          "line": 131,
+          "desc": "BoolOp Or->And"
+        },
+        {
+          "line": 141,
+          "desc": "UnaryOp drop Not"
+        },
+        {
+          "line": 151,
+          "desc": "Compare Lt->GtE"
+        },
+        {
+          "line": 189,
+          "desc": "BoolOp Or->And"
+        },
+        {
+          "line": 195,
+          "desc": "Compare Eq->NotEq"
+        },
+        {
+          "line": 200,
+          "desc": "Compare Eq->NotEq"
+        },
+        {
+          "line": 204,
+          "desc": "Compare Eq->NotEq"
+        },
+        {
+          "line": 213,
+          "desc": "BoolOp And->Or"
+        },
+        {
+          "line": 252,
+          "desc": "BoolOp Or->And"
+        },
+        {
+          "line": 266,
+          "desc": "Compare NotEq->Eq"
+        },
+        {
+          "line": 279,
+          "desc": "Compare Eq->NotEq"
+        }
+      ]
+    }
+  },
+  "summary": {
+    "total_mutants": 103,
+    "killed": 73,
+    "survived": 30,
+    "mutation_score_pct": 70.87
+  }
+}

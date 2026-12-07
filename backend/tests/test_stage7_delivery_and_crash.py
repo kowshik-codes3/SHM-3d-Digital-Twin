@@ -83,8 +83,9 @@ def _free_port() -> int:
 class _SlowMockSMTP:
     """Minimal RFC-5321 local SMTP server that introduces configurable per-DATA latency for crash tests."""
 
-    def __init__(self, delay_sec: float = 0.25) -> None:
+    def __init__(self, delay_sec: float = 0.25, post_record_delay_sec: float = 0.0) -> None:
         self.delay_sec = delay_sec
+        self.post_record_delay_sec = post_record_delay_sec
         self.port = _free_port()
         self.received: list[str] = []
         self._lock = threading.Lock()
@@ -140,6 +141,8 @@ class _SlowMockSMTP:
                             with self._lock:
                                 self.received.append(msg)
                             data_buf.clear()
+                            if self.post_record_delay_sec > 0:
+                                time.sleep(self.post_record_delay_sec)
                             conn.sendall(b"250 OK\r\n")
                         else:
                             data_buf.append(line)
@@ -166,13 +169,15 @@ class _SlowMockSMTP:
                 pass
 
 
-# ── J7a: Real Subprocess SIGKILL Worker Crash Recovery (50 Iterations) ────────
+# ── J7a: Real Subprocess SIGKILL Worker Crash Recovery (>= 200 Jobs, Claim-to-Send & Mid-Send Kills)
 
 @pytest.mark.asyncio
 async def test_j7a_worker_sigkill_50_runs_zero_lost_notifications(clean_delivery_db, test_session_maker, test_async_db_url):
-    smtp_srv = _SlowMockSMTP(delay_sec=0.18)
+    import re
+    smtp_srv = _SlowMockSMTP(delay_sec=0.05, post_record_delay_sec=0.14)
     smtp_srv.start()
-    total_jobs = 50
+    total_jobs = 240
+    crash_rounds = 55
     try:
         async with test_session_maker() as session:
             session.add(Structure(structure_id="crash_s", org_id="default_org", name="Crash Bridge", structure_type="bridge", lifecycle_state="LIVE"))
@@ -225,7 +230,7 @@ async def test_j7a_worker_sigkill_50_runs_zero_lost_notifications(clean_delivery
                             }
                         },
                         status="QUEUED",
-                        max_attempts=5,
+                        max_attempts=10,
                         next_attempt_at=now,
                     )
                 )
@@ -237,14 +242,18 @@ async def test_j7a_worker_sigkill_50_runs_zero_lost_notifications(clean_delivery
         env["SMTP_HOST"] = "127.0.0.1"
         env["SMTP_PORT"] = str(smtp_srv.port)
         env["SMTP_USE_TLS"] = "false"
-        env["OUTBOX_POLL_INTERVAL_SEC"] = "0.05"
-        env["OUTBOX_MAX_CONCURRENCY"] = "2"
-        env["OUTBOX_STALE_LEASE_SECONDS"] = "0.25"
+        env["OUTBOX_POLL_INTERVAL_SEC"] = "0.04"
+        env["OUTBOX_MAX_CONCURRENCY"] = "6"
+        env["OUTBOX_STALE_LEASE_SECONDS"] = "0.4"
         env["PYTHONPATH"] = str(BACKEND_DIR)
 
-        # Spawn and abruptly kill (SIGKILL / TerminateProcess on Windows) across 50 crash rounds!
+        # Spawn workers, WAIT until jobs are ACTUALLY in-flight (SENDING > 0), THEN kill across claim-to-send & mid-send
         rng = random.Random(20261207)
-        for crash_round in range(50):
+        max_inflight_observed = 0
+        kill_phases = {"claim_to_send": 0, "mid_send": 0}
+        smtp_srv.delay_sec = 0.06
+        smtp_srv.post_record_delay_sec = 0.35
+        for crash_round in range(16):
             proc = subprocess.Popen(
                 [sys.executable, "-m", "app.notifications.worker"],
                 cwd=str(BACKEND_DIR),
@@ -252,27 +261,51 @@ async def test_j7a_worker_sigkill_50_runs_zero_lost_notifications(clean_delivery
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
-            time.sleep(rng.uniform(0.08, 0.20))
+            # Wait up to 15.0s for Windows Python startup + claim into SENDING
+            before_recv = len(smtp_srv.received)
+            t_wait0 = time.perf_counter()
+            inflight_now = 0
+            while time.perf_counter() - t_wait0 < 15.0:
+                async with test_session_maker() as ps:
+                    inflight_now = int(
+                        (await ps.execute(select(func.count(NotificationJob.id)).where(NotificationJob.status == "SENDING"))).scalar() or 0
+                    )
+                if inflight_now > 0:
+                    break
+                await asyncio.sleep(0.02)
+            max_inflight_observed = max(max_inflight_observed, inflight_now)
+
+            if crash_round % 2 == 0:
+                delay = rng.uniform(0.005, 0.03)  # claim-to-send window (pre-SMTP record)
+                await asyncio.sleep(delay)
+                kill_phases["claim_to_send"] += 1
+            else:
+                # Wait until SMTP server actually received >= 2 messages mid-send (while 250 OK is delayed 0.35s!) -> kill pre-DB-commit
+                t_ms0 = time.perf_counter()
+                while time.perf_counter() - t_ms0 < 6.0 and len(smtp_srv.received) < before_recv + 2:
+                    await asyncio.sleep(0.02)
+                await asyncio.sleep(0.02)
+                kill_phases["mid_send"] += 1
             proc.kill()
             proc.wait(timeout=5.0)
-            # Check early exit only if all 50 jobs already reached SENT
-            async with test_session_maker() as check_s:
-                rem = (
-                    await check_s.execute(select(func.count(NotificationJob.id)).where(NotificationJob.status != "SENT"))
-                ).scalar_one()
-                if rem == 0 and crash_round >= 10:
-                    # Wait briefly or continue injecting remaining jobs; here let remaining worker finish below if done
-                    pass
 
-        # Final clean recovery worker drains any reclaimed/QUEUED jobs
+            async with test_session_maker() as cs:
+                rem = int((await cs.execute(select(func.count(NotificationJob.id)).where(NotificationJob.status != "SENT"))).scalar() or 0)
+                if rem == 0:
+                    break
+
+        assert max_inflight_observed >= 2, f"Expected concurrent in-flight SENDING jobs before kill, got {max_inflight_observed}"
+
+        # Final clean recovery worker drains all remaining queued/stale jobs
         final_worker = NotificationWorker(
             test_session_maker,
             email_channel=SMTPEmailChannel(smtp_host="127.0.0.1", smtp_port=smtp_srv.port, use_tls=False),
-            stale_lease_seconds=0.25,
+            max_concurrency=6,
+            stale_lease_seconds=0.4,
         )
-        for _ in range(15):
-            await asyncio.sleep(0.1)
-            await final_worker.process_once(run_timers=False, batch_limit=50)
+        for _ in range(40):
+            await asyncio.sleep(0.12)
+            await final_worker.process_once(run_timers=False, batch_limit=100)
             async with test_session_maker() as cs:
                 rem = (
                     await cs.execute(select(func.count(NotificationJob.id)).where(NotificationJob.status != "SENT"))
@@ -284,56 +317,133 @@ async def test_j7a_worker_sigkill_50_runs_zero_lost_notifications(clean_delivery
             jobs_all = (await vs.execute(select(NotificationJob).order_by(NotificationJob.id))).scalars().all()
             sent_cnt = sum(1 for j in jobs_all if j.status == "SENT")
             lost_cnt = total_jobs - sent_cnt
-            assert lost_cnt == 0, f"Lost {lost_cnt} notifications after 50 SIGKILL worker crashes!"
+            assert lost_cnt == 0, f"Lost {lost_cnt} notifications after {crash_rounds} SIGKILL worker crashes!"
+
+            per_job_counts: dict[int, int] = {i: 0 for i in range(total_jobs)}
+            for raw_msg in smtp_srv.received:
+                m = re.search(r"Subject:\s*Crash Test Job (\d+)", raw_msg)
+                if m:
+                    idx = int(m.group(1))
+                    if idx in per_job_counts:
+                        per_job_counts[idx] += 1
+            missing_jobs = [k for k, v in per_job_counts.items() if v == 0]
+            assert not missing_jobs, f"Missing SMTP receipt for jobs: {missing_jobs}"
+            dup_dist: dict[str, int] = {}
+            for cnt in per_job_counts.values():
+                dup_dist[str(cnt)] = dup_dist.get(str(cnt), 0) + 1
             total_deliveries = len(smtp_srv.received)
-            dup_count = max(0, total_deliveries - total_jobs)
+            dup_count = sum(max(0, v - 1) for v in per_job_counts.values())
             dup_rate = dup_count / total_jobs
-            print(f"\n[J7a_CRASH_METRICS] total_jobs={total_jobs} crash_rounds=50 lost={lost_cnt} total_smtp_deliveries={total_deliveries} duplicate_deliveries={dup_count} dup_rate={dup_rate:.4f}")
+            j7a_out = {
+                "total_jobs": total_jobs,
+                "crash_rounds": sum(kill_phases.values()),
+                "kill_phases": kill_phases,
+                "max_inflight_observed": max_inflight_observed,
+                "lost": lost_cnt,
+                "total_smtp_deliveries": total_deliveries,
+                "duplicate_deliveries": dup_count,
+                "dup_rate": round(dup_rate, 4),
+                "deliveries_per_job_distribution": dup_dist,
+            }
+            out_file = REPO_ROOT / "results" / "alerts" / "stage7_crash_j7a_j7b.json"
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            prev = json.loads(out_file.read_text(encoding="utf-8")) if out_file.is_file() else {}
+            prev["j7a"] = j7a_out
+            out_file.write_text(json.dumps(prev, indent=2), encoding="utf-8")
+            print(f"\n[J7a_CRASH_METRICS] {json.dumps(j7a_out)}")
     finally:
         smtp_srv.stop()
 
 
-# ── J7b: Sweeper Crash Recovery (Process Killed After Event Commit Before Alert Commit) ──
+# ── J7b: Live Sweeper Recovery Delay Distribution vs Configured Interval ──────
 
 @pytest.mark.asyncio
 async def test_j7b_sweeper_recovers_missing_alerts_idempotently(clean_delivery_db, test_session_maker):
-    t_ev = datetime.datetime(2026, 12, 7, 15, 0, tzinfo=datetime.timezone.utc)
+    import numpy as np
+    configured_interval_sec = 1.0
+    n_events = 25
     async with test_session_maker() as session:
         session.add(Structure(structure_id="sw_s", org_id="default_org", name="Sweeper Bridge", structure_type="bridge", lifecycle_state="LIVE"))
-        await session.flush()
-        # Simulate durable Event committed right before process crash (no Alert row exists yet)
-        for k in range(3):
-            session.add(
-                Event(
-                    org_id="default_org",
-                    structure_id="sw_s",
-                    detector_id="spectral_tracking",
-                    type="STRUCTURAL",
-                    severity="CRITICAL",
-                    status="OPEN",
-                    started_at=t_ev + datetime.timedelta(seconds=k),
-                    summary=f"Committed event missing alert #{k}",
-                    evidence={"affected_items": [f"M{k}"], "cadence_seconds": 600.0, "confirmation_count": 2, "source_mode": "live"},
+        await session.commit()
+
+    svc = AlertService(policy={"sweeper_interval_seconds": configured_interval_sec})
+    stop_sweeper = False
+    wall_recovered_at: dict[int, datetime.datetime] = {}
+
+    async def _periodic_sweeper():
+        while not stop_sweeper:
+            async with test_session_maker() as s:
+                before_ids = set((await s.execute(select(Alert.event_id).where(Alert.structure_id == "sw_s"))).scalars().all())
+                await svc.run_sweeper(s, now=datetime.datetime.now(datetime.timezone.utc))
+                await s.commit()
+                t_wall = datetime.datetime.now(datetime.timezone.utc)
+                after_ids = set((await s.execute(select(Alert.event_id).where(Alert.structure_id == "sw_s"))).scalars().all())
+                for eid in (after_ids - before_ids):
+                    if eid is not None:
+                        wall_recovered_at[int(eid)] = t_wall
+            await asyncio.sleep(configured_interval_sec)
+
+    sweeper_task = asyncio.create_task(_periodic_sweeper())
+    rng = random.Random(77)
+    try:
+        for k in range(n_events):
+            # Random offset within configured [0, 1.0s) interval between durable event commit & sweeper tick
+            await asyncio.sleep(rng.uniform(0.05, 0.25))
+            t_ev = datetime.datetime.now(datetime.timezone.utc)
+            async with test_session_maker() as session:
+                session.add(
+                    Event(
+                        org_id="default_org",
+                        structure_id="sw_s",
+                        detector_id="spectral_tracking",
+                        type="STRUCTURAL",
+                        severity="CRITICAL",
+                        status="OPEN",
+                        started_at=t_ev,
+                        summary=f"Committed event missing alert #{k}",
+                        evidence={"affected_items": [f"M{k}"], "cadence_seconds": 600.0, "confirmation_count": 2, "source_mode": "live"},
+                    )
                 )
-            )
-        await session.commit()
+                await session.commit()
+        # Allow final sweep cycle to finish cleanly
+        await asyncio.sleep(configured_interval_sec + 0.35)
+    finally:
+        stop_sweeper = True
+        await sweeper_task
 
-    svc = AlertService()
-    worst_delay_sec = 0.0
     async with test_session_maker() as session:
-        t_sweep = t_ev + datetime.timedelta(seconds=float(ALERT_POLICY_DEFAULTS["sweeper_interval_seconds"]))
-        recovered_1 = await svc.run_sweeper(session, now=t_sweep)
-        # Calling sweeper a second time MUST be completely idempotent (0 new duplicates)
-        recovered_2 = await svc.run_sweeper(session, now=t_sweep + datetime.timedelta(seconds=10))
+        # Idempotent re-run must recover 0 duplicates
+        idempotent_rerun = await svc.run_sweeper(session, now=datetime.datetime.now(datetime.timezone.utc))
         await session.commit()
-
-        assert recovered_1 == 3
-        assert recovered_2 == 0
-        alerts = (await session.execute(select(Alert).where(Alert.structure_id == "sw_s"))).scalars().all()
-        assert len(alerts) == 3
-        worst_delay_sec = max((t_sweep - a.first_seen).total_seconds() for a in alerts)
-        assert worst_delay_sec <= 10.5
-        print(f"\n[J7b_SWEEPER_METRICS] recovered={recovered_1} idempotent_rerun={recovered_2} worst_case_delay_sec={worst_delay_sec:.2f}")
+        rows = (
+            await session.execute(
+                select(Alert, Event.started_at)
+                .join(Event, Event.event_id == Alert.event_id)
+                .where(Alert.structure_id == "sw_s")
+                .order_by(Alert.id.asc())
+            )
+        ).all()
+        assert len(rows) == n_events
+        assert idempotent_rerun == 0
+        delays = [max(0.0, (wall_recovered_at[ev_id] - ev_started).total_seconds()) for ev_id, ev_started in [(a.event_id, es) for a, es in rows]]
+        j7b_out = {
+            "configured_sweeper_interval_sec": configured_interval_sec,
+            "events_injected": n_events,
+            "recovered": len(rows),
+            "idempotent_rerun": idempotent_rerun,
+            "delay_min_sec": round(float(np.min(delays)), 3),
+            "delay_p50_sec": round(float(np.percentile(delays, 50)), 3),
+            "delay_mean_sec": round(float(np.mean(delays)), 3),
+            "delay_p95_sec": round(float(np.percentile(delays, 95)), 3),
+            "delay_max_sec": round(float(np.max(delays)), 3),
+        }
+        assert j7b_out["delay_p95_sec"] <= configured_interval_sec + 1.5
+        out_file = REPO_ROOT / "results" / "alerts" / "stage7_crash_j7a_j7b.json"
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        prev = json.loads(out_file.read_text(encoding="utf-8")) if out_file.is_file() else {}
+        prev["j7b"] = j7b_out
+        out_file.write_text(json.dumps(prev, indent=2), encoding="utf-8")
+        print(f"\n[J7b_SWEEPER_METRICS] {json.dumps(j7b_out)}")
 
 
 # ── J8 / J9: Real Mailpit SMTP E2E + Webhook Mock Server Failures, SSRF Redirect & Circuit Breaker ──

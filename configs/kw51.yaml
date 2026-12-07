@@ -39,6 +39,7 @@ quality:
   - -40.0
   - 70.0
   temp_max_roc_c_per_min: 5.0
+  fault_persist_frames: 3
   weight_completeness: 0.4
   weight_timing: 0.2
   weight_signal_health: 0.4

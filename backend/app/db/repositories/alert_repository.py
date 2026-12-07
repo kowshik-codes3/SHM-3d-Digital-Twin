@@ -11,6 +11,7 @@ from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.alerts.policy import AlertCandidateEvent
+from app.core.config import settings
 from app.db.models import Alert, AlertHistory, NotificationJob
 from app.db.session import get_async_session_maker
 
@@ -218,11 +219,22 @@ class AlertRepository:
         to_ts: Optional[datetime.datetime] = None,
         q: Optional[str] = None,
         org_id: Optional[str] = None,
+        include_demo: Optional[bool] = None,
+        source_mode: Optional[str] = None,
+        include_reset_demo: bool = False,
     ) -> Tuple[List[AlertRecord], int]:
-        """Fetch paginated alert list. Legacy callers default to alert_class='STRUCTURAL'."""
+        """Fetch paginated alert list. Legacy callers default to alert_class='STRUCTURAL' and hide demo outside DEMO_MODE."""
         conditions = []
         if org_id:
             conditions.append(Alert.org_id == org_id)
+        if source_mode:
+            conditions.append(Alert.source_mode == source_mode.lower().strip())
+        else:
+            show_demo = settings.DEMO_MODE if include_demo is None else bool(include_demo)
+            if not show_demo:
+                conditions.append(Alert.source_mode != "demo")
+        if not include_reset_demo:
+            conditions.append(Alert.run_namespace != "demo_reset")
         if structure_id:
             conditions.append(Alert.structure_id == structure_id)
         if alert_class and alert_class.upper().strip() != "ALL":
@@ -327,7 +339,14 @@ class AlertRepository:
             ],
         )
 
-    async def get_stats(self, structure_id: Optional[str] = None, alert_class: Optional[str] = "STRUCTURAL") -> List[AlertStats]:
+    async def get_stats(
+        self,
+        structure_id: Optional[str] = None,
+        alert_class: Optional[str] = "STRUCTURAL",
+        include_demo: Optional[bool] = None,
+        source_mode: Optional[str] = None,
+        include_reset_demo: bool = False,
+    ) -> List[AlertStats]:
         """Return summary counts per structure (defaults to alert_class='STRUCTURAL' for legacy parity)."""
         stmt = select(
             Alert.structure_id,
@@ -342,6 +361,14 @@ class AlertRepository:
             stmt = stmt.where(Alert.structure_id == structure_id)
         if alert_class and alert_class.upper().strip() != "ALL":
             stmt = stmt.where(Alert.alert_class == alert_class.upper().strip())
+        if source_mode:
+            stmt = stmt.where(Alert.source_mode == source_mode.lower().strip())
+        else:
+            show_demo = settings.DEMO_MODE if include_demo is None else bool(include_demo)
+            if not show_demo:
+                stmt = stmt.where(Alert.source_mode != "demo")
+        if not include_reset_demo:
+            stmt = stmt.where(Alert.run_namespace != "demo_reset")
 
         async with self._session_maker() as session:
             rows = (await session.execute(stmt)).all()
