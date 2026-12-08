@@ -711,6 +711,8 @@ async def test_worker_and_service_remaining_branches(clean_r2_db, test_session_m
         ch_open_none = ChannelConfig(org_id="default_org", name="OpenCircNone", channel_type="MOCK", endpoint_or_host="mock://y", is_test_sink=True, enabled=True, circuit_state="OPEN", opened_until=None)
         ch_wh = ChannelConfig(org_id="default_org", name="WHLive", channel_type="WEBHOOK", endpoint_or_host="https://hooks.example.org/wh", is_test_sink=False, enabled=True)
         ch_mp_no_ep = ChannelConfig(org_id="default_org", name="MailpitNoHost", channel_type="MAILPIT", endpoint_or_host=None, is_test_sink=False, enabled=True)
+        # Keep ch_email CLOSED with stale future opened_until so == "OPEN" guard must ignore it (kills worker.py:200 mutant)
+        ch_email.opened_until = t0 + datetime.timedelta(minutes=5)
         s.add_all([ch_broken, ch_open, ch_open_none, ch_wh, ch_mp_no_ep])
         await s.flush()
 
@@ -766,7 +768,10 @@ async def test_worker_and_service_remaining_branches(clean_r2_db, test_session_m
         email_channel=SMTPEmailChannel(smtp_port=1025, use_tls=False),
         clock=lambda: datetime.datetime(2026, 12, 7, 23, 0, 1),  # naive datetime intentionally
     )
+    wh_calls: List[Dict[str, Any]] = []
+
     async def _fake_wh_send(**kwargs):
+        wh_calls.append(dict(kwargs.get("payload") or {}))
         return DeliveryResult(ok=True, status_code=202, response_summary="Webhook mocked")
     monkeypatch.setattr(worker.webhook_channel, "send", _fake_wh_send)
 
@@ -776,17 +781,20 @@ async def test_worker_and_service_remaining_branches(clean_r2_db, test_session_m
     assert await worker._execute_job_delivery(9999999, t0) == "FAILED"
     assert any(c.get("hostname") == "127.0.0.1" for c in smtp_calls), "MAILPIT ep_host=None must fall back to 127.0.0.1"
     assert all(c.get("delivery_id") for c in smtp_calls), "All email deliveries must include X-SHM-Delivery-Id"
+    assert any(c.get("subject") == "Sub" for c in smtp_calls), "job.payload must propagate non-empty subject to email (kills worker.py:235)"
+    assert wh_calls and all((p.get("rendered") or {}).get("subject") == "Sub" for p in wh_calls), "job.payload must reach webhook (kills worker.py:235)"
 
-    # Explicitly assert IN_APP (demo), MOCK, BAD_SECRET, OPEN(None), LIVE EMAIL, LIVE WEBHOOK, MAILPIT(ep=None) return expected statuses
+    # Explicitly assert IN_APP (demo), MOCK, BAD_SECRET, OPEN, OPEN(None), EMAIL(demo), EMAIL(live), WEBHOOK(live), MAILPIT(ep=None) return expected statuses
     async with test_session_maker() as s:
         j_rows = (await s.execute(select(NotificationJob).order_by(NotificationJob.id.asc()))).scalars().all()
         by_reason = {j.reason_tag: j for j in j_rows}
         assert by_reason["b_0"].status == "SENT"   # IN_APP demo test sink
         assert by_reason["b_1"].status == "SENT"   # MOCK without custom mock_sender
         assert by_reason["b_2"].status == "DEAD"   # Missing env secret
+        assert by_reason["b_3"].status == "FAILED" # OPEN circuit with future opened_until defers (kills worker.py:200)
         assert by_reason["b_4"].status == "SENT"   # OPEN with opened_until=None -> HALF_OPEN -> SENT
         assert by_reason["b_5"].status == "SUPPRESSED"  # demo EMAIL blocked
-        assert by_reason["b_6"].status == "SENT"   # live EMAIL delivered
+        assert by_reason["b_6"].status == "SENT"   # CLOSED EMAIL delivered despite future opened_until (kills worker.py:200)
         assert by_reason["b_7"].status == "SENT"   # live WEBHOOK delivered
         assert by_reason["b_9"].status == "SENT"   # MAILPIT ep_host=None + demo mode allowed
 
@@ -1023,3 +1031,250 @@ def test_transient_load_never_emits_maintenance_or_structural():
     struct_evs = [e for e in captured if e.detector_state in ("WARNING", "CRITICAL")]
     assert len(maint_evs) == 0, f"Train transient wrongly paged MAINTENANCE: {maint_evs}"
     assert len(struct_evs) == 0, f"Train transient wrongly triggered STRUCTURAL: {struct_evs}"
+    assert rt.transient_load_events_total >= 1
+    assert any(e.detector_state == "TRANSIENT_LOAD" for e in captured)
+
+
+def test_old_clear_persistence_true_produces_zero_confirmed_and_advisory_alerts():
+    """Round 4 Item 1: Old clear_persistence_on_recording_boundary=True yields 0 CRITICAL and 0 EWMA DRIFTING alerts."""
+    from app.detectors.registry import StructureRegistry
+    from app.detectors.spectral_tracking import SpectralTrackingDetector
+    from app.ingestion.base import EventType, Frame, LifecycleEvent
+
+    rng = np.random.default_rng(123)
+    t = np.arange(1000) / 50.0
+    train_recs = [
+        np.column_stack([
+            0.03 * np.sin(2 * np.pi * 6.7 * t) + rng.normal(0, 0.002, 1000),
+            0.03 * np.sin(2 * np.pi * 3.8 * t) + rng.normal(0, 0.002, 1000),
+            0.03 * np.sin(2 * np.pi * 6.7 * t) + rng.normal(0, 0.002, 1000),
+            0.03 * np.sin(2 * np.pi * 3.8 * t) + rng.normal(0, 0.002, 1000),
+            np.full(1000, 10.0 + i * 1.0),
+        ]).astype(np.float32)
+        for i in range(6)
+    ]
+    # Shifted recording (Mode 1 shifted from 3.8 Hz -> 3.2 Hz)
+    shifted_rec = np.column_stack([
+        0.03 * np.sin(2 * np.pi * 6.7 * t) + rng.normal(0, 0.002, 1000),
+        0.03 * np.sin(2 * np.pi * 3.2 * t) + rng.normal(0, 0.002, 1000),
+        0.03 * np.sin(2 * np.pi * 6.7 * t) + rng.normal(0, 0.002, 1000),
+        0.03 * np.sin(2 * np.pi * 3.2 * t) + rng.normal(0, 0.002, 1000),
+        np.full(1000, 12.0),
+    ]).astype(np.float32)
+
+    def _run_sequence(clear_pers: Optional[bool], carry: bool, gap_hours: float = 4.0) -> List[AlertCandidateEvent]:
+        cfg = StructureConfig(
+            structure_id=f"old_true_{clear_pers}_{carry}_{gap_hours}",
+            name="Boundary Old True Test",
+            structure_type="bridge",
+            fs=50.0,
+            acquisition_mode=AcquisitionMode.SCHEDULED_RECORDINGS,
+            sensors=[
+                SchemaSensor(id="k1_y", name="k1_y", type=SensorType.ACCEL, channel_index=0, axis="ay"),
+                SchemaSensor(id="k2_z", name="k2_z", type=SensorType.ACCEL, channel_index=1, axis="az"),
+                SchemaSensor(id="k3_y", name="k3_y", type=SensorType.ACCEL, channel_index=2, axis="ay"),
+                SchemaSensor(id="k4_z", name="k4_z", type=SensorType.ACCEL, channel_index=3, axis="az"),
+                SchemaSensor(id="t1", name="t1", type=SensorType.TEMP, channel_index=4, axis="temp"),
+            ],
+            modes=[
+                ModeConfig(name="M1", band_hz=(2.8, 4.2), channel_type="az"),
+                ModeConfig(name="M2", band_hz=(6.2, 7.2), channel_type="ay"),
+            ],
+            detectors=[DetectorConfig(detector_id="spectral_tracking", type="spectral_tracking", update_cadence_seconds=20.0, min_channels=2, params={"window_sec": 20.0, "nperseg": 256, "persistence_k": 2, "ewma_tau": 1.5, "ewma_min_observations": 3})],
+            ingestion=IngestionSourceConfig(
+                type="replay",
+                reset_on_recording_boundary=True,
+                clear_persistence_on_recording_boundary=clear_pers,
+                carry_spectral_state_across_recordings=carry,
+                detector_state_max_gap_hours=24.0,
+            ),
+        )
+        rt = StructureRegistry().add(cfg, load_artifacts=False)
+        det = rt.detectors["spectral_tracking"]
+        assert isinstance(det, SpectralTrackingDetector)
+        det.fit(train_recs, val_recordings=train_recs[:3])
+        det.ewma_tau = 1.5
+        det.ewma_min_observations = 3
+        events: List[AlertCandidateEvent] = []
+
+        class _Cap:
+            def submit_background(self, ev: AlertCandidateEvent) -> None:
+                events.append(ev)
+
+        rt.alert_bridge = _Cap()
+        base_ns = 1700000000_000_000_000
+        for idx in range(4):
+            t_ns = base_ns + idx * int(gap_hours * 3600 * 1_000_000_000)
+            rt.push_ingestion_item(LifecycleEvent(event_type=EventType.RECORDING_START, structure_id=cfg.structure_id, source_id="replay", timestamp_ns=t_ns, details={"recording_id": f"r{idx}"}))
+            rt.push_ingestion_item(Frame(structure_id=cfg.structure_id, sensor_ids=cfg.channel_names, t0=t_ns, fs=50.0, samples=shifted_rec.copy(), seq=idx, source_id="replay", flags={"recording_id": f"r{idx}", "historical_replay": True}))
+            assert len(det.ring_buffer) == 1000
+            rt.push_ingestion_item(LifecycleEvent(event_type=EventType.RECORDING_END, structure_id=cfg.structure_id, source_id="replay", details={"recording_id": f"r{idx}"}))
+            # Sample buffer ALWAYS resets on boundary regardless of persistence flag
+            assert len(det.ring_buffer) == 0
+        return events
+
+    evs_old_true = _run_sequence(True, False, gap_hours=4.0)
+    assert sum(1 for e in evs_old_true if e.detector_state == "CRITICAL") == 0
+    assert sum(1 for e in evs_old_true if e.detector_state == "DRIFTING") == 0
+
+    evs_shipped = _run_sequence(None, True, gap_hours=4.0)
+    assert sum(1 for e in evs_shipped if e.detector_state == "CRITICAL") >= 1
+    assert sum(1 for e in evs_shipped if e.detector_state == "DRIFTING") >= 1
+
+    evs_expired = _run_sequence(None, True, gap_hours=25.0)
+    assert sum(1 for e in evs_expired if e.detector_state == "CRITICAL") == 0
+    assert sum(1 for e in evs_expired if e.detector_state == "DRIFTING") == 0
+
+
+@pytest.mark.asyncio
+async def test_cross_channel_spikes_transient_load_vs_single_channel_repeated_sensor_fault(clean_r2_db, test_session_maker):
+    """Round 4 Item 6: Cross-channel spikes log TRANSIENT_LOAD without MAINTENANCE; single-channel repeated spikes page MAINTENANCE."""
+    from app.alerts.runtime_bridge import RuntimeAlertBridge
+    from app.db.models import Event
+    from app.detectors.registry import StructureRegistry
+    from app.ingestion.base import Frame
+
+    rng = np.random.default_rng(99)
+    t = np.arange(500) / 50.0
+    train_recs = [
+        np.column_stack([
+            0.05 * np.sin(2 * np.pi * 6.7 * t) + rng.normal(0, 0.004, 500),
+            0.05 * np.sin(2 * np.pi * 3.8 * t) + rng.normal(0, 0.004, 500),
+            0.05 * np.sin(2 * np.pi * 6.7 * t) + rng.normal(0, 0.004, 500),
+            0.05 * np.sin(2 * np.pi * 3.8 * t) + rng.normal(0, 0.004, 500),
+            np.full(500, 12.0),
+        ]).astype(np.float32)
+        for _ in range(4)
+    ]
+
+    cfg = StructureConfig(
+        structure_id="spike_rule_s",
+        name="Spike Rule Bridge",
+        structure_type="bridge",
+        fs=50.0,
+        acquisition_mode=AcquisitionMode.CONTINUOUS,
+        sensors=[
+            SchemaSensor(id="k1_y", name="k1_y", type=SensorType.ACCEL, channel_index=0, axis="ay"),
+            SchemaSensor(id="k2_z", name="k2_z", type=SensorType.ACCEL, channel_index=1, axis="az"),
+            SchemaSensor(id="k3_y", name="k3_y", type=SensorType.ACCEL, channel_index=2, axis="ay"),
+            SchemaSensor(id="k4_z", name="k4_z", type=SensorType.ACCEL, channel_index=3, axis="az"),
+            SchemaSensor(id="t1", name="t1", type=SensorType.TEMP, channel_index=4, axis="temp"),
+        ],
+        modes=[
+            ModeConfig(name="M1", band_hz=(3.4, 4.2), channel_type="az"),
+            ModeConfig(name="M2", band_hz=(6.2, 7.2), channel_type="ay"),
+        ],
+        detectors=[DetectorConfig(detector_id="spectral_tracking", type="spectral_tracking", update_cadence_seconds=2.0, min_channels=2, params={"window_sec": 10.0, "nperseg": 256})],
+        ingestion=IngestionSourceConfig(type="live"),
+    )
+    cfg.quality.fault_persist_frames = 3
+    async with test_session_maker() as s:
+        s.add(Structure(structure_id="spike_rule_s", org_id="default_org", name="Spike Rule Bridge", structure_type="bridge", lifecycle_state="LIVE"))
+        await s.commit()
+
+    rt = StructureRegistry().add(cfg, load_artifacts=False)
+    rt.quality_layer.calibrate(train_recs, fs=50.0)
+    rt.detectors["spectral_tracking"].fit(train_recs, val_recordings=train_recs[:3])
+    bridge = RuntimeAlertBridge(session_maker=test_session_maker)
+    rt.alert_bridge = bridge
+
+    import time
+    now_ns = int(time.time() * 1e9)
+    # 1. Cross-channel spikes (all 4 accel channels spike together for 4 frames) -> TRANSIENT_LOAD logs, ZERO MAINTENANCE alerts
+    for i in range(4):
+        arr = train_recs[0][:250].copy()
+        arr[125:128, :4] += 1.5
+        rt.push_ingestion_item(Frame(structure_id="spike_rule_s", sensor_ids=cfg.channel_names, t0=now_ns + i * 5_000_000_000, fs=50.0, samples=arr, seq=i, source_id="live", flags={}))
+    if bridge._drain_task is not None:
+        await bridge._drain_task
+
+    async with test_session_maker() as s:
+        tl_cnt = int((await s.execute(select(func.count(Event.event_id)).where(Event.structure_id == "spike_rule_s", Event.type == "TRANSIENT_LOAD"))).scalar() or 0)
+        maint_cnt_1 = int((await s.execute(select(func.count(Alert.id)).where(Alert.structure_id == "spike_rule_s", Alert.alert_class == "MAINTENANCE"))).scalar() or 0)
+        assert tl_cnt >= 1 and maint_cnt_1 == 0
+
+    # 2. Isolated single-channel spikes on k1_y repeatedly for 4 frames -> MUST page MAINTENANCE (SENSOR_FAULT)
+    for i in range(4, 8):
+        arr = train_recs[0][:250].copy()
+        arr[125:128, 0] += 2.0
+        rt.push_ingestion_item(Frame(structure_id="spike_rule_s", sensor_ids=cfg.channel_names, t0=now_ns + i * 5_000_000_000, fs=50.0, samples=arr, seq=i, source_id="live", flags={}))
+    if bridge._drain_task is not None:
+        await bridge._drain_task
+
+    async with test_session_maker() as s:
+        maint_rows = (await s.execute(select(Alert).where(Alert.structure_id == "spike_rule_s", Alert.alert_class == "MAINTENANCE"))).scalars().all()
+        assert len(maint_rows) == 1
+        assert maint_rows[0].alert_subtype == "SENSOR_FAULT"
+        assert maint_rows[0].affected_items == ["k1_y"]
+
+
+@pytest.mark.asyncio
+async def test_recurrence_after_cleared_notifies_and_tracks_confirming_evidence_only(clean_r2_db, test_session_maker):
+    """Round 4 Item 4: Active STRUCTURAL clears -> condition_cleared=True; later recurrence re-notifies & updates confirming evidence range."""
+    sm = test_session_maker
+    svc = AlertService()
+    t0 = datetime.datetime(2026, 12, 8, 8, 0, tzinfo=datetime.timezone.utc)
+    async with sm() as s:
+        await _seed_routing(s, sid="rec_s")
+        # Episode 1: confirming window [t0, t0 + 10m]
+        a = await svc.ingest_event(s, AlertCandidateEvent(
+            structure_id="rec_s", structure_name="Rec Bridge", lifecycle_state="LIVE",
+            detector_state="CRITICAL", detector_id="spectral_tracking", timestamp=t0 + datetime.timedelta(minutes=10),
+            evidence_from=t0, evidence_to=t0 + datetime.timedelta(minutes=10),
+            affected_items=["M1"], summary="Ep 1", source_mode="live", confirmed=True,
+        ))
+        assert a.evidence_from == t0 and a.evidence_to == t0 + datetime.timedelta(minutes=10)
+        # 3 clear intervals -> condition_cleared=True, still OPEN
+        for k in range(1, 4):
+            await svc.ingest_event(s, AlertCandidateEvent(
+                structure_id="rec_s", structure_name="Rec Bridge", lifecycle_state="LIVE",
+                detector_state="NORMAL", detector_id="spectral_tracking", timestamp=t0 + datetime.timedelta(hours=k),
+                affected_items=["M1"], summary="Clear", source_mode="live",
+            ))
+        await s.refresh(a)
+        assert a.lifecycle_status == "OPEN" and a.condition_cleared is True
+
+        # Episode 2 recurrence at t0 + 12h with confirming range [t0+12h, t0+12h10m]
+        rec_from = t0 + datetime.timedelta(hours=12)
+        rec_to = rec_from + datetime.timedelta(minutes=10)
+        await svc.ingest_event(s, AlertCandidateEvent(
+            structure_id="rec_s", structure_name="Rec Bridge", lifecycle_state="LIVE",
+            detector_state="CRITICAL", detector_id="spectral_tracking", timestamp=rec_to,
+            evidence_from=rec_from, evidence_to=rec_to,
+            affected_items=["M1"], summary="Ep 2 recurrence", source_mode="live", confirmed=True,
+        ))
+        await s.commit()
+        await s.refresh(a)
+        assert a.condition_cleared is False
+        assert a.evidence_from == rec_from and a.evidence_to == rec_to
+        hist_reasons = [h.reason for h in (await s.execute(select(AlertHistory).where(AlertHistory.alert_id == a.id))).scalars().all()]
+        assert "RECURRENCE_AFTER_CLEARED" in hist_reasons
+        jobs = (await s.execute(select(NotificationJob).where(NotificationJob.alert_id == a.id, NotificationJob.channel_type != "IN_APP"))).scalars().all()
+        assert len(jobs) == 4
+        assert any(j.reason_tag == "initial_open" for j in jobs)
+        assert any("recurred_after_clear" in j.reason_tag for j in jobs)
+
+
+@pytest.mark.asyncio
+async def test_runtime_bridge_critical_priority_never_dropped_on_overflow(clean_r2_db, test_session_maker):
+    """Round 4 Item 5: RuntimeAlertBridge overflow drops non-critical warnings first and NEVER drops CRITICAL."""
+    from app.alerts.runtime_bridge import RuntimeAlertBridge
+
+    async with test_session_maker() as s:
+        s.add(Structure(structure_id="prio_s", org_id="default_org", name="Priority Bridge", structure_type="bridge", lifecycle_state="LIVE"))
+        await s.commit()
+
+    bridge = RuntimeAlertBridge(session_maker=test_session_maker, max_queue_size=3)
+    t0 = datetime.datetime(2026, 12, 8, 9, 0, tzinfo=datetime.timezone.utc)
+    for i in range(15):
+        bridge.submit_background(_ev(sid="prio_s", st="WARNING", det=f"w_{i}", items=["M"], ts=t0 + datetime.timedelta(seconds=i)))
+    for i in range(3):
+        bridge.submit_background(_ev(sid="prio_s", st="CRITICAL", det=f"c_{i}", items=["M"], ts=t0 + datetime.timedelta(seconds=20 + i)))
+    if bridge._drain_task is not None:
+        await bridge._drain_task
+
+    assert bridge.dropped_non_critical > 0
+    assert bridge.dropped_critical == 0
+    async with test_session_maker() as s:
+        crit_cnt = int((await s.execute(select(func.count(Alert.id)).where(Alert.structure_id == "prio_s", Alert.severity == "CRITICAL"))).scalar() or 0)
+        assert crit_cnt == 3

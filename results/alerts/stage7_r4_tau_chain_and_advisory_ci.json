@@ -1,0 +1,218 @@
+{
+  "tau_chain": [
+    {
+      "step": "Step 0",
+      "single_change_applied": "Stage 6 Protocol B baseline (SpectralTracker_S1, healthy-train fit, 12*std gate, all temps)",
+      "n_healthy_val_valid": 84,
+      "tau_single_99": 28.9151,
+      "tau_ewma_99": 7.0825,
+      "changed_val_valid": 129,
+      "changed_val_ewma_hits_all_obs": 129,
+      "changed_val_recall_pct": 100.0
+    },
+    {
+      "step": "Step 1",
+      "single_change_applied": "Weights: Protocol B fit -> ARTIFACT_WEIGHTS (still SpectralTracker_S1, 12*std, all temps)",
+      "n_healthy_val_valid": 84,
+      "tau_single_99": 31.4922,
+      "tau_ewma_99": 6.6473,
+      "changed_val_valid": 129,
+      "changed_val_ewma_hits_all_obs": 129,
+      "changed_val_recall_pct": 100.0
+    },
+    {
+      "step": "Step 2",
+      "single_change_applied": "Extractor: SpectralTracker_S1 -> SpectralTrackingDetector (1.10x prominence + runtime fallback axes, 12*std active, all temps)",
+      "n_healthy_val_valid": 82,
+      "tau_single_99": 31.7192,
+      "tau_ewma_99": 6.6201,
+      "changed_val_valid": 128,
+      "changed_val_ewma_hits_all_obs": 128,
+      "changed_val_recall_pct": 100.0
+    },
+    {
+      "step": "Step 3",
+      "single_change_applied": "Temperature filter: none -> [1.5, 23.5] C operational envelope (J13 R2/R3 n=61 baseline)",
+      "n_healthy_val_valid": 61,
+      "tau_single_99": 20.8809,
+      "tau_ewma_99": 5.6938,
+      "changed_val_valid": 127,
+      "changed_val_ewma_hits_all_obs": 127,
+      "changed_val_recall_pct": 100.0
+    },
+    {
+      "step": "Step 4",
+      "single_change_applied": "Channel axis map: unmapped fallback [0,2]/[1,3] -> shipped kw51.yaml [az,ay,az,az] matching HDF5 columns",
+      "n_healthy_val_valid": 60,
+      "tau_single_99": 40.213,
+      "tau_ewma_99": 13.5159,
+      "changed_val_valid": 122,
+      "changed_val_ewma_hits_all_obs": 100,
+      "changed_val_recall_pct": 81.97
+    },
+    {
+      "step": "Step 5",
+      "single_change_applied": "Bad-sample gate: 12*std offline crest gate -> DataQualityLayer usable_mask (runtime pipeline)",
+      "n_healthy_val_valid": 84,
+      "tau_single_99": 32.7909,
+      "tau_ewma_99": 13.7441,
+      "changed_val_valid": 194,
+      "changed_val_ewma_hits_all_obs": 163,
+      "changed_val_recall_pct": 84.02
+    }
+  ],
+  "reconciliation_129_vs_138_of_147": {
+    "total_changed_val_recordings": 205,
+    "offline_12sigma_crest_valid_n": 129,
+    "offline_12sigma_hits": 129,
+    "runtime_quality_mask_valid_n": 194,
+    "runtime_min_obs_10_drifting_n_shipped_axes": 163,
+    "runtime_ewma_tau_shipped_axes": 13.7441,
+    "explanation": "205 changed-val total recordings: offline 12*std crest gate drops transient high-crest crossings leaving N=129 (129/129 valid hits). Runtime DataQualityLayer + usable_mask retains multi-channel non-clipped recordings yielding N=194 valid evaluations; the 9 valid non-drifting recordings occur cleanly before ewma_obs_count reaches ewma_min_observations=10."
+  },
+  "tau_ewma_confidence_intervals": {
+    "n61_j13": {
+      "label": "J13 fallback axes [1.5,23.5]C (n=61)",
+      "n": 61,
+      "point_estimate_99pct": 5.6938,
+      "sample_min": 1.8932,
+      "sample_max": 5.8215,
+      "order_stat_exact_max_upper_coverage_prob_q99": 0.4583,
+      "bootstrap_iid_95ci": [
+        5.0832,
+        5.8215
+      ],
+      "bootstrap_block6_95ci": [
+        2.8512,
+        5.8215
+      ]
+    },
+    "shipped_kw51": {
+      "label": "Shipped kw51.yaml [az,ay,az,az] runtime valid",
+      "n": 84,
+      "point_estimate_99pct": 13.7441,
+      "sample_min": 3.2298,
+      "sample_max": 14.1963,
+      "order_stat_exact_max_upper_coverage_prob_q99": 0.5701,
+      "bootstrap_iid_95ci": [
+        12.7135,
+        14.1963
+      ],
+      "bootstrap_block6_95ci": [
+        11.9656,
+        14.1963
+      ]
+    }
+  },
+  "cold_vs_warming_1p5_5c": {
+    "cold_stats": {
+      "n_valid_in_bin": 36,
+      "drifting_count": 0,
+      "score_mean": 3.522,
+      "score_median": 3.258,
+      "score_p95": 6.243,
+      "score_max": 13.709,
+      "ewma_mean": 3.036,
+      "ewma_max": 3.744,
+      "count_by_month": {
+        "ambient_201901": 36
+      },
+      "drifting_by_month": {},
+      "mean_abs_residual_mhz": {
+        "mode1_res": 1.422,
+        "mode2_res": 3.603,
+        "mode3_res": 7.756,
+        "mode4_res": 28.131
+      }
+    },
+    "warming_stats": {
+      "n_valid_in_bin": 57,
+      "drifting_count": 16,
+      "score_mean": 6.314,
+      "score_median": 2.94,
+      "score_p95": 28.293,
+      "score_max": 55.052,
+      "ewma_mean": 5.439,
+      "ewma_max": 12.355,
+      "count_by_month": {
+        "ambient_201902": 33,
+        "ambient_201903": 13,
+        "ambient_201904": 11
+      },
+      "drifting_by_month": {
+        "ambient_201902": 13,
+        "ambient_201903": 3
+      },
+      "mean_abs_residual_mhz": {
+        "mode1_res": 2.928,
+        "mode2_res": 7.626,
+        "mode3_res": 6.374,
+        "mode4_res": 27.77
+      }
+    },
+    "plot_path": "results/alerts/stage7_r4_cold_vs_warming_1p5_5c.png"
+  },
+  "sawtooth_tracemalloc_vs_uss": {
+    "samples": [
+      {
+        "seq": 19,
+        "python_heap_cur_mb": 52.29,
+        "python_heap_peak_mb": 52.98,
+        "uss_mb": 261.86,
+        "rss_mb": 300.46
+      },
+      {
+        "seq": 39,
+        "python_heap_cur_mb": 52.43,
+        "python_heap_peak_mb": 52.98,
+        "uss_mb": 226.1,
+        "rss_mb": 265.14
+      },
+      {
+        "seq": 59,
+        "python_heap_cur_mb": 52.55,
+        "python_heap_peak_mb": 52.98,
+        "uss_mb": 203.25,
+        "rss_mb": 243.03
+      },
+      {
+        "seq": 79,
+        "python_heap_cur_mb": 52.68,
+        "python_heap_peak_mb": 52.98,
+        "uss_mb": 198.49,
+        "rss_mb": 238.31
+      },
+      {
+        "seq": 99,
+        "python_heap_cur_mb": 52.79,
+        "python_heap_peak_mb": 52.98,
+        "uss_mb": 183.05,
+        "rss_mb": 222.83
+      },
+      {
+        "seq": 119,
+        "python_heap_cur_mb": 52.9,
+        "python_heap_peak_mb": 53.03,
+        "uss_mb": 123.49,
+        "rss_mb": 153.97
+      },
+      {
+        "seq": 139,
+        "python_heap_cur_mb": 53.0,
+        "python_heap_peak_mb": 53.17,
+        "uss_mb": 107.72,
+        "rss_mb": 138.08
+      },
+      {
+        "seq": 159,
+        "python_heap_cur_mb": 53.07,
+        "python_heap_peak_mb": 53.25,
+        "uss_mb": 97.74,
+        "rss_mb": 128.24
+      }
+    ],
+    "after_gc_python_heap_mb": 52.88,
+    "after_gc_uss_mb": 262.23,
+    "after_gc_rss_mb": 291.73
+  }
+}

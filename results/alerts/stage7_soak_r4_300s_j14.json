@@ -1,0 +1,365 @@
+{
+  "hardware": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "cpu_count_logical": 12,
+    "ram_gb": 7.2
+  },
+  "measured_process": {
+    "pid": 9488,
+    "name": "python.exe",
+    "script": "scripts/run_stage7_soak_3600s_j14.py",
+    "memory_note": "Windows Working Set (RSS) is trimmed under OS memory pressure from 15 running Docker containers while private USS remains steady."
+  },
+  "torch_proof": {
+    "torch_imported_in_sys_modules": true,
+    "torch_version": "2.8.0+cpu",
+    "cuda_available": false,
+    "waveform_ae_models": {
+      "soak_real_00": {
+        "model_class": "LSTMAutoencoder",
+        "param_count": 88706,
+        "device": "cpu"
+      },
+      "soak_real_01": {
+        "model_class": "LSTMAutoencoder",
+        "param_count": 88706,
+        "device": "cpu"
+      },
+      "soak_real_02": {
+        "model_class": "LSTMAutoencoder",
+        "param_count": 88706,
+        "device": "cpu"
+      },
+      "soak_real_03": {
+        "model_class": "LSTMAutoencoder",
+        "param_count": 88706,
+        "device": "cpu"
+      }
+    }
+  },
+  "per_detector_output_counts": {
+    "waveform_ae": {
+      "total": 4784,
+      "LOW_CONFIDENCE": 960,
+      "WARNING": 12,
+      "CRITICAL": 3812
+    },
+    "spectral_tracking": {
+      "total": 1608,
+      "LOW_CONFIDENCE": 376,
+      "NORMAL": 1104,
+      "WARNING": 124,
+      "CRITICAL": 4
+    }
+  },
+  "critical_first_notification_audit": {
+    "structural_critical_incidents_total": 72,
+    "with_external_notification_job_count": 72,
+    "with_external_notification_sent_count": 72,
+    "missing_external_job_alert_ids": [],
+    "all_critical_notified": true,
+    "critical_first_latency_sec": {
+      "count": 68,
+      "p50": 0.153,
+      "p95": 0.688,
+      "p99": 0.909,
+      "max": 1.016
+    }
+  },
+  "bridge_queue_drops": {
+    "bridge_max_queue_size": 100,
+    "dropped_critical": 0,
+    "dropped_non_critical": 0
+  },
+  "capacity_statement": {
+    "workload_profile": "4 structures x 4 frames/s x 100 samples/frame (50 Hz) + PyTorch LSTMAutoencoder + Welch PSD",
+    "cores_used_mean": 3.37,
+    "cores_per_structure_measured": 0.843,
+    "structures_per_core_raw": 1.19,
+    "structures_per_core_safe_70pct_headroom": 0.83
+  },
+  "duration_sec_target": 300,
+  "duration_sec_measured": 300.96,
+  "structures_active": 4,
+  "smtp_delay_sec": 0.2,
+  "frames_submitted": 4784,
+  "frames_processed_through_quality_and_detectors": 4784,
+  "nominal_frames_per_sec": 16.0,
+  "effective_frames_per_sec_overall": 15.9,
+  "effective_frames_per_sec_mean": 15.92,
+  "alerts_total": 324,
+  "alerts_suppressed_by_maintenance": 2,
+  "external_jobs_total": 94,
+  "external_jobs_per_structure": {
+    "soak_real_03": 22,
+    "soak_real_00": 24,
+    "soak_real_02": 24,
+    "soak_real_01": 24
+  },
+  "storm_summary_jobs": 4,
+  "storm_grouped_excess_notifications": 233,
+  "smtp_delivered_count": 94,
+  "dead_jobs_total": 0,
+  "end_queue_depth": 0,
+  "peak_outbox_queue_depth": 5,
+  "peak_ingestion_queue_depth": 4,
+  "notification_latency_sec": {
+    "count": 94,
+    "p50": 0.22,
+    "p95": 0.898,
+    "max": 1.107
+  },
+  "memory_rss_mb": {
+    "p10": 49.06,
+    "median_steady_state": 57.16,
+    "peak": 262.5
+  },
+  "memory_uss_mb": {
+    "min": 36.05,
+    "median_steady_state": 43.99,
+    "peak": 250.12
+  },
+  "cpu_pct_mean": 336.89,
+  "samples": [
+    {
+      "elapsed_sec": 15.0,
+      "effective_frames_per_sec": 15.99,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 34,
+      "rss_mb": 55.7,
+      "uss_mb": 41.92,
+      "private_mb": 1271.36,
+      "cpu_pct": 321.7
+    },
+    {
+      "elapsed_sec": 30.1,
+      "effective_frames_per_sec": 16.13,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 34,
+      "rss_mb": 44.23,
+      "uss_mb": 36.05,
+      "private_mb": 1271.86,
+      "cpu_pct": 311.4
+    },
+    {
+      "elapsed_sec": 45.1,
+      "effective_frames_per_sec": 15.72,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 38,
+      "rss_mb": 49.4,
+      "uss_mb": 36.34,
+      "private_mb": 1271.89,
+      "cpu_pct": 259.9
+    },
+    {
+      "elapsed_sec": 60.1,
+      "effective_frames_per_sec": 16.0,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 42,
+      "rss_mb": 50.71,
+      "uss_mb": 37.71,
+      "private_mb": 1272.89,
+      "cpu_pct": 290.5
+    },
+    {
+      "elapsed_sec": 75.2,
+      "effective_frames_per_sec": 15.98,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 50,
+      "rss_mb": 59.86,
+      "uss_mb": 45.6,
+      "private_mb": 1273.05,
+      "cpu_pct": 301.9
+    },
+    {
+      "elapsed_sec": 90.2,
+      "effective_frames_per_sec": 15.98,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 50,
+      "rss_mb": 52.95,
+      "uss_mb": 38.83,
+      "private_mb": 1273.05,
+      "cpu_pct": 377.7
+    },
+    {
+      "elapsed_sec": 105.2,
+      "effective_frames_per_sec": 15.98,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 54,
+      "rss_mb": 46.02,
+      "uss_mb": 36.46,
+      "private_mb": 1273.5,
+      "cpu_pct": 317.9
+    },
+    {
+      "elapsed_sec": 120.2,
+      "effective_frames_per_sec": 15.73,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 58,
+      "rss_mb": 57.1,
+      "uss_mb": 43.96,
+      "private_mb": 1273.66,
+      "cpu_pct": 340.5
+    },
+    {
+      "elapsed_sec": 135.2,
+      "effective_frames_per_sec": 15.96,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 62,
+      "rss_mb": 58.09,
+      "uss_mb": 44.91,
+      "private_mb": 1274.1,
+      "cpu_pct": 323.8
+    },
+    {
+      "elapsed_sec": 150.3,
+      "effective_frames_per_sec": 15.97,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 62,
+      "rss_mb": 49.45,
+      "uss_mb": 36.38,
+      "private_mb": 1273.61,
+      "cpu_pct": 357.3
+    },
+    {
+      "elapsed_sec": 165.3,
+      "effective_frames_per_sec": 15.97,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 66,
+      "rss_mb": 57.36,
+      "uss_mb": 44.17,
+      "private_mb": 1273.61,
+      "cpu_pct": 328.4
+    },
+    {
+      "elapsed_sec": 180.3,
+      "effective_frames_per_sec": 16.0,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 70,
+      "rss_mb": 57.25,
+      "uss_mb": 44.06,
+      "private_mb": 1273.61,
+      "cpu_pct": 372.8
+    },
+    {
+      "elapsed_sec": 195.3,
+      "effective_frames_per_sec": 15.98,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 74,
+      "rss_mb": 57.08,
+      "uss_mb": 43.89,
+      "private_mb": 1273.6,
+      "cpu_pct": 333.2
+    },
+    {
+      "elapsed_sec": 210.3,
+      "effective_frames_per_sec": 15.97,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 74,
+      "rss_mb": 57.22,
+      "uss_mb": 44.02,
+      "private_mb": 1273.61,
+      "cpu_pct": 378.3
+    },
+    {
+      "elapsed_sec": 225.4,
+      "effective_frames_per_sec": 16.0,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 78,
+      "rss_mb": 57.78,
+      "uss_mb": 44.56,
+      "private_mb": 1274.63,
+      "cpu_pct": 333.4
+    },
+    {
+      "elapsed_sec": 240.3,
+      "effective_frames_per_sec": 16.0,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 82,
+      "rss_mb": 57.99,
+      "uss_mb": 44.78,
+      "private_mb": 1274.63,
+      "cpu_pct": 375.4
+    },
+    {
+      "elapsed_sec": 255.3,
+      "effective_frames_per_sec": 15.73,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 86,
+      "rss_mb": 58.2,
+      "uss_mb": 44.98,
+      "private_mb": 1274.62,
+      "cpu_pct": 331.1
+    },
+    {
+      "elapsed_sec": 270.4,
+      "effective_frames_per_sec": 16.21,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 86,
+      "rss_mb": 56.89,
+      "uss_mb": 43.67,
+      "private_mb": 1274.63,
+      "cpu_pct": 390.0
+    },
+    {
+      "elapsed_sec": 285.4,
+      "effective_frames_per_sec": 15.72,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 90,
+      "rss_mb": 58.69,
+      "uss_mb": 45.12,
+      "private_mb": 1274.68,
+      "cpu_pct": 329.1
+    },
+    {
+      "elapsed_sec": 300.4,
+      "effective_frames_per_sec": 15.45,
+      "nominal_frames_per_sec": 16.0,
+      "outbox_queue_depth": 0,
+      "ingestion_queue_depth": 0,
+      "ext_sent_total": 94,
+      "rss_mb": 262.5,
+      "uss_mb": 250.12,
+      "private_mb": 1274.64,
+      "cpu_pct": 363.5
+    }
+  ]
+}

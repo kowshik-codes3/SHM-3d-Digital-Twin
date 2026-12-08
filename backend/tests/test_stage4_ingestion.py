@@ -126,7 +126,7 @@ def test_j8_backpressure_bounded_queue_drops_oldest_gracefully():
 
 
 def test_j9_scheduled_recording_boundary_resets_buffers_and_persistence():
-    """J.9: RECORDING_END/START clears resampler, detector ring buffers, and persistence; tracks recordings/hours."""
+    """J.9: RECORDING_END/START always resets buffers; spectral_tracking carries state up to max_gap unless explicitly wiped."""
     cfg = _make_kw51_cfg()
     cfg.ingestion.reset_on_recording_boundary = True
     reg = StructureRegistry()
@@ -138,11 +138,13 @@ def test_j9_scheduled_recording_boundary_resets_buffers_and_persistence():
     # Simulate partial state accumulated in Recording 1
     s1.consecutive_alerts = 2
     s1.ewma_score = 42.0
+    t1_ns = 1546300800_000_000_000
     rt.push_ingestion_item(
         LifecycleEvent(
             event_type=EventType.RECORDING_START,
             structure_id="kw51",
             source_id="replay",
+            timestamp_ns=t1_ns,
             details={"recording_id": "rec_01"},
         )
     )
@@ -152,7 +154,7 @@ def test_j9_scheduled_recording_boundary_resets_buffers_and_persistence():
         Frame(
             structure_id="kw51",
             sensor_ids=cfg.channel_names,
-            t0=1546300800_000_000_000,
+            t0=t1_ns,
             fs=50.0,
             samples=chunk,
             seq=0,
@@ -163,7 +165,7 @@ def test_j9_scheduled_recording_boundary_resets_buffers_and_persistence():
     assert len(s1.ring_buffer) == 100
     assert len(wf.buffer) > 0
 
-    # End Recording 1 -> state and persistence MUST reset cleanly
+    # End Recording 1 under shipped config -> buffers reset cleanly while spectral_tracking state carries
     rt.push_ingestion_item(
         LifecycleEvent(
             event_type=EventType.RECORDING_END,
@@ -174,10 +176,24 @@ def test_j9_scheduled_recording_boundary_resets_buffers_and_persistence():
     )
     assert len(s1.ring_buffer) == 0
     assert len(wf.buffer) == 0
-    assert s1.consecutive_alerts == 0
-    assert s1.ewma_score is None
+    assert s1.consecutive_alerts == 2
+    assert s1.ewma_score == 42.0
     assert rt.recordings_completed == 1
     assert rt.hours_observed > 0.0
+
+    # Recording 2 starting > max_gap (25h > 24h) expires spectral_tracking persistence & EWMA
+    t2_ns = t1_ns + int(25 * 3600 * 1_000_000_000)
+    rt.push_ingestion_item(
+        LifecycleEvent(
+            event_type=EventType.RECORDING_START,
+            structure_id="kw51",
+            source_id="replay",
+            timestamp_ns=t2_ns,
+            details={"recording_id": "rec_02"},
+        )
+    )
+    assert s1.consecutive_alerts == 0
+    assert s1.ewma_score is None
     health = rt.get_ingestion_health()
     assert health["confirmation_delay"]["recordings"] >= 1
     assert health["confirmation_delay"]["hours"] > 0.0

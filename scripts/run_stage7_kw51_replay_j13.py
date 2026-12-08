@@ -44,7 +44,7 @@ from app.alerts.policy import AlertCandidateEvent, SILENT_LOG_ONLY_STATES
 from app.alerts.service import AlertService
 from app.alerts.templates import render_alert_notification
 from app.core.config import settings
-from app.db.models import Alert, ChannelConfig, Contact, DigestRun, NotificationJob, NotificationRule, Structure
+from app.db.models import Alert, ChannelConfig, Contact, DigestRun, Event, NotificationJob, NotificationRule, Structure
 from app.detectors.base import DetectorState
 from app.detectors.registry import StructureRuntime
 from app.detectors.spectral_tracking import SpectralTrackingDetector
@@ -78,6 +78,7 @@ settings.DATABASE_URL = TEST_DB_URL
 settings.ENVIRONMENT = "test"
 
 ARTIFACT_WEIGHTS = REPO_ROOT / "artifacts" / "kw51_lifecycle" / "spectral_tracking" / "v_kw51_s1_20261128_172304" / "model_weights.json"
+SHIPPED_KW51_YAML = REPO_ROOT / "configs" / "kw51.yaml"
 CHANGED_H5_FILES = [
     REPO_ROOT / "data" / "kw51" / "cache_50hz" / "ambient_201909_50hz.h5",
     REPO_ROOT / "data" / "kw51" / "cache_50hz" / "ambient_201910_50hz.h5",
@@ -89,7 +90,12 @@ OUT_DIR = REPO_ROOT / "results" / "alerts"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def _apply_frozen_weights(det: SpectralTrackingDetector, weights_path: Path, ewma_tau: float | None = None) -> None:
+def _apply_frozen_weights(
+    det: SpectralTrackingDetector,
+    weights_path: Path,
+    ewma_tau: float | None = None,
+    preserve_tau: bool = True,
+) -> None:
     raw = json.loads(weights_path.read_text(encoding="utf-8"))
     regs: List[HuberRegressor] = []
     for m in raw["temperature_models"]:
@@ -101,7 +107,8 @@ def _apply_frozen_weights(det: SpectralTrackingDetector, weights_path: Path, ewm
     det.regressors = regs
     det.inv_cov = np.asarray(raw["covariance_inv"], dtype=np.float64)
     det.cov = np.linalg.pinv(det.inv_cov)
-    det.tau = float(raw["operating_threshold"])
+    if not preserve_tau or not getattr(det, "tau", None):
+        det.tau = float(raw["operating_threshold"])
     det.temp_model_type = "linear"
     cov_meta = raw.get("coverage") or {}
     det.training_temp_range = (float(cov_meta.get("t_min_c", 1.5)), float(cov_meta.get("t_max_c", 23.5)))
@@ -111,6 +118,17 @@ def _apply_frozen_weights(det: SpectralTrackingDetector, weights_path: Path, ewm
 
 
 def _build_kw51_config(structure_id: str, include_waveform_ae: bool = False) -> StructureConfig:
+    """Load shipped configs/kw51.yaml verbatim, overriding only structure_id and replay source type."""
+    cfg = StructureConfig.from_yaml(SHIPPED_KW51_YAML)
+    cfg.structure_id = structure_id
+    cfg.ingestion.type = "replay"
+    if not include_waveform_ae:
+        cfg.detectors = [d for d in cfg.detectors if d.type != "waveform_ae"]
+    return cfg
+
+
+def _build_legacy_j13_config(structure_id: str, include_waveform_ae: bool = False) -> StructureConfig:
+    """Round 1-3 synthetic J13 config ([ay,az,ay,az], tau=16.61, fault_persist_frames=1)."""
     sensors = [
         SchemaSensor(id="k1_y", name="k1_y", type=SensorType.ACCEL, channel_index=0, axis="ay", unit="m/s^2"),
         SchemaSensor(id="k2_z", name="k2_z", type=SensorType.ACCEL, channel_index=1, axis="az", unit="m/s^2"),
@@ -145,7 +163,7 @@ def _build_kw51_config(structure_id: str, include_waveform_ae: bool = False) -> 
         )
     cfg = StructureConfig(
         structure_id=structure_id,
-        name="KW51 Stage 7 Replay Bridge",
+        name="KW51 Stage 7 Legacy J13 Bridge",
         structure_type="steel_arch_railway_bridge",
         fs=50.0,
         acquisition_mode=AcquisitionMode.SCHEDULED_RECORDINGS,
@@ -227,7 +245,7 @@ def _reconcile_ewma_thresholds(loader: ProtocolBSplitsLoader, weights_path: Path
 
     # C) Runtime J13 SpectralTrackingDetector (with in-envelope filter [1.5, 23.5] C on healthy-val)
     prod_det = SpectralTrackingDetector(detector_id="s1_cal", update_cadence_seconds=300.0, params={"window_sec": 300.0})
-    _apply_frozen_weights(prod_det, weights_path)
+    _apply_frozen_weights(prod_det, weights_path, preserve_tau=False)
     prod_val_all = []
     prod_val_env = []
     prod_chg_scores = []
@@ -247,6 +265,44 @@ def _reconcile_ewma_thresholds(loader: ProtocolBSplitsLoader, weights_path: Path
 
     prod_tau_all = _ewma_99(prod_val_all)
     prod_tau_env = _ewma_99(prod_val_env)
+
+    # D) Shipped configs/kw51.yaml + DataQualityLayer usable_mask (Round 4 Step 5: [az, ay, az, az], tau=28.91)
+    ship_cfg = _build_kw51_config("kw51_ship_cal")
+    ship_rt = StructureRuntime(config=ship_cfg)
+    ship_det = ship_rt.detectors["spectral_tracking"]
+    _apply_frozen_weights(ship_det, weights_path, preserve_tau=True)
+    ql = ship_rt.quality_layer
+    ship_val_env = []
+    ship_chg_scores = []
+
+    def _usable_mask_from_qr(qr_obj) -> List[bool]:
+        mask: List[bool] = []
+        for s_cfg in ship_cfg.sensors:
+            st_obj = qr_obj.sensors.get(s_cfg.id) or qr_obj.sensors.get(s_cfg.name)
+            st_str = str(getattr(st_obj.status, "value", st_obj.status)) if st_obj is not None else ""
+            mask.append(st_str not in ("FAULT", "OFFLINE"))
+        return mask
+
+    for idx_r, r in enumerate(val_recs):
+        fr = Frame(structure_id="kw51_ship_cal", sensor_ids=ship_cfg.channel_names, t0=(idx_r + 1) * 600_000_000_000, fs=50.0, samples=r, seq=idx_r, source_id="cal")
+        pairs, _ = ql.evaluate_frame(fr)
+        for _ord_f, qr in pairs:
+            fv, tc, st, _ = ship_det.extract_frequencies(r, usable_mask=_usable_mask_from_qr(qr))
+            if st == "OK" and fv is not None and tc is not None:
+                t_min, t_max = ship_det.training_temp_range
+                if t_min <= tc <= t_max:
+                    d2, _ = ship_det._compute_mahalanobis(fv, tc)
+                    ship_val_env.append(d2)
+    ql2 = StructureRuntime(config=_build_kw51_config("kw51_ship_cal_chg")).quality_layer
+    for idx_r, r in enumerate(chg_recs):
+        fr = Frame(structure_id="kw51_ship_cal_chg", sensor_ids=ship_cfg.channel_names, t0=(idx_r + 1) * 600_000_000_000, fs=50.0, samples=r, seq=idx_r, source_id="cal")
+        pairs, _ = ql2.evaluate_frame(fr)
+        for _ord_f, qr in pairs:
+            fv, tc, st, _ = ship_det.extract_frequencies(r, usable_mask=_usable_mask_from_qr(qr))
+            if st == "OK" and fv is not None and tc is not None:
+                d2, _ = ship_det._compute_mahalanobis(fv, tc)
+                ship_chg_scores.append(d2)
+    ship_tau_env = _ewma_99(ship_val_env)
 
     # Check changed-val EWMA recall under each threshold on its valid recordings
     def _chg_recall(scores: List[float], tau_e: float) -> tuple[int, int]:
@@ -278,15 +334,23 @@ def _reconcile_ewma_thresholds(loader: ProtocolBSplitsLoader, weights_path: Path
             "tau_ewma": round(prod_tau_all, 4),
             "n_healthy_val_valid": len(prod_val_all),
             "temp_filter": "none",
-            "extractor": "SpectralTrackingDetector (runtime axis-mapped)",
+            "extractor": "SpectralTrackingDetector (legacy J13 axis map)",
         },
         "db_artifact_j13_in_envelope": {
             "tau_ewma": round(prod_tau_env, 4),
             "n_healthy_val_valid": len(prod_val_env),
             "temp_filter": "[1.5, 23.5] C",
-            "extractor": "SpectralTrackingDetector (runtime axis-mapped + in-envelope)",
+            "extractor": "SpectralTrackingDetector (legacy J13 axis map + in-envelope)",
             "changed_val_hits": _chg_recall(prod_chg_scores, prod_tau_env)[0],
             "changed_val_valid": _chg_recall(prod_chg_scores, prod_tau_env)[1],
+        },
+        "shipped_yaml_gated_in_envelope": {
+            "tau_ewma": round(ship_tau_env, 4),
+            "n_healthy_val_valid": len(ship_val_env),
+            "temp_filter": "[1.5, 23.5] C + DataQualityLayer usable_mask",
+            "extractor": "configs/kw51.yaml [az, ay, az, az] + usable_mask",
+            "changed_val_hits": _chg_recall(ship_chg_scores, ship_tau_env)[0],
+            "changed_val_valid": _chg_recall(ship_chg_scores, ship_tau_env)[1],
         },
     }
 
@@ -344,6 +408,7 @@ def _replay_h5_records(
                     per_rec_log.append({
                         "month": month,
                         "recording_id": rk,
+                        "rec_ts": str(rec_meta["timestamp"]),
                         "temp_c": round(t_c, 3) if t_c is not None else None,
                         "s1_state": st_val,
                         "s1_reason": s1_out.reason if s1_out else None,
@@ -378,35 +443,126 @@ def _temp_bin_label(t: float | None) -> str:
     return ">23.5C (out-of-env)"
 
 
-def _summarize_per_recording_advisories(rec_logs: List[Dict[str, Any]], transition_events: List[AlertCandidateEvent]) -> Dict[str, Any]:
-    """Summarize both transition-event counts AND per-recording DRIFTING share, stratified by month & temp bin."""
+def _parse_ts_utc(ts_str: str | None) -> datetime.datetime | None:
+    if not ts_str:
+        return None
+    try:
+        dt = datetime.datetime.fromisoformat(str(ts_str))
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=datetime.timezone.utc)
+    except Exception:
+        return None
+
+
+def _summarize_per_recording_advisories(
+    rec_logs: List[Dict[str, Any]],
+    transition_events: List[AlertCandidateEvent],
+    rolling_window: int = 20,
+    rolling_threshold: float = 0.65,
+) -> Dict[str, Any]:
+    """Summarize transition events, recording-level state/DRIFTING rates, rolling-share rule, and time-to-first-flag (days)."""
+    from collections import deque
+
     by_month: Dict[str, Dict[str, Any]] = {}
     by_tbin: Dict[str, Dict[str, Any]] = {}
+    valid_win: deque[int] = deque(maxlen=rolling_window)
+    rolling_flags: List[bool] = []
+    min_required = int(np.ceil(rolling_window * rolling_threshold - 1e-12))
+
+    split_start_dt = _parse_ts_utc(rec_logs[0].get("rec_ts")) if rec_logs else None
+    first_flag_dt: Dict[str, datetime.datetime | None] = {
+        "WARNING": None,
+        "CRITICAL": None,
+        "EWMA_DRIFT": None,
+        "ROLLING_SHARE": None,
+    }
+
     for row in rec_logs:
-        is_valid = row["s1_state"] in ("NORMAL", "WARNING", "CRITICAL")
-        is_drift = bool(row["drift_advisory"])
+        st_u = str(row.get("s1_state", "")).upper()
+        is_valid = st_u in ("NORMAL", "WARNING", "CRITICAL")
+        is_warn = st_u == "WARNING"
+        is_crit = st_u == "CRITICAL"
+        is_drift = bool(row.get("drift_advisory", False))
+        if is_valid:
+            valid_win.append(1 if is_drift else 0)
+        is_rolling = is_valid and len(valid_win) == rolling_window and sum(valid_win) >= min_required
+        rolling_flags.append(is_rolling)
+
+        dt_cur = _parse_ts_utc(row.get("rec_ts"))
+        if dt_cur is not None:
+            if is_warn and first_flag_dt["WARNING"] is None:
+                first_flag_dt["WARNING"] = dt_cur
+            if is_crit and first_flag_dt["CRITICAL"] is None:
+                first_flag_dt["CRITICAL"] = dt_cur
+            if is_drift and first_flag_dt["EWMA_DRIFT"] is None:
+                first_flag_dt["EWMA_DRIFT"] = dt_cur
+            if is_rolling and first_flag_dt["ROLLING_SHARE"] is None:
+                first_flag_dt["ROLLING_SHARE"] = dt_cur
+
         m = row["month"]
         tb = _temp_bin_label(row["temp_c"])
         for grp_map, key in ((by_month, m), (by_tbin, tb)):
-            b = grp_map.setdefault(key, {"total_recordings": 0, "valid_recordings": 0, "drifting_recordings": 0})
+            b = grp_map.setdefault(
+                key,
+                {
+                    "total_recordings": 0,
+                    "valid_recordings": 0,
+                    "warning_recordings": 0,
+                    "critical_recordings": 0,
+                    "drifting_recordings": 0,
+                    "rolling_share_flagged_recordings": 0,
+                },
+            )
             b["total_recordings"] += 1
             if is_valid:
                 b["valid_recordings"] += 1
+            if is_warn:
+                b["warning_recordings"] += 1
+            if is_crit:
+                b["critical_recordings"] += 1
             if is_drift:
                 b["drifting_recordings"] += 1
+            if is_rolling:
+                b["rolling_share_flagged_recordings"] += 1
+
     for grp_map in (by_month, by_tbin):
         for b in grp_map.values():
-            b["drifting_recording_share"] = round(b["drifting_recordings"] / max(1, b["valid_recordings"]), 4)
-            b["drifting_share_of_total"] = round(b["drifting_recordings"] / max(1, b["total_recordings"]), 4)
+            denom_v = max(1, b["valid_recordings"])
+            denom_t = max(1, b["total_recordings"])
+            b["warning_rate_valid"] = round(b["warning_recordings"] / denom_v, 4)
+            b["critical_rate_valid"] = round(b["critical_recordings"] / denom_v, 4)
+            b["drifting_recording_share"] = round(b["drifting_recordings"] / denom_v, 4)
+            b["drifting_share_of_total"] = round(b["drifting_recordings"] / denom_t, 4)
+            b["rolling_share_rate_valid"] = round(b["rolling_share_flagged_recordings"] / denom_v, 4)
+
+    valid_total = sum(1 for r in rec_logs if r["s1_state"] in ("NORMAL", "WARNING", "CRITICAL"))
+    warn_total = sum(1 for r in rec_logs if r["s1_state"] == "WARNING")
+    crit_total = sum(1 for r in rec_logs if r["s1_state"] == "CRITICAL")
+    drift_total = sum(1 for r in rec_logs if r["drift_advisory"])
+    rolling_total = sum(1 for fl in rolling_flags if fl)
+
+    ttf_days: Dict[str, float | None] = {}
+    for key, dt_f in first_flag_dt.items():
+        if split_start_dt is not None and dt_f is not None:
+            ttf_days[key] = round((dt_f - split_start_dt).total_seconds() / 86400.0, 3)
+        else:
+            ttf_days[key] = None
+
     return {
         "transition_events": sum(1 for e in transition_events if e.detector_state == "DRIFTING"),
-        "drifting_recordings": sum(1 for r in rec_logs if r["drift_advisory"]),
-        "valid_recordings": sum(1 for r in rec_logs if r["s1_state"] in ("NORMAL", "WARNING", "CRITICAL")),
+        "drifting_recordings": drift_total,
+        "rolling_share_flagged_recordings": rolling_total,
+        "rolling_share_rule": f"W={rolling_window} valid, threshold>={rolling_threshold:.2f} (>={min_required}/{rolling_window})",
+        "warning_recordings": warn_total,
+        "critical_recordings": crit_total,
+        "valid_recordings": valid_total,
         "total_recordings": len(rec_logs),
-        "per_recording_share_valid": round(
-            sum(1 for r in rec_logs if r["drift_advisory"]) / max(1, sum(1 for r in rec_logs if r["s1_state"] in ("NORMAL", "WARNING", "CRITICAL"))),
-            4,
-        ),
+        "warning_rate_valid": round(warn_total / max(1, valid_total), 4),
+        "critical_rate_valid": round(crit_total / max(1, valid_total), 4),
+        "per_recording_share_valid": round(drift_total / max(1, valid_total), 4),
+        "rolling_share_rate_valid": round(rolling_total / max(1, valid_total), 4),
+        "split_start_utc": split_start_dt.isoformat() if split_start_dt else None,
+        "first_flag_timestamps_utc": {k: (v.isoformat() if v else None) for k, v in first_flag_dt.items()},
+        "time_to_first_flag_days": ttf_days,
         "by_month": dict(sorted(by_month.items())),
         "by_temperature_bin": by_tbin,
     }
@@ -415,18 +571,28 @@ def _summarize_per_recording_advisories(rec_logs: List[Dict[str, Any]], transiti
 async def run_j13_round2() -> Dict[str, Any]:
     loader = ProtocolBSplitsLoader()
     tau_reconciliation = _reconcile_ewma_thresholds(loader, ARTIFACT_WEIGHTS)
-    ewma_tau = float(tau_reconciliation["db_artifact_j13_in_envelope"]["tau_ewma"])
+    ewma_tau = float(tau_reconciliation["shipped_yaml_gated_in_envelope"]["tau_ewma"])
+    legacy_ewma_tau = float(tau_reconciliation["db_artifact_j13_in_envelope"]["tau_ewma"])
 
     # Fit WaveformAE strictly on healthy-train & healthy-val so both active detectors run
+    ship_tmpl = _build_kw51_config("kw51_ae_tmpl")
+    leg_tmpl = _build_legacy_j13_config("kw51_leg_tmpl")
     train_recs = loader.load_recordings(loader.get_recording_ids_for_split("healthy-train"), max_count=20)
     val_recs = loader.load_recordings(loader.get_recording_ids_for_split("healthy-val"), max_count=10)
     ae_ref = WaveformAEDetector(
         detector_id="waveform_ae",
         update_cadence_seconds=60.0,
         params={"fs": 50.0, "input_size": 5, "target_size": 4, "min_channels": 2, "seq_len": 50},
-        channel_names=["k1_y", "k2_z", "k3_y", "k4_z", "temp_c"],
+        channel_names=ship_tmpl.channel_names,
     )
     ae_ref.fit(train_recs, val_recordings=val_recs, epochs=3)
+    ae_leg = WaveformAEDetector(
+        detector_id="waveform_ae",
+        update_cadence_seconds=60.0,
+        params={"fs": 50.0, "input_size": 5, "target_size": 4, "min_channels": 2, "seq_len": 50},
+        channel_names=leg_tmpl.channel_names,
+    )
+    ae_leg.fit(train_recs, val_recordings=val_recs, epochs=3)
 
     engine = create_async_engine(TEST_DB_URL, poolclass=NullPool)
     sm = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
@@ -455,42 +621,52 @@ async def run_j13_round2() -> Dict[str, Any]:
         pass
 
     struct_id = "kw51_stage7_replay"
+    struct_legacy_111 = "kw51_legacy_111_audit"
     async with sm() as session:
-        session.add(
+        session.add_all([
             Structure(
                 structure_id=struct_id,
                 org_id="default_org",
-                name="KW51 Stage 7 Replay Bridge",
+                name="KW51 Stage 7 Replay Bridge (Shipped YAML)",
                 structure_type="steel_arch_railway_bridge",
                 lifecycle_state="LIVE",
                 active_detector_versions={"spectral_tracking": "v_kw51_s1_20261128_172304", "waveform_ae": "v1"},
-            )
-        )
+            ),
+            Structure(
+                structure_id=struct_legacy_111,
+                org_id="default_org",
+                name="KW51 Stage 7 Legacy 111-CRITICAL Audit",
+                structure_type="steel_arch_railway_bridge",
+                lifecycle_state="LIVE",
+                active_detector_versions={"spectral_tracking": "v_kw51_s1_20261128_172304", "waveform_ae": "v1"},
+            ),
+        ])
         c_eng = Contact(org_id="default_org", name="KW51 Duty Engineer", role="STRUCTURAL_ENGINEER", email="kw51-ops@example.org", is_active=True)
         ch_prod = ChannelConfig(org_id="default_org", name="Prod SMTP (Blocked in Replay)", channel_type="EMAIL", endpoint_or_host="smtp.prod.example.org", secret_ref="env:DUMMY_PROD_SMTP", is_test_sink=False, enabled=True)
         ch_mp = ChannelConfig(org_id="default_org", name="Mailpit Replay Sink", channel_type="MAILPIT", endpoint_or_host="127.0.0.1", is_test_sink=True, enabled=True)
         ch_mock = ChannelConfig(org_id="default_org", name="Mock Test Webhook", channel_type="MOCK", endpoint_or_host="mock://webhook", is_test_sink=True, enabled=True)
         session.add_all([c_eng, ch_prod, ch_mp, ch_mock])
         await session.flush()
-        for cls in ("STRUCTURAL", "MAINTENANCE", "ADVISORY"):
-            session.add(
-                NotificationRule(
-                    org_id="default_org",
-                    structure_id=struct_id,
-                    alert_class=cls,
-                    min_severity="INFO",
-                    recipient_contact_ids=[c_eng.id],
-                    channel_config_ids=[ch_prod.id, ch_mp.id, ch_mock.id],
-                    cooldown_seconds=1800,
-                    reminder_interval_seconds=1800,
-                    escalation_delay_seconds=3600,
-                    digest_only=(cls == "ADVISORY"),
-                    enabled=True,
+        for target_sid in (struct_id, struct_legacy_111):
+            for cls in ("STRUCTURAL", "MAINTENANCE", "ADVISORY"):
+                session.add(
+                    NotificationRule(
+                        org_id="default_org",
+                        structure_id=target_sid,
+                        alert_class=cls,
+                        min_severity="INFO",
+                        recipient_contact_ids=[c_eng.id],
+                        channel_config_ids=[ch_prod.id, ch_mp.id, ch_mock.id],
+                        cooldown_seconds=1800,
+                        reminder_interval_seconds=1800,
+                        escalation_delay_seconds=3600,
+                        digest_only=(cls == "ADVISORY"),
+                        enabled=True,
+                    )
                 )
-            )
         await session.commit()
 
-    # ── Part 1: Full 799-Recording Audit (201909..202001) Matching Round 1 Scope & Explaining Funnel ──
+    # ── Part 1: Full 799-Recording Audit (201909..202001) with Shipped configs/kw51.yaml ──
     months_summary: Dict[str, Any] = {}
     records_799: List[dict] = []
     for p in CHANGED_H5_FILES:
@@ -515,11 +691,10 @@ async def run_j13_round2() -> Dict[str, Any]:
     rt_799 = StructureRuntime(config=cfg_799)
     rt_799.set_lifecycle_state("LIVE")
     rt_799.source_mode = "replay"
-    rt_799.run_namespace = "stage7_j13_799"
-    _apply_frozen_weights(rt_799.detectors["spectral_tracking"], ARTIFACT_WEIGHTS, ewma_tau=ewma_tau)
+    rt_799.run_namespace = "stage7_r4_799_shipped"
+    _apply_frozen_weights(rt_799.detectors["spectral_tracking"], ARTIFACT_WEIGHTS, ewma_tau=ewma_tau, preserve_tau=True)
     rt_799.detectors["spectral_tracking"].persistence_k = 2
     rt_799.detectors["waveform_ae"] = ae_ref
-    rt_799.quality_layer.thresholds.fault_persist_frames = 1  # Preserve direct per-recording fault accounting
 
     raw_trace_799: List[Dict[str, Any]] = []
     events_799: List[AlertCandidateEvent] = []
@@ -539,17 +714,18 @@ async def run_j13_round2() -> Dict[str, Any]:
 
     first_struct_799 = next((x for x in raw_trace_799 if x["detector_state"] in ("WARNING", "CRITICAL")), None)
     if first_struct_799 is not None:
+        rec_dt = _parse_ts_utc(first_struct_799.get("rec_ts"))
+        is_retro = rec_dt is not None and rec_dt < datetime.datetime(2019, 9, 27, tzinfo=datetime.timezone.utc)
         first_struct_799 = {
             **first_struct_799,
-            "split_period": "transition-period",
-            "note": "KW51 retrofit ran 2019-05-15 to 2019-09-26; 2019-09-01 precedes changed-val (2019-09-27), so classified transition-period rather than false alarm.",
+            "split_period": "transition-period" if is_retro else "changed-post-retrofit",
+            "note": "KW51 retrofit ran 2019-05-15 to 2019-09-26; changed-val starts 2019-09-27.",
         }
     raw_by_state_799: Dict[str, int] = {}
     for x in raw_trace_799:
         raw_by_state_799[x["detector_state"]] = raw_by_state_799.get(x["detector_state"], 0) + 1
     eligible_799 = [e for e in events_799 if str(e.detector_state).upper() != "NORMAL" and str(e.detector_state).upper() not in SILENT_LOG_ONLY_STATES]
 
-    # Item 9: Audit both quality-layer spike/fault breakdown (158 transitions across KW51) & post-fix MAINTENANCE=0
     qual_spike_frames_799 = [r for r in rec_logs_799 if r["faulted_channels"]]
     qual_by_cause: Dict[str, int] = {}
     qual_by_channel_and_cause: Dict[str, int] = {}
@@ -559,13 +735,13 @@ async def run_j13_round2() -> Dict[str, Any]:
             key = f"{ch_name}::{reason}"
             qual_by_channel_and_cause[key] = qual_by_channel_and_cause.get(key, 0) + 1
     sf_events_799 = [e for e in events_799 if e.detector_state == "SENSOR_FAULT"]
+    tload_events_799 = [e for e in events_799 if e.detector_state == "TRANSIENT_LOAD"]
     transient_load_recs_799 = sum(1 for r in rec_logs_799 if r["s1_state"] == "TRANSIENT_LOAD")
     missing_peak_recs_799 = sum(1 for r in rec_logs_799 if r["s1_state"] == "MISSING_PEAK")
 
-    # Persist 799-recording replay through AlertService & track exact funnel
+    # Persist shipped 799-recording replay through AlertService & track exact funnel
     svc = AlertService()
     lat_ms: List[float] = []
-    incidents_opened_before = 0
     async with sm() as session:
         for ev in events_799:
             t0_ns = time.perf_counter_ns()
@@ -587,12 +763,13 @@ async def run_j13_round2() -> Dict[str, Any]:
         return DeliveryResult(ok=True, status_code=200, response_summary="Mock webhook captured")
 
     worker = NotificationWorker(sm, email_channel=SMTPEmailChannel(smtp_host="127.0.0.1", smtp_port=1025, use_tls=False), mock_sender=_mock_wh)
-    drain_799 = await worker.process_once(run_timers=False, batch_limit=200)
+    drain_799 = await worker.process_once(run_timers=False, batch_limit=400)
 
     async with sm() as vs:
-        alerts_799 = (await vs.execute(select(Alert).order_by(Alert.id.asc()))).scalars().all()
+        alerts_799 = (await vs.execute(select(Alert).where(Alert.structure_id == struct_id).order_by(Alert.id.asc()))).scalars().all()
         by_class_799: Dict[str, int] = {}
         maint_incidents_799: List[Dict[str, Any]] = []
+        structural_incidents_799: List[Dict[str, Any]] = []
         for a in alerts_799:
             by_class_799[a.alert_class] = by_class_799.get(a.alert_class, 0) + 1
             if a.alert_class == "MAINTENANCE":
@@ -605,7 +782,25 @@ async def run_j13_round2() -> Dict[str, Any]:
                     "occurrence_count": a.occurrence_count,
                     "summary": (a.nodes_json or {}).get("summary"),
                 })
-        jobs_rows = (await vs.execute(select(NotificationJob))).scalars().all()
+            elif a.alert_class == "STRUCTURAL":
+                structural_incidents_799.append({
+                    "id": a.id,
+                    "detector_id": a.detector_id,
+                    "severity": a.severity,
+                    "occurrence_count": a.occurrence_count,
+                    "condition_cleared": bool(a.condition_cleared),
+                    "evidence_from": a.evidence_from.isoformat() if a.evidence_from else None,
+                    "evidence_to": a.evidence_to.isoformat() if a.evidence_to else None,
+                    "first_seen": a.first_seen.isoformat() if a.first_seen else None,
+                    "last_seen": a.last_seen.isoformat() if a.last_seen else None,
+                    "summary": (a.nodes_json or {}).get("summary"),
+                })
+        tload_db_count = (await vs.execute(select(func.count()).select_from(Event).where(Event.structure_id == struct_id, Event.type == "TRANSIENT_LOAD"))).scalar_one()
+        jobs_rows = (
+            await vs.execute(
+                select(NotificationJob).join(Alert, NotificationJob.alert_id == Alert.id).where(Alert.structure_id == struct_id)
+            )
+        ).scalars().all()
         jobs_by_chan: Dict[str, int] = {}
         jobs_by_status: Dict[str, int] = {}
         jobs_by_reason: Dict[str, int] = {}
@@ -618,7 +813,77 @@ async def run_j13_round2() -> Dict[str, Any]:
                 storm_grouped_total += int((j.payload or {}).get("storm_grouped_count", 1))
         incidents_opened_before = len(alerts_799)
 
-    # ── Part 2: Canonical Changed-Val + Changed-Test & Healthy Months Advisory Path + Daily Digest Email ──
+    # Also evaluate exact legacy 111 CRITICAL stream through AlertService for Item 4 RECURRENCE_AFTER_CLEARED accounting
+    cfg_leg = _build_legacy_j13_config(struct_legacy_111, include_waveform_ae=True)
+    rt_leg = StructureRuntime(config=cfg_leg)
+    rt_leg.set_lifecycle_state("LIVE")
+    rt_leg.source_mode = "replay"
+    rt_leg.run_namespace = "legacy_111_recurrence_audit"
+    _apply_frozen_weights(rt_leg.detectors["spectral_tracking"], ARTIFACT_WEIGHTS, ewma_tau=legacy_ewma_tau, preserve_tau=False)
+    rt_leg.detectors["spectral_tracking"].persistence_k = 2
+    rt_leg.detectors["waveform_ae"] = ae_leg
+    rt_leg.quality_layer.thresholds.fault_persist_frames = 1
+    ev_leg: List[AlertCandidateEvent] = []
+    tr_leg: List[Dict[str, Any]] = []
+    rt_leg.alert_bridge = _TraceBridge(ev_leg, tr_leg)
+    _replay_h5_records(rt_leg, records_799, REPO_ROOT / "data" / "kw51" / "cache_50hz", cfg_leg, tr_leg)
+    async with sm() as ls:
+        for ev in ev_leg:
+            await svc.ingest_event(ls, ev)
+        await ls.commit()
+        leg_alerts = (await ls.execute(select(Alert).where(Alert.structure_id == struct_legacy_111).order_by(Alert.id.asc()))).scalars().all()
+        leg_jobs = (
+            await ls.execute(
+                select(NotificationJob).join(Alert, NotificationJob.alert_id == Alert.id).where(Alert.structure_id == struct_legacy_111)
+            )
+        ).scalars().all()
+    leg_jobs_by_reason: Dict[str, int] = {}
+    leg_jobs_by_chan: Dict[str, int] = {}
+    for j in leg_jobs:
+        leg_jobs_by_reason[j.reason_tag] = leg_jobs_by_reason.get(j.reason_tag, 0) + 1
+        leg_jobs_by_chan[j.channel_type] = leg_jobs_by_chan.get(j.channel_type, 0) + 1
+    legacy_111_recurrence_audit = {
+        "critical_events_emitted": sum(1 for e in ev_leg if e.detector_state == "CRITICAL"),
+        "warning_events_emitted": sum(1 for e in ev_leg if e.detector_state == "WARNING"),
+        "normal_clear_events_emitted": sum(1 for e in ev_leg if e.detector_state == "NORMAL"),
+        "structural_incidents_created": sum(1 for a in leg_alerts if a.alert_class == "STRUCTURAL"),
+        "notification_jobs_total": len(leg_jobs),
+        "external_notification_jobs_total": sum(1 for j in leg_jobs if j.channel_type != "IN_APP"),
+        "in_app_jobs_total": sum(1 for j in leg_jobs if j.channel_type == "IN_APP"),
+        "recurrence_jobs_total": sum(1 for j in leg_jobs if str(j.reason_tag).startswith("recurred_after_clear")),
+        "recurrence_episodes": sum(1 for j in leg_jobs if str(j.reason_tag).startswith("recurred_after_clear") and j.channel_type == "IN_APP"),
+        "spectral_tracking_critical_alert_jobs_total": sum(
+            1 for j in leg_jobs if any(a.id == j.alert_id and a.detector_id == "spectral_tracking" for a in leg_alerts)
+        ),
+        "spectral_tracking_critical_alert_in_app_episodes": sum(
+            1 for j in leg_jobs if j.channel_type == "IN_APP" and any(a.id == j.alert_id and a.detector_id == "spectral_tracking" for a in leg_alerts)
+        ),
+        "jobs_by_reason": leg_jobs_by_reason,
+        "jobs_by_channel": leg_jobs_by_chan,
+        "structural_incidents_detail": [
+            {
+                "id": a.id,
+                "detector_id": a.detector_id,
+                "severity": a.severity,
+                "evidence_from": a.evidence_from.isoformat() if a.evidence_from else None,
+                "evidence_to": a.evidence_to.isoformat() if a.evidence_to else None,
+                "occurrence_count": a.occurrence_count,
+            }
+            for a in leg_alerts
+            if a.alert_class == "STRUCTURAL"
+        ],
+    }
+    # Clear synthetic legacy-audit queued jobs so they don't consume org quota before digest delivery
+    leg_alert_ids = [a.id for a in leg_alerts]
+    if leg_alert_ids:
+        async with sm() as ls2:
+            await ls2.execute(
+                text("UPDATE notification_jobs SET status='SUPPRESSED' WHERE status='QUEUED' AND alert_id = ANY(:ids)"),
+                {"ids": leg_alert_ids},
+            )
+            await ls2.commit()
+
+    # ── Part 2: Shipped YAML Healthy Months & Changed-Val/Changed-Test + Rolling Share + TTF ──
     healthy_splits = ["healthy-test-cold", "healthy-test-warming", "healthy-test-warm"]
     healthy_advisory_rates: Dict[str, Any] = {}
     total_healthy_adv = 0
@@ -628,13 +893,13 @@ async def run_j13_round2() -> Dict[str, Any]:
         rt_h = StructureRuntime(config=_build_kw51_config(f"kw51_{sp}"))
         rt_h.set_lifecycle_state("LIVE")
         rt_h.source_mode = "replay"
-        _apply_frozen_weights(rt_h.detectors["spectral_tracking"], ARTIFACT_WEIGHTS, ewma_tau=ewma_tau)
+        _apply_frozen_weights(rt_h.detectors["spectral_tracking"], ARTIFACT_WEIGHTS, ewma_tau=ewma_tau, preserve_tau=True)
         tr_h: List[Dict[str, Any]] = []
         ev_h: List[AlertCandidateEvent] = []
         rec_log_h: List[Dict[str, Any]] = []
         rt_h.alert_bridge = _TraceBridge(ev_h, tr_h)
         cnt_sp, hrs_sp = _replay_h5_records(rt_h, recs_sp, REPO_ROOT / "data" / "kw51" / "cache_50hz", rt_h.config, tr_h, per_rec_log=rec_log_h)
-        adv_summary_h = _summarize_per_recording_advisories(rec_log_h, ev_h)
+        adv_summary_h = _summarize_per_recording_advisories(rec_log_h, ev_h, rolling_window=20, rolling_threshold=0.65)
         adv_cnt = adv_summary_h["transition_events"]
         total_healthy_adv += adv_cnt
         total_healthy_hours += hrs_sp
@@ -655,7 +920,7 @@ async def run_j13_round2() -> Dict[str, Any]:
         rt_c.set_lifecycle_state("LIVE")
         rt_c.source_mode = "replay"
         rt_c.run_namespace = sp
-        _apply_frozen_weights(rt_c.detectors["spectral_tracking"], ARTIFACT_WEIGHTS, ewma_tau=ewma_tau)
+        _apply_frozen_weights(rt_c.detectors["spectral_tracking"], ARTIFACT_WEIGHTS, ewma_tau=ewma_tau, preserve_tau=True)
         rt_c.detectors["waveform_ae"] = ae_ref
         tr_c: List[Dict[str, Any]] = []
         ev_c: List[AlertCandidateEvent] = []
@@ -673,19 +938,21 @@ async def run_j13_round2() -> Dict[str, Any]:
                 "spectral_tracking_ewma_advisory": sum(1 for e in ev_c if e.detector_id == "spectral_tracking_ewma" and e.detector_state == "DRIFTING"),
                 "waveform_ae_structural": sum(1 for e in ev_c if e.detector_id == "waveform_ae" and e.detector_state in ("WARNING", "CRITICAL")),
             },
-            "per_recording_drifting": _summarize_per_recording_advisories(rec_log_c, ev_c),
+            "per_recording_drifting": _summarize_per_recording_advisories(rec_log_c, ev_c, rolling_window=20, rolling_threshold=0.65),
         }
 
-    # Item 2: Boundary persistence comparison (clear_persistence_on_recording_boundary=True vs False) on 0/91 hold-out and changed-val
+    # Boundary persistence comparison (clear_persistence_on_recording_boundary=True vs False) on cold hold-out & changed-val under shipped YAML
     persistence_comparison: Dict[str, Any] = {}
     for split_key, recs_comp in (("healthy-test-cold", loader.get_recording_ids_for_split("healthy-test-cold")), ("changed-val", loader.get_recording_ids_for_split("changed-val"))):
         persistence_comparison[split_key] = {}
         for clear_flag in (True, False):
             cfg_p = _build_kw51_config(f"kw51_cmp_{split_key}_{clear_flag}")
             cfg_p.ingestion.clear_persistence_on_recording_boundary = clear_flag
+            if clear_flag:
+                cfg_p.ingestion.carry_spectral_state_across_recordings = False
             rt_p = StructureRuntime(config=cfg_p)
             rt_p.set_lifecycle_state("LIVE")
-            _apply_frozen_weights(rt_p.detectors["spectral_tracking"], ARTIFACT_WEIGHTS, ewma_tau=ewma_tau)
+            _apply_frozen_weights(rt_p.detectors["spectral_tracking"], ARTIFACT_WEIGHTS, ewma_tau=ewma_tau, preserve_tau=True)
             tr_p: List[Dict[str, Any]] = []
             ev_p: List[AlertCandidateEvent] = []
             rl_p: List[Dict[str, Any]] = []
@@ -709,11 +976,11 @@ async def run_j13_round2() -> Dict[str, Any]:
 
     # Ingest changed EWMA advisories + DriftMonitor REVIEW_RECOMMENDED on changed-val telemetry, then trigger Daily Digest Email
     bundle_dict = json.loads(ARTIFACT_WEIGHTS.read_text(encoding="utf-8"))
-    # Compute changed-val observed mode1 freq/temps for DriftMonitor
     cv_recs = loader.load_recordings(loader.get_recording_ids_for_split("changed-val"), max_count=40)
     dm_temps, dm_freqs, dm_scores = [], [], []
-    spec_tmp = SpectralTrackingDetector(params={"window_sec": 300.0})
-    _apply_frozen_weights(spec_tmp, ARTIFACT_WEIGHTS, ewma_tau=ewma_tau)
+    spec_tmp_rt = StructureRuntime(config=_build_kw51_config("kw51_dm_tmp"))
+    spec_tmp = spec_tmp_rt.detectors["spectral_tracking"]
+    _apply_frozen_weights(spec_tmp, ARTIFACT_WEIGHTS, ewma_tau=ewma_tau, preserve_tau=True)
     for r in cv_recs:
         fv, tc, st_s, _ = spec_tmp.extract_frequencies(r)
         if st_s == "OK" and fv is not None and tc is not None:
@@ -736,7 +1003,6 @@ async def run_j13_round2() -> Dict[str, Any]:
         )
         await s.commit()
 
-        # Run Daily Digest at 07:05 Europe/Brussels (06:05 UTC in Dec)
         digest_ts = datetime.datetime(2026, 12, 8, 6, 5, tzinfo=datetime.timezone.utc)
         runs = await run_daily_digests(s, now_utc=digest_ts, source_mode_filter="replay")
         await s.commit()
@@ -756,7 +1022,7 @@ async def run_j13_round2() -> Dict[str, Any]:
         mock_sender=_mock_wh,
         clock=lambda: datetime.datetime(2026, 12, 8, 6, 6, tzinfo=datetime.timezone.utc),
     )
-    digest_drain = await digest_worker.process_once(run_timers=False, batch_limit=50)
+    digest_drain = await digest_worker.process_once(run_timers=False, batch_limit=200)
 
     # ── Part 3: Sustained Sensor-Unplug (> fault_persist_frames=3) ──
     cfg_u = _build_kw51_config("kw51_unplug_r2", include_waveform_ae=True)
@@ -764,8 +1030,15 @@ async def run_j13_round2() -> Dict[str, Any]:
     rt_u = StructureRuntime(config=cfg_u)
     rt_u.set_lifecycle_state("LIVE")
     rt_u.source_mode = "replay"
-    _apply_frozen_weights(rt_u.detectors["spectral_tracking"], ARTIFACT_WEIGHTS, ewma_tau=ewma_tau)
-    rt_u.detectors["waveform_ae"] = ae_ref
+    _apply_frozen_weights(rt_u.detectors["spectral_tracking"], ARTIFACT_WEIGHTS, ewma_tau=ewma_tau, preserve_tau=True)
+    ae_u = WaveformAEDetector(
+        detector_id="waveform_ae",
+        update_cadence_seconds=60.0,
+        params={"fs": 50.0, "input_size": 5, "target_size": 4, "min_channels": 4, "seq_len": 50},
+        channel_names=cfg_u.channel_names,
+    )
+    ae_u.fit(train_recs, val_recordings=val_recs, epochs=3)
+    rt_u.detectors["waveform_ae"] = ae_u
     rt_u.detectors["spectral_tracking"].min_channels = 4
     rt_u.detectors["waveform_ae"].min_channels = 4
     unplug_evs: List[AlertCandidateEvent] = []
@@ -774,10 +1047,10 @@ async def run_j13_round2() -> Dict[str, Any]:
 
     base_clean = train_recs[0][:3000].copy()
     pre_persist_maint = 0
-    for f_idx in range(6):  # 6 frames > fault_persist_frames=3
+    for f_idx in range(6):
         bad_f = base_clean.copy()
-        bad_f[:, 1] = np.nan  # k2_z unplugged!
-        bad_f[:, 3] = np.nan  # k4_z unplugged!
+        bad_f[:, 1] = np.nan
+        bad_f[:, 3] = np.nan
         rt_u.push_ingestion_item(
             Frame(
                 structure_id="kw51_unplug_r2",
@@ -790,8 +1063,8 @@ async def run_j13_round2() -> Dict[str, Any]:
                 flags={"historical_replay": True},
             )
         )
-        if f_idx < 2:
-            pre_persist_maint += sum(1 for e in unplug_evs if e.detector_state == "SENSOR_FAULT")
+        if f_idx == 1:
+            pre_persist_maint = sum(1 for e in unplug_evs if e.detector_state == "SENSOR_FAULT")
 
     sustained_unplug_res = {
         "fault_persist_frames": cfg_u.quality.fault_persist_frames,
@@ -803,7 +1076,6 @@ async def run_j13_round2() -> Dict[str, Any]:
         "waveform_ae_state": str(rt_u.latest_outputs["waveform_ae"].state),
     }
 
-    # Fetch Mailpit messages (both immediate alert & Daily Digest email!)
     mailpit_msgs: List[Dict[str, Any]] = []
     regular_email_sample: Dict[str, Any] = {}
     digest_email_sample: Dict[str, Any] = {}
@@ -856,7 +1128,6 @@ async def run_j13_round2() -> Dict[str, Any]:
     }
     (OUT_DIR / "stage7_sample_messages.json").write_text(json.dumps(samples_out, indent=2, default=str), encoding="utf-8")
 
-    # Build clean reconciliation funnel for the 799-recording run
     funnel = {
         "recordings_replayed": rec_799_cnt,
         "recorded_hours": rec_799_hours,
@@ -872,12 +1143,47 @@ async def run_j13_round2() -> Dict[str, Any]:
         "jobs_by_status": jobs_by_status,
         "jobs_by_reason": jobs_by_reason,
         "storm_grouped_excess_notifications": storm_grouped_total,
-        "reconciliation_note": (
-            f"IN_APP jobs ({jobs_by_chan.get('IN_APP', 0)}) are committed directly as SENT during AlertService ingestion; "
-            f"worker claimed and delivered {drain_799['claimed']} external test-sink jobs "
-            f"(MAILPIT={jobs_by_chan.get('MAILPIT', 0)}, MOCK={jobs_by_chan.get('MOCK', 0)}; capped at 10 + storm_summary=2 under 10/hr/structure limit); "
-            f"production EMAIL={jobs_by_chan.get('EMAIL', 0)} blocked by source_mode=replay."
-        ),
+    }
+
+    table_provenance = {
+        "round_1": {
+            "config_source": "custom _build_kw51_config + clear_persistence_on_recording_boundary=False",
+            "axis_map": "[ay, az, ay, az]",
+            "operating_threshold_tau": 16.61,
+            "ewma_tau": "n/a (not wired)",
+            "reset_on_recording_boundary": True,
+            "clear_persistence_on_recording_boundary": False,
+            "fault_persist_frames": 3,
+        },
+        "round_2": {
+            "config_source": "custom _build_kw51_config (healthy months / changed-val) + fault_persist_frames=1 (799 run only)",
+            "axis_map": "[ay, az, ay, az]",
+            "operating_threshold_tau": 16.61,
+            "ewma_tau": 5.6938,
+            "reset_on_recording_boundary": True,
+            "clear_persistence_on_recording_boundary": False,
+            "fault_persist_frames": "1 in 799 run; 3 in healthy/changed splits",
+        },
+        "round_3": {
+            "config_source": "custom _build_kw51_config + cross_channel spike suppression",
+            "axis_map": "[ay, az, ay, az]",
+            "operating_threshold_tau": 16.61,
+            "ewma_tau": 5.6938,
+            "reset_on_recording_boundary": True,
+            "clear_persistence_on_recording_boundary": False,
+            "fault_persist_frames": 1,
+        },
+        "round_4_shipped": {
+            "config_source": "configs/kw51.yaml (verbatim)",
+            "axis_map": "[az, ay, az, az] (matches HDF5 channel order ['aBD11Az','aBD17Ay','aBD17Az','aBD23Az','tVL'])",
+            "operating_threshold_tau": float(rt_799.detectors["spectral_tracking"].tau),
+            "ewma_tau": round(ewma_tau, 4),
+            "reset_on_recording_boundary": cfg_799.ingestion.reset_on_recording_boundary,
+            "clear_persistence_on_recording_boundary": cfg_799.ingestion.clear_persistence_on_recording_boundary,
+            "carry_spectral_state_across_recordings": cfg_799.ingestion.carry_spectral_state_across_recordings,
+            "detector_state_max_gap_hours": cfg_799.ingestion.detector_state_max_gap_hours,
+            "fault_persist_frames": cfg_799.quality.fault_persist_frames,
+        },
     }
 
     summary = {
@@ -886,14 +1192,20 @@ async def run_j13_round2() -> Dict[str, Any]:
             "cpu_count_logical": psutil.cpu_count(logical=True),
             "ram_gb": round(psutil.virtual_memory().total / (1024**3), 2),
         },
+        "table_provenance": table_provenance,
         "ewma_tau_calibrated_healthy_val": round(ewma_tau, 4),
         "ewma_tau_reconciliation": tau_reconciliation,
         "boundary_persistence_comparison": persistence_comparison,
+        "structural_incidents_799_shipped": structural_incidents_799,
+        "legacy_111_critical_recurrence_audit": legacy_111_recurrence_audit,
         "sensor_fault_and_maintenance_breakdown_799": {
             "quality_faulted_recordings_799": len(qual_spike_frames_799),
             "quality_by_cause": qual_by_cause,
             "quality_by_channel_and_cause": qual_by_channel_and_cause,
             "post_fix_sensor_fault_alert_events_799": len(sf_events_799),
+            "transient_load_bridge_events_799": len(tload_events_799),
+            "transient_load_runtime_counter_799": int(rt_799.transient_load_events_total),
+            "transient_load_db_event_rows_799": int(tload_db_count),
             "maintenance_incidents_created": len(maint_incidents_799),
             "maintenance_incidents_detail": maint_incidents_799,
             "transient_load_recordings_799": transient_load_recs_799,

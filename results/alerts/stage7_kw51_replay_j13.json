@@ -4,7 +4,47 @@
     "cpu_count_logical": 12,
     "ram_gb": 7.2
   },
-  "ewma_tau_calibrated_healthy_val": 5.6938,
+  "table_provenance": {
+    "round_1": {
+      "config_source": "custom _build_kw51_config + clear_persistence_on_recording_boundary=False",
+      "axis_map": "[ay, az, ay, az]",
+      "operating_threshold_tau": 16.61,
+      "ewma_tau": "n/a (not wired)",
+      "reset_on_recording_boundary": true,
+      "clear_persistence_on_recording_boundary": false,
+      "fault_persist_frames": 3
+    },
+    "round_2": {
+      "config_source": "custom _build_kw51_config (healthy months / changed-val) + fault_persist_frames=1 (799 run only)",
+      "axis_map": "[ay, az, ay, az]",
+      "operating_threshold_tau": 16.61,
+      "ewma_tau": 5.6938,
+      "reset_on_recording_boundary": true,
+      "clear_persistence_on_recording_boundary": false,
+      "fault_persist_frames": "1 in 799 run; 3 in healthy/changed splits"
+    },
+    "round_3": {
+      "config_source": "custom _build_kw51_config + cross_channel spike suppression",
+      "axis_map": "[ay, az, ay, az]",
+      "operating_threshold_tau": 16.61,
+      "ewma_tau": 5.6938,
+      "reset_on_recording_boundary": true,
+      "clear_persistence_on_recording_boundary": false,
+      "fault_persist_frames": 1
+    },
+    "round_4_shipped": {
+      "config_source": "configs/kw51.yaml (verbatim)",
+      "axis_map": "[az, ay, az, az] (matches HDF5 channel order ['aBD11Az','aBD17Ay','aBD17Az','aBD23Az','tVL'])",
+      "operating_threshold_tau": 28.91,
+      "ewma_tau": 13.8868,
+      "reset_on_recording_boundary": true,
+      "clear_persistence_on_recording_boundary": false,
+      "carry_spectral_state_across_recordings": true,
+      "detector_state_max_gap_hours": 24.0,
+      "fault_persist_frames": 3
+    }
+  },
+  "ewma_tau_calibrated_healthy_val": 13.8868,
   "ewma_tau_reconciliation": {
     "protocol_b_s1": {
       "tau_ewma": 7.0825,
@@ -24,37 +64,45 @@
       "tau_ewma": 6.6201,
       "n_healthy_val_valid": 82,
       "temp_filter": "none",
-      "extractor": "SpectralTrackingDetector (runtime axis-mapped)"
+      "extractor": "SpectralTrackingDetector (legacy J13 axis map)"
     },
     "db_artifact_j13_in_envelope": {
       "tau_ewma": 5.6938,
       "n_healthy_val_valid": 61,
       "temp_filter": "[1.5, 23.5] C",
-      "extractor": "SpectralTrackingDetector (runtime axis-mapped + in-envelope)",
+      "extractor": "SpectralTrackingDetector (legacy J13 axis map + in-envelope)",
       "changed_val_hits": 128,
       "changed_val_valid": 128
+    },
+    "shipped_yaml_gated_in_envelope": {
+      "tau_ewma": 13.8868,
+      "n_healthy_val_valid": 69,
+      "temp_filter": "[1.5, 23.5] C + DataQualityLayer usable_mask",
+      "extractor": "configs/kw51.yaml [az, ay, az, az] + usable_mask",
+      "changed_val_hits": 114,
+      "changed_val_valid": 138
     }
   },
   "boundary_persistence_comparison": {
     "healthy-test-cold": {
       "clear_persistence=True": {
         "total_recordings": 185,
-        "valid_recordings": 110,
-        "in_envelope_recordings": 110,
+        "valid_recordings": 103,
+        "in_envelope_recordings": 103,
         "in_envelope_critical_recordings": 0,
-        "in_envelope_warning_recordings": 0,
-        "warning_events_emitted": 0,
+        "in_envelope_warning_recordings": 2,
+        "warning_events_emitted": 2,
         "critical_events_emitted": 0,
         "drifting_recordings": 0,
         "drifting_transition_events": 0
       },
       "clear_persistence=False": {
         "total_recordings": 185,
-        "valid_recordings": 110,
-        "in_envelope_recordings": 110,
+        "valid_recordings": 103,
+        "in_envelope_recordings": 103,
         "in_envelope_critical_recordings": 0,
-        "in_envelope_warning_recordings": 0,
-        "warning_events_emitted": 0,
+        "in_envelope_warning_recordings": 2,
+        "warning_events_emitted": 2,
         "critical_events_emitted": 0,
         "drifting_recordings": 0,
         "drifting_transition_events": 0
@@ -63,27 +111,122 @@
     "changed-val": {
       "clear_persistence=True": {
         "total_recordings": 205,
-        "valid_recordings": 147,
-        "in_envelope_recordings": 147,
+        "valid_recordings": 137,
+        "in_envelope_recordings": 137,
         "in_envelope_critical_recordings": 0,
-        "in_envelope_warning_recordings": 9,
-        "warning_events_emitted": 9,
+        "in_envelope_warning_recordings": 20,
+        "warning_events_emitted": 20,
         "critical_events_emitted": 0,
         "drifting_recordings": 0,
         "drifting_transition_events": 0
       },
       "clear_persistence=False": {
         "total_recordings": 205,
-        "valid_recordings": 147,
-        "in_envelope_recordings": 147,
-        "in_envelope_critical_recordings": 1,
-        "in_envelope_warning_recordings": 9,
-        "warning_events_emitted": 9,
-        "critical_events_emitted": 1,
-        "drifting_recordings": 138,
-        "drifting_transition_events": 35
+        "valid_recordings": 137,
+        "in_envelope_recordings": 137,
+        "in_envelope_critical_recordings": 3,
+        "in_envelope_warning_recordings": 20,
+        "warning_events_emitted": 20,
+        "critical_events_emitted": 3,
+        "drifting_recordings": 109,
+        "drifting_transition_events": 38
       }
     }
+  },
+  "structural_incidents_799_shipped": [
+    {
+      "id": 1,
+      "detector_id": "spectral_tracking",
+      "severity": "CRITICAL",
+      "occurrence_count": 132,
+      "condition_cleared": true,
+      "evidence_from": "2020-01-08T20:00:00+00:00",
+      "evidence_to": "2020-01-08T20:05:00.020000+00:00",
+      "first_seen": "2019-09-01T04:05:00.020000+00:00",
+      "last_seen": "2020-01-08T20:05:00.020000+00:00",
+      "summary": "[RECURRENCE] Transient exceedance (1/2; awaiting persistence): score=39.77 >= tau=28.91 at T=11.24C"
+    },
+    {
+      "id": 3,
+      "detector_id": "waveform_ae",
+      "severity": "WARNING",
+      "occurrence_count": 13,
+      "condition_cleared": false,
+      "evidence_from": "2020-01-14T12:05:23+00:00",
+      "evidence_to": "2020-01-15T08:05:00.020000+00:00",
+      "first_seen": "2019-09-07T16:05:00.020000+00:00",
+      "last_seen": "2020-01-15T08:05:00.020000+00:00",
+      "summary": "[RECURRENCE] waveform_ae WARNING: score=5.33 vs tau=4.59 at T=11.44C"
+    }
+  ],
+  "legacy_111_critical_recurrence_audit": {
+    "critical_events_emitted": 111,
+    "warning_events_emitted": 62,
+    "normal_clear_events_emitted": 421,
+    "structural_incidents_created": 2,
+    "notification_jobs_total": 104,
+    "external_notification_jobs_total": 68,
+    "in_app_jobs_total": 36,
+    "recurrence_jobs_total": 54,
+    "recurrence_episodes": 28,
+    "spectral_tracking_critical_alert_jobs_total": 66,
+    "spectral_tracking_critical_alert_in_app_episodes": 22,
+    "jobs_by_reason": {
+      "initial_open": 7,
+      "storm_summary": 40,
+      "escalated_warning_to_critical_occ_2": 3,
+      "recurred_after_clear_occ_104": 1,
+      "recurred_after_clear_occ_105": 1,
+      "recurred_after_clear_occ_110": 1,
+      "recurred_after_clear_occ_111": 1,
+      "recurred_after_clear_occ_112": 1,
+      "recurred_after_clear_occ_114": 1,
+      "recurred_after_clear_occ_118": 1,
+      "recurred_after_clear_occ_119": 1,
+      "recurred_after_clear_occ_121": 1,
+      "recurred_after_clear_occ_126": 1,
+      "recurred_after_clear_occ_127": 1,
+      "recurred_after_clear_occ_132": 3,
+      "recurred_after_clear_occ_133": 3,
+      "recurred_after_clear_occ_135": 3,
+      "recurred_after_clear_occ_137": 3,
+      "recurred_after_clear_occ_139": 3,
+      "recurred_after_clear_occ_149": 3,
+      "recurred_after_clear_occ_150": 3,
+      "recurred_after_clear_occ_152": 3,
+      "recurred_after_clear_occ_158": 3,
+      "recurred_after_clear_occ_3": 1,
+      "recurred_after_clear_occ_4": 1,
+      "recurred_after_clear_occ_5": 1,
+      "recurred_after_clear_occ_6": 1,
+      "recurred_after_clear_occ_7": 3,
+      "recurred_after_clear_occ_8": 3,
+      "recurred_after_clear_occ_9": 3,
+      "recurred_after_clear_occ_11": 3
+    },
+    "jobs_by_channel": {
+      "IN_APP": 36,
+      "MAILPIT": 34,
+      "MOCK": 34
+    },
+    "structural_incidents_detail": [
+      {
+        "id": 4,
+        "detector_id": "spectral_tracking",
+        "severity": "CRITICAL",
+        "evidence_from": "2020-01-15T08:00:00+00:00",
+        "evidence_to": "2020-01-15T20:05:00.020000+00:00",
+        "occurrence_count": 160
+      },
+      {
+        "id": 7,
+        "detector_id": "waveform_ae",
+        "severity": "WARNING",
+        "evidence_from": "2020-01-14T12:05:23+00:00",
+        "evidence_to": "2020-01-15T08:05:00.020000+00:00",
+        "occurrence_count": 13
+      }
+    ]
   },
   "sensor_fault_and_maintenance_breakdown_799": {
     "quality_faulted_recordings_799": 224,
@@ -91,12 +234,15 @@
       "spikes": 816
     },
     "quality_by_channel_and_cause": {
-      "k1_y::spikes": 206,
-      "k2_z::spikes": 202,
-      "k3_y::spikes": 202,
-      "k4_z::spikes": 206
+      "aBD11Az::spikes": 206,
+      "aBD17Ay::spikes": 202,
+      "aBD17Az::spikes": 202,
+      "aBD23Az::spikes": 206
     },
     "post_fix_sensor_fault_alert_events_799": 0,
+    "transient_load_bridge_events_799": 206,
+    "transient_load_runtime_counter_799": 206,
+    "transient_load_db_event_rows_799": 206,
     "maintenance_incidents_created": 0,
     "maintenance_incidents_detail": [],
     "transient_load_recordings_799": 0,
@@ -133,123 +279,220 @@
   "first_structural_alert_799": {
     "detector_id": "spectral_tracking",
     "detector_state": "WARNING",
-    "score": 37.638,
-    "summary": "Transient exceedance (1/2; awaiting persistence): score=37.64 >= tau=16.61 at T=16.56C",
+    "score": 32.4256,
+    "summary": "Transient exceedance (1/2; awaiting persistence): score=32.43 >= tau=28.91 at T=15.92C",
     "month": "ambient_201909",
-    "recording_id": "ambient_20190901_000000",
-    "rec_ts": "2019-09-01T00:00:00",
+    "recording_id": "ambient_20190901_040000",
+    "rec_ts": "2019-09-01T04:00:00",
     "split_period": "transition-period",
-    "note": "KW51 retrofit ran 2019-05-15 to 2019-09-26; 2019-09-01 precedes changed-val (2019-09-27), so classified transition-period rather than false alarm."
+    "note": "KW51 retrofit ran 2019-05-15 to 2019-09-26; changed-val starts 2019-09-27."
   },
   "funnel_799": {
     "recordings_replayed": 799,
     "recorded_hours": 66.59,
-    "raw_transitions_total": 722,
+    "raw_transitions_total": 881,
     "raw_transitions_by_state": {
-      "WARNING": 62,
-      "CRITICAL": 111,
+      "WARNING": 60,
+      "CRITICAL": 85,
+      "TRANSIENT_LOAD": 206,
       "NORMAL": 404,
-      "DRIFTING": 145
+      "DRIFTING": 126
     },
-    "alert_eligible_events": 318,
+    "alert_eligible_events": 271,
     "non_eligible_clear_transitions": 404,
     "incidents_created": 3,
     "alerts_by_class": {
       "STRUCTURAL": 2,
       "ADVISORY": 1
     },
-    "dedup_ratio_alert_eligible": 106.0,
-    "dedup_ratio_legacy_all_events": 240.67,
+    "dedup_ratio_alert_eligible": 90.33,
+    "dedup_ratio_legacy_all_events": 293.67,
     "jobs_by_channel": {
-      "IN_APP": 4,
-      "MOCK": 3,
-      "MAILPIT": 3
+      "IN_APP": 33,
+      "MOCK": 32,
+      "MAILPIT": 32
     },
     "jobs_by_status": {
-      "SENT": 10
+      "SENT": 97
     },
     "jobs_by_reason": {
       "initial_open": 7,
-      "escalated_warning_to_critical_occ_2": 3
+      "escalated_warning_to_critical_occ_2": 3,
+      "recurred_after_clear_occ_127": 3,
+      "recurred_after_clear_occ_121": 3,
+      "recurred_after_clear_occ_132": 3,
+      "recurred_after_clear_occ_78": 3,
+      "recurred_after_clear_occ_81": 3,
+      "recurred_after_clear_occ_9": 3,
+      "recurred_after_clear_occ_82": 3,
+      "recurred_after_clear_occ_83": 3,
+      "recurred_after_clear_occ_3": 3,
+      "recurred_after_clear_occ_8": 3,
+      "recurred_after_clear_occ_91": 3,
+      "recurred_after_clear_occ_4": 3,
+      "recurred_after_clear_occ_93": 3,
+      "recurred_after_clear_occ_111": 3,
+      "recurred_after_clear_occ_100": 3,
+      "recurred_after_clear_occ_103": 3,
+      "recurred_after_clear_occ_5": 3,
+      "recurred_after_clear_occ_7": 3,
+      "recurred_after_clear_occ_104": 3,
+      "recurred_after_clear_occ_105": 3,
+      "recurred_after_clear_occ_6": 3,
+      "recurred_after_clear_occ_109": 3,
+      "recurred_after_clear_occ_106": 3,
+      "recurred_after_clear_occ_107": 3,
+      "recurred_after_clear_occ_108": 3,
+      "recurred_after_clear_occ_110": 3,
+      "recurred_after_clear_occ_113": 3,
+      "recurred_after_clear_occ_125": 3,
+      "recurred_after_clear_occ_11": 3
     },
-    "storm_grouped_excess_notifications": 0,
-    "reconciliation_note": "IN_APP jobs (4) are committed directly as SENT during AlertService ingestion; worker claimed and delivered 6 external test-sink jobs (MAILPIT=3, MOCK=3; capped at 10 + storm_summary=2 under 10/hr/structure limit); production EMAIL=0 blocked by source_mode=replay."
+    "storm_grouped_excess_notifications": 0
   },
   "changed_splits_active_detectors": {
     "changed-val": {
       "recordings": 205,
       "recorded_hours": 17.08,
-      "advisory_drifting_events": 35,
-      "structural_events": 12,
+      "advisory_drifting_events": 38,
+      "structural_events": 25,
       "by_detector": {
-        "spectral_tracking_structural": 10,
-        "spectral_tracking_ewma_advisory": 35,
+        "spectral_tracking_structural": 23,
+        "spectral_tracking_ewma_advisory": 38,
         "waveform_ae_structural": 2
       },
       "per_recording_drifting": {
-        "transition_events": 35,
-        "drifting_recordings": 138,
-        "valid_recordings": 147,
+        "transition_events": 38,
+        "drifting_recordings": 109,
+        "rolling_share_flagged_recordings": 95,
+        "rolling_share_rule": "W=20 valid, threshold>=0.65 (>=13/20)",
+        "warning_recordings": 20,
+        "critical_recordings": 3,
+        "valid_recordings": 137,
         "total_recordings": 205,
-        "per_recording_share_valid": 0.9388,
+        "warning_rate_valid": 0.146,
+        "critical_rate_valid": 0.0219,
+        "per_recording_share_valid": 0.7956,
+        "rolling_share_rate_valid": 0.6934,
+        "split_start_utc": "2019-09-27T00:00:00+00:00",
+        "first_flag_timestamps_utc": {
+          "WARNING": "2019-09-28T16:00:00+00:00",
+          "CRITICAL": "2019-09-28T20:00:00+00:00",
+          "EWMA_DRIFT": "2019-09-29T00:00:00+00:00",
+          "ROLLING_SHARE": "2019-10-03T12:00:00+00:00"
+        },
+        "time_to_first_flag_days": {
+          "WARNING": 1.667,
+          "CRITICAL": 1.833,
+          "EWMA_DRIFT": 2.0,
+          "ROLLING_SHARE": 6.5
+        },
         "by_month": {
           "ambient_201909": {
             "total_recordings": 19,
-            "valid_recordings": 16,
-            "drifting_recordings": 7,
-            "drifting_recording_share": 0.4375,
-            "drifting_share_of_total": 0.3684
+            "valid_recordings": 15,
+            "warning_recordings": 2,
+            "critical_recordings": 1,
+            "drifting_recordings": 6,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.1333,
+            "critical_rate_valid": 0.0667,
+            "drifting_recording_share": 0.4,
+            "drifting_share_of_total": 0.3158,
+            "rolling_share_rate_valid": 0.0
           },
           "ambient_201910": {
             "total_recordings": 186,
-            "valid_recordings": 131,
-            "drifting_recordings": 131,
-            "drifting_recording_share": 1.0,
-            "drifting_share_of_total": 0.7043
+            "valid_recordings": 122,
+            "warning_recordings": 18,
+            "critical_recordings": 2,
+            "drifting_recordings": 103,
+            "rolling_share_flagged_recordings": 95,
+            "warning_rate_valid": 0.1475,
+            "critical_rate_valid": 0.0164,
+            "drifting_recording_share": 0.8443,
+            "drifting_share_of_total": 0.5538,
+            "rolling_share_rate_valid": 0.7787
           }
         },
         "by_temperature_bin": {
           "[10.0, 15.0)C": {
             "total_recordings": 115,
-            "valid_recordings": 81,
-            "drifting_recordings": 78,
-            "drifting_recording_share": 0.963,
-            "drifting_share_of_total": 0.6783
+            "valid_recordings": 75,
+            "warning_recordings": 6,
+            "critical_recordings": 2,
+            "drifting_recordings": 56,
+            "rolling_share_flagged_recordings": 50,
+            "warning_rate_valid": 0.08,
+            "critical_rate_valid": 0.0267,
+            "drifting_recording_share": 0.7467,
+            "drifting_share_of_total": 0.487,
+            "rolling_share_rate_valid": 0.6667
           },
           "[15.0, 20.0)C": {
             "total_recordings": 52,
-            "valid_recordings": 36,
-            "drifting_recordings": 30,
-            "drifting_recording_share": 0.8333,
-            "drifting_share_of_total": 0.5769
+            "valid_recordings": 35,
+            "warning_recordings": 8,
+            "critical_recordings": 1,
+            "drifting_recordings": 29,
+            "rolling_share_flagged_recordings": 22,
+            "warning_rate_valid": 0.2286,
+            "critical_rate_valid": 0.0286,
+            "drifting_recording_share": 0.8286,
+            "drifting_share_of_total": 0.5577,
+            "rolling_share_rate_valid": 0.6286
           },
           "[5.0, 10.0)C": {
             "total_recordings": 22,
-            "valid_recordings": 18,
-            "drifting_recordings": 18,
-            "drifting_recording_share": 1.0,
-            "drifting_share_of_total": 0.8182
+            "valid_recordings": 16,
+            "warning_recordings": 3,
+            "critical_recordings": 0,
+            "drifting_recordings": 14,
+            "rolling_share_flagged_recordings": 12,
+            "warning_rate_valid": 0.1875,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.875,
+            "drifting_share_of_total": 0.6364,
+            "rolling_share_rate_valid": 0.75
           },
           ">23.5C (out-of-env)": {
             "total_recordings": 1,
             "valid_recordings": 0,
+            "warning_recordings": 0,
+            "critical_recordings": 0,
             "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0,
+            "critical_rate_valid": 0.0,
             "drifting_recording_share": 0.0,
-            "drifting_share_of_total": 0.0
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           },
           "[20.0, 23.5]C": {
             "total_recordings": 5,
-            "valid_recordings": 3,
-            "drifting_recordings": 3,
+            "valid_recordings": 2,
+            "warning_recordings": 1,
+            "critical_recordings": 0,
+            "drifting_recordings": 2,
+            "rolling_share_flagged_recordings": 2,
+            "warning_rate_valid": 0.5,
+            "critical_rate_valid": 0.0,
             "drifting_recording_share": 1.0,
-            "drifting_share_of_total": 0.6
+            "drifting_share_of_total": 0.4,
+            "rolling_share_rate_valid": 1.0
           },
           "[1.5, 5.0)C": {
             "total_recordings": 10,
             "valid_recordings": 9,
-            "drifting_recordings": 9,
-            "drifting_recording_share": 1.0,
-            "drifting_share_of_total": 0.9
+            "warning_recordings": 2,
+            "critical_recordings": 0,
+            "drifting_recordings": 8,
+            "rolling_share_flagged_recordings": 9,
+            "warning_rate_valid": 0.2222,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.8889,
+            "drifting_share_of_total": 0.8,
+            "rolling_share_rate_valid": 1.0
           }
         }
       }
@@ -257,77 +500,145 @@
     "changed-test": {
       "recordings": 438,
       "recorded_hours": 36.5,
-      "advisory_drifting_events": 81,
-      "structural_events": 56,
+      "advisory_drifting_events": 69,
+      "structural_events": 41,
       "by_detector": {
-        "spectral_tracking_structural": 47,
-        "spectral_tracking_ewma_advisory": 81,
+        "spectral_tracking_structural": 32,
+        "spectral_tracking_ewma_advisory": 69,
         "waveform_ae_structural": 9
       },
       "per_recording_drifting": {
-        "transition_events": 81,
-        "drifting_recordings": 290,
-        "valid_recordings": 299,
+        "transition_events": 69,
+        "drifting_recordings": 195,
+        "rolling_share_flagged_recordings": 168,
+        "rolling_share_rule": "W=20 valid, threshold>=0.65 (>=13/20)",
+        "warning_recordings": 25,
+        "critical_recordings": 7,
+        "valid_recordings": 279,
         "total_recordings": 438,
-        "per_recording_share_valid": 0.9699,
+        "warning_rate_valid": 0.0896,
+        "critical_rate_valid": 0.0251,
+        "per_recording_share_valid": 0.6989,
+        "rolling_share_rate_valid": 0.6022,
+        "split_start_utc": "2019-11-01T00:00:00+00:00",
+        "first_flag_timestamps_utc": {
+          "WARNING": "2019-11-01T00:00:00+00:00",
+          "CRITICAL": "2019-12-14T08:00:00+00:00",
+          "EWMA_DRIFT": "2019-11-02T12:00:00+00:00",
+          "ROLLING_SHARE": "2019-11-04T20:00:00+00:00"
+        },
+        "time_to_first_flag_days": {
+          "WARNING": 0.0,
+          "CRITICAL": 43.333,
+          "EWMA_DRIFT": 1.5,
+          "ROLLING_SHARE": 3.833
+        },
         "by_month": {
           "ambient_201911": {
             "total_recordings": 179,
-            "valid_recordings": 116,
-            "drifting_recordings": 107,
-            "drifting_recording_share": 0.9224,
-            "drifting_share_of_total": 0.5978
+            "valid_recordings": 107,
+            "warning_recordings": 7,
+            "critical_recordings": 0,
+            "drifting_recordings": 52,
+            "rolling_share_flagged_recordings": 22,
+            "warning_rate_valid": 0.0654,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.486,
+            "drifting_share_of_total": 0.2905,
+            "rolling_share_rate_valid": 0.2056
           },
           "ambient_201912": {
             "total_recordings": 169,
-            "valid_recordings": 112,
-            "drifting_recordings": 112,
-            "drifting_recording_share": 1.0,
-            "drifting_share_of_total": 0.6627
+            "valid_recordings": 104,
+            "warning_recordings": 15,
+            "critical_recordings": 4,
+            "drifting_recordings": 90,
+            "rolling_share_flagged_recordings": 90,
+            "warning_rate_valid": 0.1442,
+            "critical_rate_valid": 0.0385,
+            "drifting_recording_share": 0.8654,
+            "drifting_share_of_total": 0.5325,
+            "rolling_share_rate_valid": 0.8654
           },
           "ambient_202001": {
             "total_recordings": 90,
-            "valid_recordings": 71,
-            "drifting_recordings": 71,
-            "drifting_recording_share": 1.0,
-            "drifting_share_of_total": 0.7889
+            "valid_recordings": 68,
+            "warning_recordings": 3,
+            "critical_recordings": 3,
+            "drifting_recordings": 53,
+            "rolling_share_flagged_recordings": 56,
+            "warning_rate_valid": 0.0441,
+            "critical_rate_valid": 0.0441,
+            "drifting_recording_share": 0.7794,
+            "drifting_share_of_total": 0.5889,
+            "rolling_share_rate_valid": 0.8235
           }
         },
         "by_temperature_bin": {
           "[10.0, 15.0)C": {
             "total_recordings": 97,
-            "valid_recordings": 77,
-            "drifting_recordings": 72,
-            "drifting_recording_share": 0.9351,
-            "drifting_share_of_total": 0.7423
+            "valid_recordings": 75,
+            "warning_recordings": 6,
+            "critical_recordings": 1,
+            "drifting_recordings": 65,
+            "rolling_share_flagged_recordings": 50,
+            "warning_rate_valid": 0.08,
+            "critical_rate_valid": 0.0133,
+            "drifting_recording_share": 0.8667,
+            "drifting_share_of_total": 0.6701,
+            "rolling_share_rate_valid": 0.6667
           },
           "[5.0, 10.0)C": {
             "total_recordings": 219,
-            "valid_recordings": 165,
-            "drifting_recordings": 163,
-            "drifting_recording_share": 0.9879,
-            "drifting_share_of_total": 0.7443
+            "valid_recordings": 151,
+            "warning_recordings": 16,
+            "critical_recordings": 6,
+            "drifting_recordings": 102,
+            "rolling_share_flagged_recordings": 90,
+            "warning_rate_valid": 0.106,
+            "critical_rate_valid": 0.0397,
+            "drifting_recording_share": 0.6755,
+            "drifting_share_of_total": 0.4658,
+            "rolling_share_rate_valid": 0.596
           },
           "[15.0, 20.0)C": {
             "total_recordings": 4,
-            "valid_recordings": 3,
-            "drifting_recordings": 1,
-            "drifting_recording_share": 0.3333,
-            "drifting_share_of_total": 0.25
+            "valid_recordings": 2,
+            "warning_recordings": 1,
+            "critical_recordings": 0,
+            "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.5,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.0,
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           },
           "[1.5, 5.0)C": {
             "total_recordings": 71,
-            "valid_recordings": 54,
-            "drifting_recordings": 54,
-            "drifting_recording_share": 1.0,
-            "drifting_share_of_total": 0.7606
+            "valid_recordings": 51,
+            "warning_recordings": 2,
+            "critical_recordings": 0,
+            "drifting_recordings": 28,
+            "rolling_share_flagged_recordings": 28,
+            "warning_rate_valid": 0.0392,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.549,
+            "drifting_share_of_total": 0.3944,
+            "rolling_share_rate_valid": 0.549
           },
           "<1.5C (out-of-env)": {
             "total_recordings": 47,
             "valid_recordings": 0,
+            "warning_recordings": 0,
+            "critical_recordings": 0,
             "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0,
+            "critical_rate_valid": 0.0,
             "drifting_recording_share": 0.0,
-            "drifting_share_of_total": 0.0
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           }
         }
       }
@@ -342,39 +653,83 @@
       "per_recording_drifting": {
         "transition_events": 0,
         "drifting_recordings": 0,
-        "valid_recordings": 110,
+        "rolling_share_flagged_recordings": 0,
+        "rolling_share_rule": "W=20 valid, threshold>=0.65 (>=13/20)",
+        "warning_recordings": 2,
+        "critical_recordings": 0,
+        "valid_recordings": 103,
         "total_recordings": 185,
+        "warning_rate_valid": 0.0194,
+        "critical_rate_valid": 0.0,
         "per_recording_share_valid": 0.0,
+        "rolling_share_rate_valid": 0.0,
+        "split_start_utc": "2019-01-01T00:00:00+00:00",
+        "first_flag_timestamps_utc": {
+          "WARNING": "2019-01-26T20:00:00+00:00",
+          "CRITICAL": null,
+          "EWMA_DRIFT": null,
+          "ROLLING_SHARE": null
+        },
+        "time_to_first_flag_days": {
+          "WARNING": 25.833,
+          "CRITICAL": null,
+          "EWMA_DRIFT": null,
+          "ROLLING_SHARE": null
+        },
         "by_month": {
           "ambient_201901": {
             "total_recordings": 185,
-            "valid_recordings": 110,
+            "valid_recordings": 103,
+            "warning_recordings": 2,
+            "critical_recordings": 0,
             "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0194,
+            "critical_rate_valid": 0.0,
             "drifting_recording_share": 0.0,
-            "drifting_share_of_total": 0.0
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           }
         },
         "by_temperature_bin": {
           "[5.0, 10.0)C": {
             "total_recordings": 73,
-            "valid_recordings": 64,
+            "valid_recordings": 62,
+            "warning_recordings": 1,
+            "critical_recordings": 0,
             "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0161,
+            "critical_rate_valid": 0.0,
             "drifting_recording_share": 0.0,
-            "drifting_share_of_total": 0.0
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           },
           "[1.5, 5.0)C": {
             "total_recordings": 57,
-            "valid_recordings": 46,
+            "valid_recordings": 41,
+            "warning_recordings": 1,
+            "critical_recordings": 0,
             "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0244,
+            "critical_rate_valid": 0.0,
             "drifting_recording_share": 0.0,
-            "drifting_share_of_total": 0.0
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           },
           "<1.5C (out-of-env)": {
             "total_recordings": 55,
             "valid_recordings": 0,
+            "warning_recordings": 0,
+            "critical_recordings": 0,
             "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0,
+            "critical_rate_valid": 0.0,
             "drifting_recording_share": 0.0,
-            "drifting_share_of_total": 0.0
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           }
         }
       }
@@ -382,79 +737,153 @@
     "healthy-test-warming": {
       "recordings": 504,
       "recorded_hours": 42.0,
-      "advisory_transition_events": 31,
-      "advisories_per_recorded_hour": 0.7381,
+      "advisory_transition_events": 10,
+      "advisories_per_recorded_hour": 0.2381,
       "per_recording_drifting": {
-        "transition_events": 31,
-        "drifting_recordings": 83,
-        "valid_recordings": 373,
+        "transition_events": 10,
+        "drifting_recordings": 19,
+        "rolling_share_flagged_recordings": 0,
+        "rolling_share_rule": "W=20 valid, threshold>=0.65 (>=13/20)",
+        "warning_recordings": 18,
+        "critical_recordings": 0,
+        "valid_recordings": 359,
         "total_recordings": 504,
-        "per_recording_share_valid": 0.2225,
+        "warning_rate_valid": 0.0501,
+        "critical_rate_valid": 0.0,
+        "per_recording_share_valid": 0.0529,
+        "rolling_share_rate_valid": 0.0,
+        "split_start_utc": "2019-02-01T00:00:00+00:00",
+        "first_flag_timestamps_utc": {
+          "WARNING": "2019-02-10T12:00:00+00:00",
+          "CRITICAL": null,
+          "EWMA_DRIFT": "2019-02-23T04:00:00+00:00",
+          "ROLLING_SHARE": null
+        },
+        "time_to_first_flag_days": {
+          "WARNING": 9.5,
+          "CRITICAL": null,
+          "EWMA_DRIFT": 22.167,
+          "ROLLING_SHARE": null
+        },
         "by_month": {
           "ambient_201902": {
             "total_recordings": 168,
-            "valid_recordings": 117,
-            "drifting_recordings": 44,
-            "drifting_recording_share": 0.3761,
-            "drifting_share_of_total": 0.2619
+            "valid_recordings": 108,
+            "warning_recordings": 5,
+            "critical_recordings": 0,
+            "drifting_recordings": 8,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0463,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.0741,
+            "drifting_share_of_total": 0.0476,
+            "rolling_share_rate_valid": 0.0
           },
           "ambient_201903": {
             "total_recordings": 186,
             "valid_recordings": 153,
-            "drifting_recordings": 20,
-            "drifting_recording_share": 0.1307,
-            "drifting_share_of_total": 0.1075
+            "warning_recordings": 10,
+            "critical_recordings": 0,
+            "drifting_recordings": 9,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0654,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.0588,
+            "drifting_share_of_total": 0.0484,
+            "rolling_share_rate_valid": 0.0
           },
           "ambient_201904": {
             "total_recordings": 150,
-            "valid_recordings": 103,
-            "drifting_recordings": 19,
-            "drifting_recording_share": 0.1845,
-            "drifting_share_of_total": 0.1267
+            "valid_recordings": 98,
+            "warning_recordings": 3,
+            "critical_recordings": 0,
+            "drifting_recordings": 2,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0306,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.0204,
+            "drifting_share_of_total": 0.0133,
+            "rolling_share_rate_valid": 0.0
           }
         },
         "by_temperature_bin": {
           "<1.5C (out-of-env)": {
             "total_recordings": 32,
             "valid_recordings": 0,
+            "warning_recordings": 0,
+            "critical_recordings": 0,
             "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0,
+            "critical_rate_valid": 0.0,
             "drifting_recording_share": 0.0,
-            "drifting_share_of_total": 0.0
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           },
           "[5.0, 10.0)C": {
             "total_recordings": 201,
-            "valid_recordings": 164,
-            "drifting_recordings": 27,
-            "drifting_recording_share": 0.1646,
-            "drifting_share_of_total": 0.1343
+            "valid_recordings": 156,
+            "warning_recordings": 9,
+            "critical_recordings": 0,
+            "drifting_recordings": 7,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0577,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.0449,
+            "drifting_share_of_total": 0.0348,
+            "rolling_share_rate_valid": 0.0
           },
           "[1.5, 5.0)C": {
             "total_recordings": 78,
             "valid_recordings": 68,
-            "drifting_recordings": 19,
-            "drifting_recording_share": 0.2794,
-            "drifting_share_of_total": 0.2436
+            "warning_recordings": 6,
+            "critical_recordings": 0,
+            "drifting_recordings": 6,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0882,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.0882,
+            "drifting_share_of_total": 0.0769,
+            "rolling_share_rate_valid": 0.0
           },
           "[10.0, 15.0)C": {
             "total_recordings": 149,
-            "valid_recordings": 111,
-            "drifting_recordings": 22,
-            "drifting_recording_share": 0.1982,
-            "drifting_share_of_total": 0.1477
+            "valid_recordings": 108,
+            "warning_recordings": 3,
+            "critical_recordings": 0,
+            "drifting_recordings": 4,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0278,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.037,
+            "drifting_share_of_total": 0.0268,
+            "rolling_share_rate_valid": 0.0
           },
           "[15.0, 20.0)C": {
             "total_recordings": 39,
-            "valid_recordings": 25,
-            "drifting_recordings": 12,
-            "drifting_recording_share": 0.48,
-            "drifting_share_of_total": 0.3077
+            "valid_recordings": 23,
+            "warning_recordings": 0,
+            "critical_recordings": 0,
+            "drifting_recordings": 2,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.087,
+            "drifting_share_of_total": 0.0513,
+            "rolling_share_rate_valid": 0.0
           },
           "[20.0, 23.5]C": {
             "total_recordings": 5,
-            "valid_recordings": 5,
-            "drifting_recordings": 3,
-            "drifting_recording_share": 0.6,
-            "drifting_share_of_total": 0.6
+            "valid_recordings": 4,
+            "warning_recordings": 0,
+            "critical_recordings": 0,
+            "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.0,
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           }
         }
       }
@@ -462,66 +891,116 @@
     "healthy-test-warm": {
       "recordings": 84,
       "recorded_hours": 7.0,
-      "advisory_transition_events": 7,
-      "advisories_per_recorded_hour": 1.0,
+      "advisory_transition_events": 0,
+      "advisories_per_recorded_hour": 0.0,
       "per_recording_drifting": {
-        "transition_events": 7,
-        "drifting_recordings": 16,
-        "valid_recordings": 56,
+        "transition_events": 0,
+        "drifting_recordings": 0,
+        "rolling_share_flagged_recordings": 0,
+        "rolling_share_rule": "W=20 valid, threshold>=0.65 (>=13/20)",
+        "warning_recordings": 3,
+        "critical_recordings": 0,
+        "valid_recordings": 53,
         "total_recordings": 84,
-        "per_recording_share_valid": 0.2857,
+        "warning_rate_valid": 0.0566,
+        "critical_rate_valid": 0.0,
+        "per_recording_share_valid": 0.0,
+        "rolling_share_rate_valid": 0.0,
+        "split_start_utc": "2019-05-01T00:00:00+00:00",
+        "first_flag_timestamps_utc": {
+          "WARNING": "2019-05-03T00:00:00+00:00",
+          "CRITICAL": null,
+          "EWMA_DRIFT": null,
+          "ROLLING_SHARE": null
+        },
+        "time_to_first_flag_days": {
+          "WARNING": 2.0,
+          "CRITICAL": null,
+          "EWMA_DRIFT": null,
+          "ROLLING_SHARE": null
+        },
         "by_month": {
           "ambient_201905": {
             "total_recordings": 84,
-            "valid_recordings": 56,
-            "drifting_recordings": 16,
-            "drifting_recording_share": 0.2857,
-            "drifting_share_of_total": 0.1905
+            "valid_recordings": 53,
+            "warning_recordings": 3,
+            "critical_recordings": 0,
+            "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0566,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.0,
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           }
         },
         "by_temperature_bin": {
           "[5.0, 10.0)C": {
             "total_recordings": 28,
-            "valid_recordings": 23,
-            "drifting_recordings": 9,
-            "drifting_recording_share": 0.3913,
-            "drifting_share_of_total": 0.3214
+            "valid_recordings": 20,
+            "warning_recordings": 2,
+            "critical_recordings": 0,
+            "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.1,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.0,
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           },
           "[1.5, 5.0)C": {
             "total_recordings": 8,
-            "valid_recordings": 6,
-            "drifting_recordings": 4,
-            "drifting_recording_share": 0.6667,
-            "drifting_share_of_total": 0.5
+            "valid_recordings": 7,
+            "warning_recordings": 1,
+            "critical_recordings": 0,
+            "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.1429,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.0,
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           },
           "[10.0, 15.0)C": {
             "total_recordings": 39,
             "valid_recordings": 21,
-            "drifting_recordings": 3,
-            "drifting_recording_share": 0.1429,
-            "drifting_share_of_total": 0.0769
+            "warning_recordings": 0,
+            "critical_recordings": 0,
+            "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0,
+            "critical_rate_valid": 0.0,
+            "drifting_recording_share": 0.0,
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           },
           "[15.0, 20.0)C": {
             "total_recordings": 9,
-            "valid_recordings": 6,
+            "valid_recordings": 5,
+            "warning_recordings": 0,
+            "critical_recordings": 0,
             "drifting_recordings": 0,
+            "rolling_share_flagged_recordings": 0,
+            "warning_rate_valid": 0.0,
+            "critical_rate_valid": 0.0,
             "drifting_recording_share": 0.0,
-            "drifting_share_of_total": 0.0
+            "drifting_share_of_total": 0.0,
+            "rolling_share_rate_valid": 0.0
           }
         }
       }
     }
   },
-  "healthy_total_advisories": 38,
+  "healthy_total_advisories": 10,
   "healthy_total_hours": 64.42,
-  "healthy_advisories_per_recorded_hour": 0.5899,
+  "healthy_advisories_per_recorded_hour": 0.1552,
   "daily_digest": {
     "digest_run_id": 1,
     "timezone": "Europe/Brussels",
     "local_date": "2026-12-08",
-    "advisory_count": 1,
-    "open_reminder_count": 2,
-    "drift_monitor_state": "WATCH",
+    "advisory_count": 3,
+    "open_reminder_count": 5,
+    "drift_monitor_state": "REVIEW_RECOMMENDED",
     "digest_worker_drain": {
       "reclaimed": 0,
       "claimed": 2,
@@ -542,9 +1021,9 @@
     "waveform_ae_state": "LOW_CONFIDENCE"
   },
   "confirm_to_enqueue_latency_ms": {
-    "p50": 4.28,
-    "p95": 8.33,
-    "max": 205.0
+    "p50": 3.94,
+    "p95": 8.98,
+    "max": 186.13
   },
-  "mailpit_total_messages": 4
+  "mailpit_total_messages": 33
 }

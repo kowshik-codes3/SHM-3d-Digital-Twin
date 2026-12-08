@@ -137,8 +137,10 @@ class IngestionSourceConfig(BaseModel):
     """Per-structure ingestion source configuration."""
     type: str = "simulator"  # simulator | replay | mqtt | http | kafka
     params: Dict[str, Any] = Field(default_factory=dict)
-    reset_on_recording_boundary: bool = True
-    clear_persistence_on_recording_boundary: bool = True
+    reset_on_recording_boundary: bool = True  # Sample & resampler buffers reset at recording boundaries
+    clear_persistence_on_recording_boundary: Optional[bool] = None  # Explicit legacy wipe override (True=wipe all, False=carry, None=use split policy)
+    carry_spectral_state_across_recordings: bool = True  # spectral_tracking carries persistence & EWMA across recordings
+    detector_state_max_gap_hours: float = 24.0  # Max inter-recording gap before carried spectral state expires
     max_queue_size: int = 512
 
 

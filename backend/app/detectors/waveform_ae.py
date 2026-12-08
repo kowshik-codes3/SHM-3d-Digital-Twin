@@ -287,6 +287,19 @@ class WaveformAEDetector(BaseDetector):
         else:
             usable_targets = list(range(self.target_size))
 
+        if not self.is_fitted:
+            return DetectorOutput(
+                detector_id=self.detector_id,
+                version=self.version,
+                timestamp=self.last_update_timestamp,
+                state=DetectorState.LOW_CONFIDENCE,
+                score=0.0,
+                tau=self.tau,
+                update_cadence_seconds=self.update_cadence_seconds,
+                reason="NOT_FITTED: WaveformAE detector has not been calibrated",
+                provenance={"scope": self.SCOPE_STATEMENT},
+            )
+
         if len(self.buffer) < self.seq_len:
             return DetectorOutput(
                 detector_id=self.detector_id,

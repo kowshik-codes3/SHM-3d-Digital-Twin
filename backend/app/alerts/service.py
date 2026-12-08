@@ -243,7 +243,8 @@ class AlertService:
         ts = _ensure_utc(ev.timestamp) or _ensure_utc(self.clock())
         assert ts is not None
 
-        if str(ev.detector_state).upper().strip() == "NORMAL":
+        st_upper = str(ev.detector_state).upper().strip()
+        if st_upper == "NORMAL":
             await self.handle_clear_signal(
                 session,
                 org_id=ev.org_id,
@@ -252,6 +253,31 @@ class AlertService:
                 affected_items=ev.affected_items or None,
                 now=ts,
             )
+            return None
+
+        if st_upper == "TRANSIENT_LOAD":
+            if ev.structure_id and ev.structure_id != "__ORG__":
+                has_struct = (
+                    await session.execute(select(Structure.structure_id).where(Structure.structure_id == ev.structure_id))
+                ).scalar_one_or_none()
+                if has_struct:
+                    from app.db.models import Event
+                    session.add(
+                        Event(
+                            org_id=ev.org_id,
+                            structure_id=ev.structure_id,
+                            type="TRANSIENT_LOAD",
+                            severity="INFO",
+                            started_at=_ensure_utc(ev.evidence_from) or ts,
+                            ended_at=_ensure_utc(ev.evidence_to) or ts,
+                            detector_id=ev.detector_id,
+                            sensor_id=(ev.affected_items[0] if len(ev.affected_items) == 1 else None),
+                            summary=ev.summary or f"Transient load spikes across {', '.join(ev.affected_items)}",
+                            evidence={"affected_items": list(ev.affected_items), "coverage_flags": dict(ev.coverage_flags or {})},
+                            status="CLOSED",
+                        )
+                    )
+                    await session.flush()
             return None
 
         classified = _classify_event(ev)
@@ -453,9 +479,16 @@ class AlertService:
         incoming_severity: str,
         ts: datetime.datetime,
     ) -> Alert:
+        was_cleared = bool(alert.condition_cleared)
         alert.occurrence_count += 1
         alert.last_seen = ts
-        alert.evidence_to = _ensure_utc(ev.evidence_to) or ts
+        escalated = _should_escalate_severity(alert.severity, incoming_severity)
+        # Keep evidence range restricted to the confirming recordings of the current active/recurring episode
+        ev_from_utc = _ensure_utc(ev.evidence_from) or ts
+        ev_to_utc = _ensure_utc(ev.evidence_to) or ts
+        if was_cleared or (escalated and ev.evidence_from is not None):
+            alert.evidence_from = ev_from_utc
+        alert.evidence_to = ev_to_utc
         alert.timestamp = ts
         alert.cleared_streak = 0
         alert.condition_cleared = False
@@ -463,12 +496,11 @@ class AlertService:
         if ev.coverage_flags:
             merged_cov = dict(alert.coverage_flags or {})
             merged_cov.update(ev.coverage_flags)
-            if alert.severity == "CRITICAL":
+            if alert.severity == "CRITICAL" or escalated:
                 merged_cov["confirmed"] = True
             alert.coverage_flags = merged_cov
 
         # Check escalation ONLY upward: WARNING -> CRITICAL
-        escalated = _should_escalate_severity(alert.severity, incoming_severity)
         if escalated:
             old_sev = alert.severity
             alert.severity = incoming_severity
@@ -504,6 +536,37 @@ class AlertService:
                     bypass_cooldown=True,
                     ts=ts,
                 )
+                alert.last_notified_at = ts
+        elif was_cleared and alert_class == AlertClass.STRUCTURAL.value and alert.lifecycle_status != "SUPPRESSED":
+            # Recurrence-after-cleared rule: re-notify operators when a cleared structural condition returns
+            if ev.summary:
+                nj = dict(alert.nodes_json or {})
+                nj["summary"] = f"[RECURRENCE] {ev.summary}"
+                alert.nodes_json = nj
+            session.add(
+                AlertHistory(
+                    org_id=alert.org_id,
+                    alert_id=alert.id,
+                    actor="system:recurrence",
+                    from_status=alert.lifecycle_status,
+                    to_status=alert.lifecycle_status,
+                    reason="RECURRENCE_AFTER_CLEARED",
+                    note=f"Cleared structural incident recurred at {incoming_severity} (occ #{alert.occurrence_count}).",
+                    details={"incoming_severity": incoming_severity, "occurrence_count": alert.occurrence_count},
+                    created_at=ts,
+                )
+            )
+            is_crit_rec = incoming_severity == "CRITICAL"
+            jobs = await self._enqueue_notifications(
+                session,
+                alert=alert,
+                ev=ev,
+                reason_tag=f"recurred_after_clear_occ_{alert.occurrence_count}",
+                is_first_structural_critical=is_crit_rec,
+                bypass_cooldown=is_crit_rec,
+                ts=ts,
+            )
+            if jobs:
                 alert.last_notified_at = ts
 
         await session.flush()

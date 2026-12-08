@@ -147,6 +147,7 @@ class StructureRuntime:
         self._current_recording_start_ns: Optional[int] = None
         self._last_recording_start_ns: Optional[int] = None
         self._inter_recording_intervals_hours: Deque[float] = deque(maxlen=250)
+        self._last_spectral_sample_end_ns: Optional[int] = None
         self._alert_onset_time: Optional[float] = None
         self._alert_onset_recording_idx: Optional[int] = None
         self._samples_since_det_run: Dict[str, int] = {}
@@ -166,8 +167,12 @@ class StructureRuntime:
         self.run_namespace: str = "demo" if self.source_mode == "demo" else ("replay" if self.source_mode == "replay" else "live")
         self._last_alert_states: Dict[str, str] = {}
         self._last_advisory_states: Dict[str, bool] = {}
+        self._confirm_streak_start_ns: Dict[str, Optional[int]] = {}
+        self._confirm_streak_end_ns: Dict[str, Optional[int]] = {}
         self._quality_fault_streaks: Dict[str, int] = {}
         self._last_quality_fault_keys: set[str] = set()
+        self.transient_load_events_total: int = 0
+        self._last_transient_log_key: Optional[str] = None
 
         # Initialize detector instances from config
         self._initialize_detectors()
@@ -431,18 +436,43 @@ class StructureRuntime:
             flags=dict(frame.flags),
         )
 
-    def _reset_for_recording_boundary(self, reason: str = "recording_boundary") -> None:
-        """Clear resampler and detector buffers cleanly at scheduled recording boundaries."""
+    def _should_clear_detector_persistence(self, det_id: str, gap_hours: Optional[float] = None) -> bool:
+        """Resolve split boundary policy: sample buffers always reset; spectral_tracking carries state up to max_gap."""
+        explicit_clear = getattr(self.config.ingestion, "clear_persistence_on_recording_boundary", None)
+        max_gap_h = float(getattr(self.config.ingestion, "detector_state_max_gap_hours", 24.0))
+        gap_expired = gap_hours is not None and gap_hours > max_gap_h
+        if explicit_clear is True:
+            return True
+        if det_id == "spectral_tracking":
+            carry = bool(getattr(self.config.ingestion, "carry_spectral_state_across_recordings", True))
+            return (not carry) or gap_expired
+        if explicit_clear is False:
+            return gap_expired
+        return True
+
+    def _reset_for_recording_boundary(
+        self,
+        reason: str = "recording_boundary",
+        *,
+        incoming_ts_ns: Optional[int] = None,
+    ) -> None:
+        """Always clear streaming buffers at scheduled boundaries; apply split persistence & max_gap policy per detector."""
         if not self.config.ingestion.reset_on_recording_boundary:
             return
         self.resampler.reset()
         self.shared_buffer = np.zeros((0, self.config.num_channels), dtype=np.float32)
-        clear_pers = bool(getattr(self.config.ingestion, "clear_persistence_on_recording_boundary", True))
-        for det in self.detectors.values():
-            det.reset_state(clear_persistence=clear_pers)
+        gap_hours: Optional[float] = None
+        if incoming_ts_ns and self._last_spectral_sample_end_ns and incoming_ts_ns > self._last_spectral_sample_end_ns:
+            gap_hours = (incoming_ts_ns - self._last_spectral_sample_end_ns) / 3_600_000_000_000.0
+        for det_id, det in self.detectors.items():
+            clear_det = self._should_clear_detector_persistence(det_id, gap_hours=gap_hours)
+            det.reset_state(clear_persistence=clear_det)
+            if clear_det:
+                self._confirm_streak_start_ns.pop(det_id, None)
+                self._confirm_streak_end_ns.pop(det_id, None)
         for det_id in self._samples_since_det_run:
             self._samples_since_det_run[det_id] = 0
-        logger.debug("Structure %s reset pipeline state (%s, clear_persistence=%s)", self.config.structure_id, reason, clear_pers)
+        logger.debug("Structure %s reset boundary buffers (%s, gap_h=%s)", self.config.structure_id, reason, gap_hours)
 
     def _emit_detector_alert_event(
         self,
@@ -460,21 +490,36 @@ class StructureRuntime:
             return
         cur_st = cur_out.state.value if isinstance(cur_out.state, DetectorState) else str(cur_out.state)
         prev_st = self._last_alert_states.get(det_id, "NORMAL")
+        cad_s = float(cur_out.update_cadence_seconds or 300.0)
+        if ord_frame is not None and (ord_frame.flags.get("historical_replay") or "recording_id" in (ord_frame.flags or {})):
+            n_s = int(ord_frame.samples.shape[0]) if ord_frame.samples is not None else 0
+            rec_end_ns = int(ord_frame.t0) + int(round((n_s / max(float(ord_frame.fs), 1e-6)) * 1_000_000_000))
+            rec_start_ns = self._current_recording_start_ns or int(ord_frame.t0)
+            rec_end_ns = max(rec_start_ns, rec_end_ns)
+        else:
+            rec_end_ns = int(cur_out.timestamp * 1_000_000_000)
+            rec_start_ns = rec_end_ns - int(cad_s * 1_000_000_000)
+
+        if cur_st in ("WARNING", "CRITICAL"):
+            if prev_st not in ("WARNING", "CRITICAL") or self._confirm_streak_start_ns.get(det_id) is None:
+                self._confirm_streak_start_ns[det_id] = rec_start_ns
+            self._confirm_streak_end_ns[det_id] = rec_end_ns
+        elif cur_st == "NORMAL":
+            self._confirm_streak_start_ns[det_id] = None
+            self._confirm_streak_end_ns[det_id] = None
+
         if cur_st in ("WARNING", "CRITICAL", "SENSOR_FAULT") or (cur_st == "NORMAL" and prev_st != "NORMAL"):
             from app.alerts.policy import AlertCandidateEvent
 
-            cad_s = float(cur_out.update_cadence_seconds or 300.0)
-            if ord_frame is not None and (ord_frame.flags.get("historical_replay") or "recording_id" in (ord_frame.flags or {})):
-                n_s = int(ord_frame.samples.shape[0]) if ord_frame.samples is not None else 0
-                end_ns = int(ord_frame.t0) + int(round((n_s / max(float(ord_frame.fs), 1e-6)) * 1_000_000_000))
-                start_ns = self._current_recording_start_ns or int(ord_frame.t0)
-                ev_from_dt = datetime.datetime.fromtimestamp(start_ns / 1e9, tz=datetime.timezone.utc)
-                ev_to_dt = datetime.datetime.fromtimestamp(max(start_ns, end_ns) / 1e9, tz=datetime.timezone.utc)
-                ts_dt = ev_to_dt
+            if cur_st == "CRITICAL" and self._confirm_streak_start_ns.get(det_id) is not None:
+                ev_from_ns = int(self._confirm_streak_start_ns[det_id] or rec_start_ns)
+                ev_to_ns = int(self._confirm_streak_end_ns.get(det_id) or rec_end_ns)
             else:
-                ts_dt = datetime.datetime.fromtimestamp(cur_out.timestamp, tz=datetime.timezone.utc)
-                ev_to_dt = ts_dt
-                ev_from_dt = ts_dt - datetime.timedelta(seconds=cad_s)
+                ev_from_ns = rec_start_ns
+                ev_to_ns = rec_end_ns
+            ev_from_dt = datetime.datetime.fromtimestamp(ev_from_ns / 1e9, tz=datetime.timezone.utc)
+            ev_to_dt = datetime.datetime.fromtimestamp(max(ev_from_ns, ev_to_ns) / 1e9, tz=datetime.timezone.utc)
+            ts_dt = datetime.datetime.fromtimestamp(rec_end_ns / 1e9, tz=datetime.timezone.utc)
 
             det = self.detectors.get(det_id)
             t_min, t_max = getattr(det, "training_temp_range", (-999.0, 999.0)) if det else (-999.0, 999.0)
@@ -698,15 +743,25 @@ class StructureRuntime:
                 )
         elif event.event_type == EventType.RECORDING_START:
             rec_id = str(event.details.get("recording_id", ""))
-            if event.timestamp_ns:
-                if self._last_recording_start_ns is not None and event.timestamp_ns > self._last_recording_start_ns:
-                    gap_h = (event.timestamp_ns - self._last_recording_start_ns) / 3_600_000_000_000.0
+            in_ts = int(event.timestamp_ns) if event.timestamp_ns else None
+            if in_ts:
+                if self._last_recording_start_ns is not None and in_ts > self._last_recording_start_ns:
+                    gap_h = (in_ts - self._last_recording_start_ns) / 3_600_000_000_000.0
                     if 0.01 <= gap_h <= 168.0:
                         self._inter_recording_intervals_hours.append(gap_h)
-                self._last_recording_start_ns = event.timestamp_ns
-                self._current_recording_start_ns = event.timestamp_ns
+                self._last_recording_start_ns = in_ts
+                self._current_recording_start_ns = in_ts
             if self._current_recording_id is not None and rec_id != self._current_recording_id:
-                self._reset_for_recording_boundary(f"start:{rec_id}")
+                self._reset_for_recording_boundary(f"start:{rec_id}", incoming_ts_ns=in_ts)
+            else:
+                # Also enforce max_gap expiration on sequential start after prior RECORDING_END
+                if in_ts and self._last_spectral_sample_end_ns and in_ts > self._last_spectral_sample_end_ns:
+                    gap_h_state = (in_ts - self._last_spectral_sample_end_ns) / 3_600_000_000_000.0
+                    for det_id, det in self.detectors.items():
+                        if self._should_clear_detector_persistence(det_id, gap_hours=gap_h_state):
+                            det.reset_state(clear_persistence=True)
+                            self._confirm_streak_start_ns.pop(det_id, None)
+                            self._confirm_streak_end_ns.pop(det_id, None)
             self._current_recording_id = rec_id or None
             self._current_recording_samples = 0
         elif event.event_type == EventType.RECORDING_END:
@@ -802,9 +857,10 @@ class StructureRuntime:
 
             # Compute per-channel usable_mask from QualityReport (never pass FAULT/OFFLINE into detectors)
             usable_mask: List[bool] = []
-            for sid in self.config.channel_names:
-                st = q_report.sensors.get(sid)
-                is_bad = st is not None and str(st.status) in ("FAULT", "OFFLINE", QualityStatus.FAULT.value, QualityStatus.OFFLINE.value)
+            for s_cfg in self.config.sensors:
+                st = q_report.sensors.get(s_cfg.id) or q_report.sensors.get(s_cfg.name)
+                st_val = str(getattr(st.status, "value", st.status)) if st is not None else ""
+                is_bad = st is not None and st_val in ("FAULT", "OFFLINE")
                 usable_mask.append(not is_bad)
 
             # Hardware fault reason only blocks all detectors when zero accel channels remain usable
@@ -816,12 +872,60 @@ class StructureRuntime:
             else:
                 self.hardware_fault_reason = None
 
-            # Track persistent hardware/signal faults (exclude transient load 'spikes' so train passages never page MAINTENANCE)
+            # Cross-channel transient vs single-channel spike rule:
+            # - Simultaneous spikes across >= 2 accelerometer channels -> TRANSIENT_LOAD (log only, never page MAINTENANCE)
+            # - Isolated single-channel spikes persisting >= fault_persist_frames -> SENSOR_FAULT (pages MAINTENANCE)
+            accel_ids = {
+                str(s.id)
+                for s in self.config.sensors
+                if str(getattr(s.type, "value", s.type)).lower() == "accel"
+            } | {
+                str(s.name)
+                for s in self.config.sensors
+                if str(getattr(s.type, "value", s.type)).lower() == "accel"
+            }
+            spiking_accel = sorted(
+                {
+                    str(sid)
+                    for sid, ftype in (q_report.faulted_channels or {}).items()
+                    if str(ftype).lower() == "spikes" and str(sid) in accel_ids
+                }
+            )
             cur_bad_sensors = {
                 str(sid)
                 for sid, ftype in (q_report.faulted_channels or {}).items()
                 if str(ftype).lower() != "spikes"
             } | set(q_report.offline_channels or [])
+            if len(spiking_accel) == 1:
+                cur_bad_sensors.add(spiking_accel[0])
+            elif len(spiking_accel) >= 2:
+                rec_tag = str(ord_frame.flags.get("recording_id") or ord_frame.seq)
+                if rec_tag != self._last_transient_log_key:
+                    self._last_transient_log_key = rec_tag
+                    self.transient_load_events_total += 1
+                    if self.alert_bridge is not None:
+                        from app.alerts.policy import AlertCandidateEvent
+
+                        t_end_ns = int(ord_frame.t0) + int(round((n_new / max(float(ord_frame.fs), 1e-6)) * 1_000_000_000))
+                        t_start_ns = self._current_recording_start_ns or int(ord_frame.t0)
+                        t_from_dt = datetime.datetime.fromtimestamp(t_start_ns / 1e9, tz=datetime.timezone.utc)
+                        t_to_dt = datetime.datetime.fromtimestamp(max(t_start_ns, t_end_ns) / 1e9, tz=datetime.timezone.utc)
+                        self.alert_bridge.submit_background(
+                            AlertCandidateEvent(
+                                structure_id=self.config.structure_id,
+                                structure_name=self.config.name,
+                                lifecycle_state=self.lifecycle_state,
+                                detector_state="TRANSIENT_LOAD",
+                                detector_id="quality_layer",
+                                timestamp=t_to_dt,
+                                evidence_from=t_from_dt,
+                                evidence_to=t_to_dt,
+                                affected_items=spiking_accel,
+                                summary=f"Cross-channel transient load spikes across {len(spiking_accel)} channels ({', '.join(spiking_accel)})",
+                                source_mode=self.source_mode,
+                                run_namespace=self.run_namespace,
+                            )
+                        )
             persist_need = max(1, int(getattr(self.config.quality, "fault_persist_frames", 3)))
             for sid in list(self._quality_fault_streaks.keys()):
                 if sid not in cur_bad_sensors:
@@ -931,6 +1035,17 @@ class StructureRuntime:
                     q_report.overall_quality,
                 )
 
+            max_gap_h = float(getattr(self.config.ingestion, "detector_state_max_gap_hours", 24.0))
+            if (
+                self._last_spectral_sample_end_ns
+                and int(ord_frame.t0) > self._last_spectral_sample_end_ns
+                and ((int(ord_frame.t0) - self._last_spectral_sample_end_ns) / 3_600_000_000_000.0) > max_gap_h
+            ):
+                for det_id, det in self.detectors.items():
+                    det.reset_state(clear_persistence=True)
+                    self._confirm_streak_start_ns.pop(det_id, None)
+                    self._confirm_streak_end_ns.pop(det_id, None)
+
             # Run detectors cleanly at data-time cadence (so both 1x live and fast replay trigger accurately)
             for det_id, det in self.detectors.items():
                 self._samples_since_det_run[det_id] = self._samples_since_det_run.get(det_id, 0) + n_new
@@ -977,6 +1092,9 @@ class StructureRuntime:
                     q_report=q_report,
                     ord_frame=ord_frame,
                 )
+
+            cur_end_ns = int(ord_frame.t0) + int(round((n_new / max(float(ord_frame.fs), 1e-6)) * 1_000_000_000))
+            self._last_spectral_sample_end_ns = max(self._last_spectral_sample_end_ns or 0, cur_end_ns)
 
             latest_payload = self.format_telemetry(arr[-1])
             if self.broadcast_fn is not None:

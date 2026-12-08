@@ -196,7 +196,12 @@ def _make_runtime_cfg(sid: str) -> StructureConfig:
     return cfg
 
 
-async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20, out_prefix: str | None = None) -> Dict[str, Any]:
+async def run_soak(
+    duration_sec: int = 600,
+    smtp_delay_sec: float = 0.20,
+    out_prefix: str | None = None,
+    bridge_max_queue_size: int = 1000,
+) -> Dict[str, Any]:
     os.environ["DATABASE_URL"] = TEST_DB_URL
     os.environ["ENVIRONMENT"] = "test"
     settings.DATABASE_URL = TEST_DB_URL
@@ -267,7 +272,7 @@ async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20, out_pr
         await session.commit()
 
     # Build 4 real StructureRuntimes sharing RuntimeAlertBridge -> AlertService
-    bridge = RuntimeAlertBridge(session_maker=sm, max_queue_size=1000)
+    bridge = RuntimeAlertBridge(session_maker=sm, max_queue_size=bridge_max_queue_size)
     rng = np.random.default_rng(2026)
     t_fit = np.arange(600, dtype=np.float64) / 50.0
     healthy_recs = [
@@ -543,12 +548,25 @@ async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20, out_pr
         crit_with_ext = [a.id for a in crit_alerts if crit_ext_jobs.get(a.id)]
         crit_with_sent = [a.id for a in crit_alerts if any(j.status == "SENT" for j in crit_ext_jobs.get(a.id, []))]
         crit_missing = [a.id for a in crit_alerts if not crit_ext_jobs.get(a.id)]
+        crit_first_latencies = [
+            max(0.0, (j.sent_at - j.created_at).total_seconds())
+            for j in ext_jobs_rows
+            if j.status == "SENT" and j.sent_at is not None and j.reason_tag == "initial_open"
+            and any(a.id == j.alert_id for a in crit_alerts)
+        ]
         critical_first_notification_audit = {
             "structural_critical_incidents_total": len(crit_alerts),
             "with_external_notification_job_count": len(crit_with_ext),
             "with_external_notification_sent_count": len(crit_with_sent),
             "missing_external_job_alert_ids": crit_missing,
             "all_critical_notified": len(crit_alerts) > 0 and len(crit_missing) == 0 and len(crit_with_sent) == len(crit_alerts),
+            "critical_first_latency_sec": {
+                "count": len(crit_first_latencies),
+                "p50": round(float(np.percentile(crit_first_latencies, 50)), 3) if crit_first_latencies else 0.0,
+                "p95": round(float(np.percentile(crit_first_latencies, 95)), 3) if crit_first_latencies else 0.0,
+                "p99": round(float(np.percentile(crit_first_latencies, 99)), 3) if crit_first_latencies else 0.0,
+                "max": round(float(np.max(crit_first_latencies)), 3) if crit_first_latencies else 0.0,
+            },
         }
 
     rss_arr = [s["rss_mb"] for s in samples] or [0.0]
@@ -577,6 +595,10 @@ async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20, out_pr
         fig.savefig(OUT_DIR / f"{file_stem}.png", dpi=150)
         plt.close(fig)
 
+    mean_cpu = round(float(np.mean([s["cpu_pct"] for s in samples])), 2) if samples else 0.0
+    cores_used = round(mean_cpu / 100.0, 2)
+    cores_per_struct = round(cores_used / max(1, num_structures), 3)
+    structs_per_core_raw = round(1.0 / max(1e-3, cores_per_struct), 2)
     summary = {
         "hardware": {
             "platform": platform.platform(),
@@ -592,6 +614,18 @@ async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20, out_pr
         "torch_proof": torch_proof,
         "per_detector_output_counts": per_detector_output_counts,
         "critical_first_notification_audit": critical_first_notification_audit,
+        "bridge_queue_drops": {
+            "bridge_max_queue_size": bridge_max_queue_size,
+            "dropped_critical": bridge.dropped_critical,
+            "dropped_non_critical": bridge.dropped_non_critical,
+        },
+        "capacity_statement": {
+            "workload_profile": f"{num_structures} structures x 4 frames/s x 100 samples/frame (50 Hz) + PyTorch LSTMAutoencoder + Welch PSD",
+            "cores_used_mean": cores_used,
+            "cores_per_structure_measured": cores_per_struct,
+            "structures_per_core_raw": structs_per_core_raw,
+            "structures_per_core_safe_70pct_headroom": round(structs_per_core_raw * 0.70, 2),
+        },
         "duration_sec_target": duration_sec,
         "duration_sec_measured": round(total_wall, 2),
         "structures_active": num_structures,
@@ -642,5 +676,13 @@ if __name__ == "__main__":
     parser.add_argument("--duration", type=int, default=600)
     parser.add_argument("--smtp-delay", type=float, default=0.20)
     parser.add_argument("--out-prefix", type=str, default=None)
+    parser.add_argument("--bridge-max-q", type=int, default=1000)
     args = parser.parse_args()
-    asyncio.run(run_soak(duration_sec=args.duration, smtp_delay_sec=args.smtp_delay, out_prefix=args.out_prefix))
+    asyncio.run(
+        run_soak(
+            duration_sec=args.duration,
+            smtp_delay_sec=args.smtp_delay,
+            out_prefix=args.out_prefix,
+            bridge_max_queue_size=args.bridge_max_q,
+        )
+    )
