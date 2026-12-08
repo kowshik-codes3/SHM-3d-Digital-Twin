@@ -171,3 +171,30 @@ Per-structure overrides are stored in configuration/rules with these system defa
    - Break down the `158` `SENSOR_FAULT` transitions and `10` `MAINTENANCE` incidents by cause and channel, confirming `TRANSIENT_LOAD` never pages maintenance.
    - Fix `AlertDetailModal.jsx` array filtering (`affected_items` no longer renders as a `mse=— | ratio=—` node card) and capture live UI screenshots under `DEMO_MODE=false`.
    - Register `@pytest.mark.timing_sensitive` in `pytest.ini` so `--cov` runs deterministically without instrumentation timing false-failures.
+
+---
+
+## Amendment 6 (2026-12-08 — Pre-Registered Prior to Stage 7 Closeout Round 4 Code & Runs)
+
+> **Governance Rule**: Committed to git **before** any Round 4 code changes, diagnostic plots, replays, crash/mutation runs, or soak benchmarks execute. Quantitative defaults remain **unvalidated defaults, no field data**.
+
+1. **Split Recording-Boundary Flags & Spectral State `max_gap`**:
+   - **Sample/Resampler Buffers**: `reset_sample_buffers_on_recording_boundary: bool = True` (preserving alias `reset_on_recording_boundary: bool = True`) **always** resets `shared_buffer`, `resampler`, and detector sliding sample buffers (`ring_buffer` / `buffer`) at scheduled recording boundaries so samples never bleed across gaps.
+   - **Detector Persistence & EWMA Carry-Over**: Controlled independently via `clear_persistence_on_recording_boundary: bool` (explicit legacy wipe when `True`) and `carry_spectral_state_across_recordings: bool = True` / `detector_state_max_gap_hours: float = 24.0` *(6x KW51 nominal 4 h interval; unvalidated default, no field data)*. Shipped `configs/kw51.yaml` enables cross-recording carry-over for `spectral_tracking` (`clear_persistence_on_recording_boundary: false`, `detector_state_max_gap_hours: 24.0`), expiring `consecutive_alerts`, `ewma_score`, and `ewma_obs_count` when the inter-recording gap exceeds `24.0 h`.
+   - Every Round 1–4 table must state the exact persistence configuration that generated it; old `clear_persistence_on_recording_boundary=True` behavior is proven to produce `0` confirmed (`CRITICAL`) structural alerts and `0` EWMA advisory alerts in scheduled replay.
+2. **UI Test-Data Cleanup & Pipeline-Generated Replay Evidence**:
+   - Archive/remove synthetic test alert `#868` (`run_namespace="stage7_r2_ui_verify"`) from the active non-demo inbox and regenerate `DEMO_MODE=false` UI screenshots from a real `source_mode="replay"` alert produced through `ReplaySource -> StructureRuntime -> RuntimeAlertBridge -> AlertService -> NotificationWorker`.
+3. **Advisory Rolling-Share Rule, `[1.5, 5)C` Audit, Time-to-First-Flag & `ewma_tau` CI**:
+   - Pre-registered sustained advisory rule (`advisory_rolling_window_recordings = 20`, `advisory_rolling_min_valid = 20`, `advisory_rolling_share_threshold = 0.65`, i.e., `>= 13/20` valid in-envelope recordings with `drift_advisory=True` *(unvalidated default, no field data)*) evaluated on `healthy-test-cold/warming/warm` and `changed-val/test`.
+   - Report time-to-first-flag in **days**, raw-data plots diagnosing `[1.5, 5.0)C` (`healthy-test-cold` `0/46` vs `healthy-test-warming` `19/68`), and 95% confidence interval (order-statistic & bootstrap) on `ewma_tau` calibrated over `n=61`.
+4. **Confirming-Only Evidence Range & Recurrence-After-Cleared Structural Notification Rule**:
+   - `evidence_from` and `evidence_to` on `STRUCTURAL` incidents cover **only the confirming recordings** of the triggering exceedance streak (never spanning cleared `NORMAL` intervals or pre-episode transients).
+   - **Recurrence-After-Cleared (`notify_on_recurrence_after_cleared = True`)**: Because `STRUCTURAL` incidents do not auto-resolve on `condition_cleared=True`, when an open/acknowledged active `STRUCTURAL` alert has `condition_cleared == True` and a subsequent exceedance arrives, reset `condition_cleared = False` / `cleared_streak = 0`, reset `evidence_from`/`evidence_to` to the new confirming streak, log `AlertHistory(reason="RECURRENCE_AFTER_CLEARED")`, and re-enqueue notifications once per recurrence episode (`[RECURRENCE]` tag; subject to cooldown for `WARNING` or immediate bypass for confirmed `CRITICAL`). Measure notification counts across the `111` `CRITICAL` events in the 799-recording KW51 replay.
+5. **Priority Bridge Queue, Soak Diagnostics & Capacity Statement**:
+   - `RuntimeAlertBridge` protects `STRUCTURAL CRITICAL` events against non-critical storm saturation (`dropped_critical == 0` required); report `CRITICAL`-first latency distribution, empirically measured sawtooth/`p95` root causes (`tracemalloc`/GC + lock wait), and structures-per-core capacity.
+6. **Cross-Channel Transient vs Single-Channel Spike Maintenance Rule**:
+   - Simultaneous `"spikes"` across multiple/all active accelerometer channels (`>= min(2, n_accel)` spiking channels) indicate **`TRANSIENT_LOAD`** (logged as `TRANSIENT_LOAD` events, never paging `MAINTENANCE`), while persistent `"spikes"` isolated to a **single** accelerometer channel for `>= fault_persist_frames (3)` frames page **`MAINTENANCE (SENSOR_FAULT)`**. Report exact `TRANSIENT_LOAD` log counts in the 799 replay.
+7. **Mutation Kills & `max_attempts` Specification**:
+   - Document `NotificationJob.max_attempts` (`5` external/digest, `1` inline `IN_APP`), kill `worker.py` lines `200` and `235` with targeted tests, and justify any remaining equivalent/DB-constraint survivors.
+8. **PostgreSQL Extension Verification & One-Change-at-a-Time `tau` Chain**:
+   - Verify active Docker image (`timescale/timescaledb:2.14.2-pg16`) and `pg_extension` (`timescaledb`) on both DBs, reconcile `129/129` vs `138/147`, and compute every `tau` / `tau_ewma` transition changing one variable per step.
