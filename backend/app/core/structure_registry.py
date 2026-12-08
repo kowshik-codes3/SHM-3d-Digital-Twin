@@ -41,12 +41,16 @@ class StructureRuntime:
         self.broadcast_fn = broadcast_fn
         self.alert_repository = alert_repository
         self.alert_bridge = alert_bridge
-        self.source_mode: str = (
-            "demo"
-            if "simulator" in str(getattr(ingestion_source, "name", "")).lower()
-            else "live"
-        )
-        self.run_namespace: str = "demo" if self.source_mode == "demo" else "live"
+        src_cls_name = type(ingestion_source).__name__.lower() if ingestion_source is not None else ""
+        src_name = str(getattr(ingestion_source, "name", "")).lower() if ingestion_source is not None else ""
+        ing_type = str(getattr(getattr(config, "ingestion", None), "type", "")).lower()
+        if "replay" in src_cls_name or "replay" in src_name or ing_type == "replay":
+            self.source_mode: str = "replay"
+        elif "simulator" in src_cls_name or "simulator" in src_name:
+            self.source_mode = "demo"
+        else:
+            self.source_mode = "live"
+        self.run_namespace: str = "demo" if self.source_mode == "demo" else ("replay" if self.source_mode == "replay" else "live")
 
         # Isolated streaming buffer & state machine
         self.buffer = SensorStreamBuffer(window_size=config.window_size, num_channels=config.num_channels)

@@ -64,13 +64,40 @@ class NotificationWorker:
         self.alert_service = AlertService(clock=clock)
 
     async def reclaim_stale_sending(self, session: AsyncSession, now: datetime.datetime) -> int:
-        """Reset crashed SENDING jobs whose lease expired back to QUEUED for safe at-least-once retry."""
+        """Reset crashed SENDING jobs under max_attempts to QUEUED, or DEAD if redelivery cap reached."""
         cutoff = now - datetime.timedelta(seconds=self.stale_lease_seconds)
+        exhausted = (
+            await session.execute(
+                select(NotificationJob)
+                .where(
+                    NotificationJob.status == "SENDING",
+                    NotificationJob.claimed_at <= cutoff,
+                    NotificationJob.attempt_count >= NotificationJob.max_attempts,
+                )
+                .with_for_update()
+            )
+        ).scalars().all()
+        for ej in exhausted:
+            ej.status = "DEAD"
+            ej.claimed_at = None
+            cap_msg = f"Redelivery cap reached ({ej.attempt_count}/{ej.max_attempts}) during crash recovery"
+            session.add(
+                NotificationAttempt(
+                    org_id=ej.org_id,
+                    job_id=ej.id,
+                    attempt_no=ej.attempt_count,
+                    attempted_at=now,
+                    channel_type=ej.channel_type,
+                    status="DEAD",
+                    error_message=cap_msg,
+                )
+            )
         res = await session.execute(
             update(NotificationJob)
             .where(
                 NotificationJob.status == "SENDING",
                 NotificationJob.claimed_at <= cutoff,
+                NotificationJob.attempt_count < NotificationJob.max_attempts,
             )
             .values(status="QUEUED", claimed_at=None)
         )
@@ -100,6 +127,7 @@ class NotificationWorker:
                 .where(
                     NotificationJob.status.in_(("QUEUED", "FAILED")),
                     NotificationJob.next_attempt_at <= now,
+                    NotificationJob.attempt_count < NotificationJob.max_attempts,
                 )
                 .order_by(NotificationJob.next_attempt_at.asc(), NotificationJob.id.asc())
                 .limit(batch_limit)
@@ -227,13 +255,14 @@ class NotificationWorker:
                 endpoint_or_host=smtp_ep,
                 secret_value=secret_val,
                 is_test_sink=(ch_type == "MAILPIT" or is_test_sink),
+                attempt_no=attempt_no,
             )
         elif ch_type in ("SLACK", "WEBHOOK"):
-            signing_sec = None
-            if ch_type == "WEBHOOK" and settings.SHM_SECRETS_KEYS:
-                signing_sec = os.environ.get("WEBHOOK_SIGNING_SECRET", "shm-stage7-signing-key")
-            elif ch_type == "WEBHOOK":
-                signing_sec = os.environ.get("WEBHOOK_SIGNING_SECRET", "shm-stage7-signing-key")
+            signing_sec = (
+                os.environ.get("WEBHOOK_SIGNING_SECRET", "shm-stage7-signing-key")
+                if ch_type == "WEBHOOK"
+                else None
+            )
             res = await self.webhook_channel.send(  # type: ignore[call-arg]
                 job_id=job_id,
                 recipient_address=rec_addr,
@@ -243,6 +272,7 @@ class NotificationWorker:
                 is_test_sink=is_test_sink,
                 channel_mode=ch_type,
                 signing_secret=signing_sec,
+                attempt_no=attempt_no,
             )
         else:
             res = DeliveryResult(ok=False, error_message=f"Unsupported channel_type '{ch_type}'", retryable=False)

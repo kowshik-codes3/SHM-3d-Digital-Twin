@@ -54,6 +54,7 @@ class SignedWebhookChannel(NotificationChannel):
         is_test_sink: bool = False,
         channel_mode: str = "WEBHOOK",
         signing_secret: Optional[str] = None,
+        attempt_no: int = 1,
     ) -> DeliveryResult:
         t0 = time.perf_counter()
         env_name = (self.environment or settings.ENVIRONMENT).lower().strip()
@@ -67,14 +68,18 @@ class SignedWebhookChannel(NotificationChannel):
             return DeliveryResult(ok=False, error_message="Missing webhook URL", retryable=False)
 
         # Build canonical body (remove internal rendered HTML duplication if generic JSON webhook; keep concise Slack format)
+        is_redelivery = int(attempt_no) > 1
         if channel_mode.upper() == "SLACK":
             rendered = payload.get("rendered") or {}
+            dup_banner = "[POSSIBLE DUPLICATE] " if is_redelivery else ""
             body_dict = {
-                "text": f"*{rendered.get('subject', 'StructureIQ Notification')}*\n{rendered.get('plain_text', '')}",
+                "text": f"{dup_banner}*{rendered.get('subject', 'StructureIQ Notification')}*\n{rendered.get('plain_text', '')}",
             }
         else:
             body_dict = {k: v for k, v in payload.items() if k != "rendered"}
             body_dict["delivery_id"] = str(job_id)
+            if is_redelivery:
+                body_dict["possible_duplicate"] = True
             rendered = payload.get("rendered") or {}
             if "alert" in body_dict and isinstance(body_dict["alert"], dict):
                 body_dict["alert"] = dict(body_dict["alert"])
@@ -91,6 +96,8 @@ class SignedWebhookChannel(NotificationChannel):
             "X-SHM-Delivery-Id": str(job_id),
             "X-SHM-Timestamp": str(ts_now),
         }
+        if is_redelivery:
+            headers["X-SHM-Possible-Duplicate"] = "true"
         if signing_secret:
             headers["X-SHM-Signature"] = sign_webhook_payload(raw_bytes, signing_secret, ts_now)
 

@@ -91,7 +91,9 @@ export default function AlertDetailModal({
     }
   };
 
-  const nodeRows = Object.entries(nodes).filter(([, v]) => v && typeof v === 'object');
+  const nodeRows = Object.entries(nodes).filter(
+    ([k, v]) => v && typeof v === 'object' && !Array.isArray(v) && k !== 'affected_items'
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
@@ -193,7 +195,11 @@ export default function AlertDetailModal({
                   <div key={name} className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/20 text-xs font-mono">
                     <div className="font-semibold text-on-surface truncate">{name}</div>
                     <div className="text-on-surface-variant text-[11px] mt-0.5">
-                      mse={info.mse !== undefined ? Number(info.mse).toFixed(6) : '—'} | ratio={info.ratio !== undefined ? Number(info.ratio).toFixed(2) : '—'}
+                      {info.mse !== undefined || info.ratio !== undefined
+                        ? `mse=${info.mse !== undefined ? Number(info.mse).toFixed(6) : '—'} | ratio=${info.ratio !== undefined ? Number(info.ratio).toFixed(2) : '—'}`
+                        : info.hz !== undefined || info.residual_hz !== undefined
+                          ? `hz=${info.hz !== undefined ? Number(info.hz).toFixed(4) : '—'} | res=${info.residual_hz !== undefined ? Number(info.residual_hz).toFixed(5) : '—'}`
+                          : Object.entries(info).map(([ik, iv]) => `${ik}=${iv}`).join(' | ')}
                     </div>
                   </div>
                 ))}

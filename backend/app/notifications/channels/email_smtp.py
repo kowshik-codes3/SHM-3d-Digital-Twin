@@ -50,6 +50,7 @@ class SMTPEmailChannel(NotificationChannel):
         endpoint_or_host: Optional[str] = None,
         secret_value: Optional[str] = None,
         is_test_sink: bool = False,
+        attempt_no: int = 1,
     ) -> DeliveryResult:
         t0 = time.perf_counter()
         if not recipient_address or "@" not in recipient_address:
@@ -70,6 +71,8 @@ class SMTPEmailChannel(NotificationChannel):
             to_addr = reject_crlf(recipient_address.strip(), "to")
             rendered = dict(payload.get("rendered") or {})
             subject = reject_crlf(str(rendered.get("subject") or f"StructureIQ Notification #{job_id}"), "subject")
+            if attempt_no > 1 and not subject.startswith("[POSSIBLE DUPLICATE]"):
+                subject = f"[POSSIBLE DUPLICATE] {subject}"
             plain_text = str(rendered.get("plain_text") or "")
             html_body = str(rendered.get("html_body") or f"<pre>{plain_text}</pre>")
             assert_honest_text(subject + "\n" + plain_text)
@@ -80,6 +83,10 @@ class SMTPEmailChannel(NotificationChannel):
         msg["Subject"] = subject
         msg["From"] = sender
         msg["To"] = to_addr
+        msg["X-SHM-Delivery-Id"] = str(job_id)
+        if attempt_no > 1:
+            msg["X-SHM-Possible-Duplicate"] = "true"
+            plain_text = f"[POSSIBLE DUPLICATE REDELIVERY attempt={attempt_no} delivery_id={job_id}]\n{plain_text}"
         msg.attach(MIMEText(plain_text, "plain", "utf-8"))
         msg.attach(MIMEText(html_body, "html", "utf-8"))
 

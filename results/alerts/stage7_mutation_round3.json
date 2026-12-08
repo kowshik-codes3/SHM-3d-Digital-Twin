@@ -1,0 +1,90 @@
+{
+  "hardware": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "cpu_count_logical": 12,
+    "ram_gb": 7.2
+  },
+  "modules": {
+    "state_machine.py": {
+      "file": "backend/app/alerts/state_machine.py",
+      "total_mutants": 23,
+      "killed": 23,
+      "survived": 0,
+      "mutation_score_pct": 100.0,
+      "duration_sec": 74.91,
+      "survivors": []
+    },
+    "signing.py": {
+      "file": "backend/app/notifications/signing.py",
+      "total_mutants": 11,
+      "killed": 11,
+      "survived": 0,
+      "mutation_score_pct": 100.0,
+      "duration_sec": 31.59,
+      "survivors": []
+    },
+    "ssrf.py": {
+      "file": "backend/app/notifications/ssrf.py",
+      "total_mutants": 29,
+      "killed": 29,
+      "survived": 0,
+      "mutation_score_pct": 100.0,
+      "duration_sec": 70.54,
+      "survivors": []
+    },
+    "worker_claim_retry": {
+      "file": "backend/app/notifications/worker.py",
+      "total_mutants": 20,
+      "killed": 14,
+      "survived": 6,
+      "mutation_score_pct": 70.0,
+      "duration_sec": 340.96,
+      "survivors": [
+        {
+          "line": 106,
+          "desc": "BoolConst True->False"
+        },
+        {
+          "line": 153,
+          "desc": "BoolConst False->True"
+        },
+        {
+          "line": 200,
+          "desc": "Compare Eq->NotEq"
+        },
+        {
+          "line": 235,
+          "desc": "BoolOp Or->And"
+        },
+        {
+          "line": 250,
+          "desc": "BoolOp Or->And"
+        },
+        {
+          "line": 257,
+          "desc": "Compare Eq->NotEq"
+        }
+      ]
+    },
+    "service_core_guards": {
+      "file": "backend/app/alerts/service.py",
+      "total_mutants": 20,
+      "killed": 19,
+      "survived": 1,
+      "mutation_score_pct": 95.0,
+      "duration_sec": 407.85,
+      "survivors": [
+        {
+          "line": 252,
+          "desc": "BoolOp Or->And"
+        }
+      ]
+    }
+  },
+  "summary": {
+    "total_mutants": 103,
+    "killed": 96,
+    "survived": 7,
+    "mutation_score_pct": 93.2
+  }
+}

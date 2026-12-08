@@ -40,10 +40,43 @@ def assert_honest_text(text: str) -> None:
             raise ValueError(f"Template rendered forbidden phrase '{phrase}'")
 
 
-def _format_confirmation(cadence_seconds: float, count: int, units: str) -> str:
+def _format_confirmation(
+    cadence_seconds: float,
+    count: int,
+    units: str,
+    *,
+    severity: str = "WARNING",
+    confirmed: Optional[bool] = None,
+    consecutive_alerts: Optional[int] = None,
+    acquisition_mode: Optional[str] = None,
+    typical_interval_hours: Optional[float] = None,
+) -> str:
+    is_confirmed = bool(confirmed) if confirmed is not None else (str(severity).upper() == "CRITICAL")
+    is_scheduled = "scheduled" in str(acquisition_mode or "").lower() or str(units).lower() == "recordings"
+
+    if not is_confirmed:
+        obs = int(consecutive_alerts) if consecutive_alerts is not None else 1
+        if is_scheduled:
+            if typical_interval_hours is not None:
+                return (
+                    f"transient exceedance ({obs} of {count} {units}; "
+                    f"observed typical interval ~{float(typical_interval_hours):g} h between recordings — awaiting persistence)"
+                )
+            return f"transient exceedance ({obs} of {count} {units}; {cadence_seconds:g}s window — awaiting persistence)"
+        return f"transient exceedance ({obs} of {count} consecutive checks at {cadence_seconds:g}s cadence — awaiting persistence)"
+
+    if is_scheduled:
+        if typical_interval_hours is not None:
+            span_h = round(float(typical_interval_hours) * max(count - 1, 1), 1)
+            return (
+                f"confirmed across {count} {units} (~{span_h:g} h elapsed; "
+                f"observed typical interval ~{float(typical_interval_hours):g} h between recordings, {cadence_seconds:g}s per recording)"
+            )
+        return f"confirmed across {count} {units} (scheduled mode; {cadence_seconds:g}s per recording)"
+
     if cadence_seconds >= 60.0:
         mins = round((cadence_seconds * max(count, 1)) / 60.0, 1)
-        return f"confirmed after about {mins:g} minutes ({count} {units} at {cadence_seconds:g}s cadence)"
+        return f"confirmed after about {mins:g} minutes ({count} consecutive checks at {cadence_seconds:g}s cadence)"
     secs = round(cadence_seconds * max(count, 1), 1)
     return f"confirmed after about {secs:g} seconds ({count} consecutive checks at {cadence_seconds:g}s cadence)"
 
@@ -71,8 +104,8 @@ def render_alert_notification(
     confirm_units = str(alert_ctx.get("confirmation_units") or "recordings")
     cov = dict(alert_ctx.get("coverage_flags") or {})
     avail_24h = cov.get("availability_24h_pct")
-    ev_from = str(alert_ctx.get("evidence_from") or alert_ctx.get("first_seen") or "N/A")
-    ev_to = str(alert_ctx.get("evidence_to") or alert_ctx.get("last_seen") or "N/A")
+    ev_from = str(alert_ctx.get("evidence_from") or alert_ctx.get("first_seen") or cov.get("since") or "N/A")
+    ev_to = str(alert_ctx.get("evidence_to") or alert_ctx.get("last_seen") or ev_from)
     affected = alert_ctx.get("affected_items") or []
     summary = str(alert_ctx.get("summary") or "Operational event recorded.")
 
@@ -101,12 +134,25 @@ def render_alert_notification(
         else:
             temp_line = "Calibrated temperature range: not recorded (verification pending)."
 
-        confirm_line = _format_confirmation(cadence_s, confirm_n, confirm_units)
+        confirm_line = _format_confirmation(
+            cadence_s,
+            confirm_n,
+            confirm_units,
+            severity=severity,
+            confirmed=cov.get("confirmed"),
+            consecutive_alerts=cov.get("consecutive_alerts"),
+            acquisition_mode=cov.get("acquisition_mode"),
+            typical_interval_hours=cov.get("typical_recording_interval_hours"),
+        )
+        sched_meta = ""
+        if cov.get("typical_recording_interval_hours") is not None:
+            sched_meta = f", observed typical gap {float(cov['typical_recording_interval_hours']):g} h between recordings"
+        confirm_lbl = "Confirmation" if (cov.get("confirmed") if cov.get("confirmed") is not None else (severity == "CRITICAL")) else "Persistence status"
         raw_subject = f"{test_prefix}[STRUCTURAL {severity}] {structure_name} ({detector_id})"
         lines = [
             f"{test_prefix}Structural Alert #{alert_id} — {structure_name} ({structure_id})",
-            f"Detector: {detector_id} (version {detector_version}, cadence {cadence_s:g}s)",
-            f"Confirmation: {confirm_line}",
+            f"Detector: {detector_id} (version {detector_version}, cadence {cadence_s:g}s{sched_meta})",
+            f"{confirm_lbl}: {confirm_line}",
             temp_line,
             f"Evidence time range: {ev_from} to {ev_to}",
             f"Affected modes/nodes: {', '.join(map(str, affected)) if affected else 'unspecified'}",

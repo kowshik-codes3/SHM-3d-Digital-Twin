@@ -49,6 +49,7 @@ ingestion:
     cache_dir: data/kw51/cache_50hz
     speed_multiplier: max
   reset_on_recording_boundary: true
+  clear_persistence_on_recording_boundary: true
   max_queue_size: 512
 sensors:
 - id: aBD11Az

@@ -144,6 +144,9 @@ class StructureRuntime:
         self.hours_observed: float = 0.0
         self._current_recording_id: Optional[str] = None
         self._current_recording_samples: int = 0
+        self._current_recording_start_ns: Optional[int] = None
+        self._last_recording_start_ns: Optional[int] = None
+        self._inter_recording_intervals_hours: Deque[float] = deque(maxlen=250)
         self._alert_onset_time: Optional[float] = None
         self._alert_onset_recording_idx: Optional[int] = None
         self._samples_since_det_run: Dict[str, int] = {}
@@ -434,11 +437,12 @@ class StructureRuntime:
             return
         self.resampler.reset()
         self.shared_buffer = np.zeros((0, self.config.num_channels), dtype=np.float32)
+        clear_pers = bool(getattr(self.config.ingestion, "clear_persistence_on_recording_boundary", True))
         for det in self.detectors.values():
-            det.reset_state(clear_persistence=False)
+            det.reset_state(clear_persistence=clear_pers)
         for det_id in self._samples_since_det_run:
             self._samples_since_det_run[det_id] = 0
-        logger.debug("Structure %s reset pipeline state (%s)", self.config.structure_id, reason)
+        logger.debug("Structure %s reset pipeline state (%s, clear_persistence=%s)", self.config.structure_id, reason, clear_pers)
 
     def _emit_detector_alert_event(
         self,
@@ -446,6 +450,7 @@ class StructureRuntime:
         *,
         arr: Optional[np.ndarray] = None,
         q_report: Optional[QualityReport] = None,
+        ord_frame: Optional[Frame] = None,
     ) -> None:
         """Emit unified Stage 7 AlertCandidateEvent on alert-relevant states or clear transitions."""
         if self.alert_bridge is None:
@@ -458,7 +463,19 @@ class StructureRuntime:
         if cur_st in ("WARNING", "CRITICAL", "SENSOR_FAULT") or (cur_st == "NORMAL" and prev_st != "NORMAL"):
             from app.alerts.policy import AlertCandidateEvent
 
-            ts_dt = datetime.datetime.fromtimestamp(cur_out.timestamp, tz=datetime.timezone.utc)
+            cad_s = float(cur_out.update_cadence_seconds or 300.0)
+            if ord_frame is not None and (ord_frame.flags.get("historical_replay") or "recording_id" in (ord_frame.flags or {})):
+                n_s = int(ord_frame.samples.shape[0]) if ord_frame.samples is not None else 0
+                end_ns = int(ord_frame.t0) + int(round((n_s / max(float(ord_frame.fs), 1e-6)) * 1_000_000_000))
+                start_ns = self._current_recording_start_ns or int(ord_frame.t0)
+                ev_from_dt = datetime.datetime.fromtimestamp(start_ns / 1e9, tz=datetime.timezone.utc)
+                ev_to_dt = datetime.datetime.fromtimestamp(max(start_ns, end_ns) / 1e9, tz=datetime.timezone.utc)
+                ts_dt = ev_to_dt
+            else:
+                ts_dt = datetime.datetime.fromtimestamp(cur_out.timestamp, tz=datetime.timezone.utc)
+                ev_to_dt = ts_dt
+                ev_from_dt = ts_dt - datetime.timedelta(seconds=cad_s)
+
             det = self.detectors.get(det_id)
             t_min, t_max = getattr(det, "training_temp_range", (-999.0, 999.0)) if det else (-999.0, 999.0)
             temp_s = self.config.get_temperature_sensor()
@@ -482,6 +499,12 @@ class StructureRuntime:
             )
             sev_ovr = "CRITICAL" if (cur_st == "SENSOR_FAULT" and q_report is not None and not usable) else None
             avail_pct = round(float(q_report.overall_quality) * 100.0, 1) if q_report is not None else 100.0
+            acq_mode = str(self.config.acquisition_mode.value if hasattr(self.config.acquisition_mode, "value") else self.config.acquisition_mode)
+            typical_h = (
+                round(float(np.median(list(self._inter_recording_intervals_hours))), 2)
+                if self._inter_recording_intervals_hours
+                else None
+            )
             cov_flags = {
                 "temperature_min_c": round(float(t_min), 2) if t_min > -900 else None,
                 "temperature_max_c": round(float(t_max), 2) if t_max < 900 else None,
@@ -490,8 +513,21 @@ class StructureRuntime:
                 "score": float(cur_out.score),
                 "tau": float(cur_out.tau),
                 "availability_24h_pct": avail_pct,
-                "since": ts_dt.isoformat(),
+                "since": ev_from_dt.isoformat(),
+                "acquisition_mode": acq_mode,
+                "typical_recording_interval_hours": typical_h,
+                "confirmed": (cur_st == "CRITICAL"),
+                "consecutive_alerts": cur_out.details.get("consecutive_alerts"),
+                "persistence_k": cur_out.details.get("persistence_k", int(getattr(det, "persistence_k", 2)) if det else 2),
             }
+            summary_txt = cur_out.reason
+            if not summary_txt:
+                temp_str = f" at T={cur_t:.2f}C" if cur_t is not None else ""
+                summary_txt = f"{det_id} {cur_st}: score={float(cur_out.score):.2f} vs tau={float(cur_out.tau):.2f}{temp_str}"
+            nodes_meta: Dict[str, Any] = {}
+            if cur_out.details.get("modal_residuals_hz"):
+                for m_name, res_val in cur_out.details["modal_residuals_hz"].items():
+                    nodes_meta[m_name] = {"residual_hz": res_val, "hz": (cur_out.details.get("modal_frequencies_hz") or {}).get(m_name)}
             self.alert_bridge.submit_background(
                 AlertCandidateEvent(
                     structure_id=self.config.structure_id,
@@ -501,17 +537,17 @@ class StructureRuntime:
                     severity_override=sev_ovr,
                     detector_id=det_id,
                     detector_version=getattr(det, "version", None) if det else None,
-                    cadence_seconds=float(cur_out.update_cadence_seconds or 300.0),
+                    cadence_seconds=cad_s,
                     confirmation_count=int(getattr(det, "persistence_k", 2)) if det else 2,
-                    confirmation_units="recordings" if str(self.config.acquisition_mode).endswith("recordings") else "intervals",
+                    confirmation_units="recordings" if acq_mode == "scheduled_recordings" else "intervals",
                     timestamp=ts_dt,
-                    evidence_from=ts_dt,
-                    evidence_to=ts_dt,
+                    evidence_from=ev_from_dt,
+                    evidence_to=ev_to_dt,
                     localized_defect_node=cur_out.details.get("defect_node"),
                     affected_items=[str(x) for x in affected if x],
-                    nodes_json={"score": cur_out.score, "tau": cur_out.tau, "details": cur_out.details},
+                    nodes_json=nodes_meta or {"detector_score": {"score": round(float(cur_out.score), 4), "tau": round(float(cur_out.tau), 4)}},
                     coverage_flags=cov_flags,
-                    summary=cur_out.reason or f"{det_id} entered {cur_st}",
+                    summary=summary_txt,
                     score=float(cur_out.score),
                     temperature_c=cur_t,
                     source_mode=self.source_mode,
@@ -526,7 +562,18 @@ class StructureRuntime:
         if cur_drift != prev_drift:
             from app.alerts.policy import AlertCandidateEvent
 
-            ts_dt = datetime.datetime.fromtimestamp(cur_out.timestamp, tz=datetime.timezone.utc)
+            cad_s = float(cur_out.update_cadence_seconds or 300.0)
+            if ord_frame is not None and (ord_frame.flags.get("historical_replay") or "recording_id" in (ord_frame.flags or {})):
+                n_s = int(ord_frame.samples.shape[0]) if ord_frame.samples is not None else 0
+                end_ns = int(ord_frame.t0) + int(round((n_s / max(float(ord_frame.fs), 1e-6)) * 1_000_000_000))
+                start_ns = self._current_recording_start_ns or int(ord_frame.t0)
+                adv_from_dt = datetime.datetime.fromtimestamp(start_ns / 1e9, tz=datetime.timezone.utc)
+                adv_to_dt = datetime.datetime.fromtimestamp(max(start_ns, end_ns) / 1e9, tz=datetime.timezone.utc)
+                ts_dt = adv_to_dt
+            else:
+                ts_dt = datetime.datetime.fromtimestamp(cur_out.timestamp, tz=datetime.timezone.utc)
+                adv_to_dt = ts_dt
+                adv_from_dt = ts_dt - datetime.timedelta(seconds=cad_s)
             det = self.detectors.get(det_id)
             t_min, t_max = getattr(det, "training_temp_range", (-999.0, 999.0)) if det else (-999.0, 999.0)
             avail_pct = round(float(q_report.overall_quality) * 100.0, 1) if q_report is not None else 100.0
@@ -540,21 +587,21 @@ class StructureRuntime:
                         alert_subtype="POSSIBLE_SLOW_SHIFT",
                         detector_id=f"{det_id}_ewma",
                         detector_version=getattr(det, "version", None) if det else None,
-                        cadence_seconds=float(cur_out.update_cadence_seconds or 300.0),
+                        cadence_seconds=cad_s,
                         confirmation_count=int(cur_out.details.get("ewma_obs_count") or 10),
                         confirmation_units="evaluations",
                         timestamp=ts_dt,
-                        evidence_from=ts_dt,
-                        evidence_to=ts_dt,
+                        evidence_from=adv_from_dt,
+                        evidence_to=adv_to_dt,
                         affected_items=["slow_drift_ewma"],
-                        nodes_json={"score": cur_out.score, "tau": cur_out.tau, "details": cur_out.details},
+                        nodes_json={"ewma_status": {"ewma": cur_out.details.get("ewma_score"), "ewma_tau": cur_out.details.get("ewma_tau")}},
                         coverage_flags={
                             "temperature_min_c": round(float(t_min), 2) if t_min > -900 else None,
                             "temperature_max_c": round(float(t_max), 2) if t_max < 900 else None,
                             "ewma_score": cur_out.details.get("ewma_score"),
                             "ewma_tau": cur_out.details.get("ewma_tau"),
                             "availability_24h_pct": avail_pct,
-                            "since": ts_dt.isoformat(),
+                            "since": adv_from_dt.isoformat(),
                         },
                         summary=(
                             f"Slow-drift EWMA advisory on {self.config.name} "
@@ -573,12 +620,12 @@ class StructureRuntime:
                         lifecycle_state=self.lifecycle_state,
                         detector_state="NORMAL",
                         detector_id=f"{det_id}_ewma",
-                        cadence_seconds=float(cur_out.update_cadence_seconds or 300.0),
+                        cadence_seconds=cad_s,
                         confirmation_count=1,
                         confirmation_units="evaluations",
                         timestamp=ts_dt,
-                        evidence_from=ts_dt,
-                        evidence_to=ts_dt,
+                        evidence_from=adv_from_dt,
+                        evidence_to=adv_to_dt,
                         affected_items=["slow_drift_ewma"],
                         summary=f"Slow-drift EWMA returned to normal on {self.config.name}",
                         source_mode=self.source_mode,
@@ -651,6 +698,13 @@ class StructureRuntime:
                 )
         elif event.event_type == EventType.RECORDING_START:
             rec_id = str(event.details.get("recording_id", ""))
+            if event.timestamp_ns:
+                if self._last_recording_start_ns is not None and event.timestamp_ns > self._last_recording_start_ns:
+                    gap_h = (event.timestamp_ns - self._last_recording_start_ns) / 3_600_000_000_000.0
+                    if 0.01 <= gap_h <= 168.0:
+                        self._inter_recording_intervals_hours.append(gap_h)
+                self._last_recording_start_ns = event.timestamp_ns
+                self._current_recording_start_ns = event.timestamp_ns
             if self._current_recording_id is not None and rec_id != self._current_recording_id:
                 self._reset_for_recording_boundary(f"start:{rec_id}")
             self._current_recording_id = rec_id or None
@@ -721,6 +775,11 @@ class StructureRuntime:
 
     def _process_evaluated_pair(self, ord_frame: Frame, q_report: QualityReport, now: float) -> Dict[str, Any]:
         """Process one ordered quality-evaluated Frame through detectors & unified alerts."""
+        flags = ord_frame.flags or {}
+        if flags.get("source_mode") == "replay" or bool(flags.get("historical_replay", False)):
+            self.source_mode = "replay"
+            if self.run_namespace == "live":
+                self.run_namespace = str(flags.get("run_namespace") or "replay")
         target_fs = self.config.effective_detector_fs
         if True:
             self.last_quality_report = q_report
@@ -757,8 +816,12 @@ class StructureRuntime:
             else:
                 self.hardware_fault_reason = None
 
-            # Track fault persistence streak (fault_persist_frames) before emitting MAINTENANCE alert
-            cur_bad_sensors = set(q_report.faulted_channels.keys()) | set(q_report.offline_channels or [])
+            # Track persistent hardware/signal faults (exclude transient load 'spikes' so train passages never page MAINTENANCE)
+            cur_bad_sensors = {
+                str(sid)
+                for sid, ftype in (q_report.faulted_channels or {}).items()
+                if str(ftype).lower() != "spikes"
+            } | set(q_report.offline_channels or [])
             persist_need = max(1, int(getattr(self.config.quality, "fault_persist_frames", 3)))
             for sid in list(self._quality_fault_streaks.keys()):
                 if sid not in cur_bad_sensors:
@@ -772,9 +835,22 @@ class StructureRuntime:
             if self.alert_bridge is not None and next_fault_keys != self._last_quality_fault_keys:
                 from app.alerts.policy import AlertCandidateEvent
 
-                q_dt = datetime.datetime.now(datetime.timezone.utc)
+                if ord_frame.flags.get("historical_replay") or "recording_id" in (ord_frame.flags or {}):
+                    q_start_ns = self._current_recording_start_ns or int(ord_frame.t0)
+                    q_end_ns = int(ord_frame.t0) + int(round((n_new / max(float(ord_frame.fs), 1e-6)) * 1_000_000_000))
+                    q_from_dt = datetime.datetime.fromtimestamp(q_start_ns / 1e9, tz=datetime.timezone.utc)
+                    q_to_dt = datetime.datetime.fromtimestamp(max(q_start_ns, q_end_ns) / 1e9, tz=datetime.timezone.utc)
+                    q_dt = q_to_dt
+                else:
+                    q_dt = datetime.datetime.now(datetime.timezone.utc)
+                    q_from_dt = q_dt - datetime.timedelta(seconds=max(float(n_new) / max(float(ord_frame.fs), 1e-6), 1.0))
+                    q_to_dt = q_dt
                 if next_fault_keys:
                     sev_ovr = "CRITICAL" if not q_report.usable_channels else "WARNING"
+                    fault_reasons = {str(k): str(v) for k, v in (q_report.faulted_channels or {}).items()}
+                    for off_ch in (q_report.offline_channels or []):
+                        fault_reasons.setdefault(str(off_ch), "OFFLINE")
+                    detail_str = ", ".join(f"{sid} ({fault_reasons.get(sid, 'FAULT')})" for sid in sorted(next_fault_keys))
                     self.alert_bridge.submit_background(
                         AlertCandidateEvent(
                             structure_id=self.config.structure_id,
@@ -787,17 +863,18 @@ class StructureRuntime:
                             confirmation_count=persist_need,
                             confirmation_units="frames",
                             timestamp=q_dt,
-                            evidence_from=q_dt,
-                            evidence_to=q_dt,
+                            evidence_from=q_from_dt,
+                            evidence_to=q_to_dt,
                             affected_items=sorted(next_fault_keys),
                             coverage_flags={
-                                "since": q_dt.isoformat(),
+                                "since": q_from_dt.isoformat(),
                                 "availability_24h_pct": round(float(q_report.overall_quality) * 100.0, 1),
                                 "faulted_channels": list(q_report.faulted_channels.keys()),
+                                "fault_reasons": fault_reasons,
                                 "offline_channels": list(q_report.offline_channels or []),
                                 "fault_persist_frames": persist_need,
                             },
-                            summary=f"Sensor fault/offline on {self.config.name}: {', '.join(sorted(next_fault_keys))}",
+                            summary=f"Sensor fault/offline on {self.config.name}: {detail_str}",
                             source_mode=self.source_mode,
                             run_namespace=self.run_namespace,
                         )
@@ -814,8 +891,8 @@ class StructureRuntime:
                             confirmation_count=1,
                             confirmation_units="frames",
                             timestamp=q_dt,
-                            evidence_from=q_dt,
-                            evidence_to=q_dt,
+                            evidence_from=q_from_dt,
+                            evidence_to=q_to_dt,
                             affected_items=sorted(self._last_quality_fault_keys),
                             summary=f"All sensor channels recovered on {self.config.name}",
                             source_mode=self.source_mode,
@@ -898,6 +975,7 @@ class StructureRuntime:
                     det_id,
                     arr=arr,
                     q_report=q_report,
+                    ord_frame=ord_frame,
                 )
 
             latest_payload = self.format_telemetry(arr[-1])
@@ -960,6 +1038,12 @@ class StructureRuntime:
     async def run_ingestion_source(self, source: IngestionSource, use_queue: bool = True) -> None:
         """Consume an async IngestionSource forever with exception isolation."""
         self._active_source = source
+        src_cls = type(source).__name__.lower()
+        src_nm = str(getattr(source, "name", "")).lower()
+        if "replay" in src_cls or "replay" in src_nm:
+            self.source_mode = "replay"
+            if self.run_namespace == "live":
+                self.run_namespace = str(getattr(source, "replay_namespace", None) or "replay")
         if use_queue:
             await self.start_worker()
         try:

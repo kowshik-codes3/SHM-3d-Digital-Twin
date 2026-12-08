@@ -122,6 +122,8 @@ class DatabaseReplaySource(IngestionSource):
 
             flags = dict(chunk.quality_flags) if chunk.quality_flags else {}
             flags["run_namespace"] = self.replay_namespace
+            flags["historical_replay"] = True
+            flags["source_mode"] = "replay"
 
             yield Frame(
                 structure_id=self.structure_id,

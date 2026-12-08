@@ -63,7 +63,7 @@ TARGETS = [
     {
         "name": "worker_claim_retry",
         "rel_path": "notifications/worker.py",
-        "line_range": (66, 295),
+        "line_range": (66, 325),
         "tests": [
             "tests/test_stage7_negative_controls_and_gaps.py::test_worker_and_service_remaining_branches",
             "tests/test_stage7_delivery_and_crash.py::test_j8_j9_mailpit_real_and_webhook_failures_ssrf_circuit_breaker",

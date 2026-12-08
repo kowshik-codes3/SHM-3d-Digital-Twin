@@ -56,10 +56,12 @@ from app.schemas.structure_config import (
     AcquisitionMode,
     DetectorConfig,
     IngestionSourceConfig,
+    ModeConfig,
     SensorConfig as SchemaSensor,
     SensorType,
     StructureConfig,
 )
+import torch
 
 TEST_DB_URL = os.environ.get("DATABASE_URL_TEST") or settings.DATABASE_URL_TEST
 if not TEST_DB_URL.split("/")[-1].split("?")[0].endswith("_test"):
@@ -156,9 +158,13 @@ def _make_runtime_cfg(sid: str) -> StructureConfig:
         fs=50.0,
         acquisition_mode=AcquisitionMode.CONTINUOUS,
         sensors=[
-            SchemaSensor(id="s1", name="s1", type=SensorType.ACCEL, channel_index=0, axis="ay"),
-            SchemaSensor(id="s2", name="s2", type=SensorType.ACCEL, channel_index=1, axis="az"),
+            SchemaSensor(id="s1", name="s1", type=SensorType.ACCEL, channel_index=0, axis="az"),
+            SchemaSensor(id="s2", name="s2", type=SensorType.ACCEL, channel_index=1, axis="ay"),
             SchemaSensor(id="t1", name="t1", type=SensorType.TEMP, channel_index=2, axis="temp"),
+        ],
+        modes=[
+            ModeConfig(name="Mode 1 (Vertical)", band_hz=(1.75, 2.25), channel_type="az"),
+            ModeConfig(name="Mode 2 (Lateral)", band_hz=(3.75, 4.25), channel_type="ay"),
         ],
         detectors=[
             DetectorConfig(
@@ -167,7 +173,22 @@ def _make_runtime_cfg(sid: str) -> StructureConfig:
                 update_cadence_seconds=1.0,
                 min_channels=2,
                 params={"seq_len": 50, "persistence_k": 2, "t_persist": 0.0},
-            )
+            ),
+            DetectorConfig(
+                detector_id="spectral_tracking",
+                type="spectral_tracking",
+                update_cadence_seconds=5.0,
+                min_channels=2,
+                params={
+                    "nperseg": 512,
+                    "window_sec": 12.0,
+                    "temp_model_type": "linear",
+                    "persistence_k": 2,
+                    "operating_threshold_tau": 18.0,
+                    "slow_drift_ewma_span": 10,
+                    "ewma_min_observations": 5,
+                },
+            ),
         ],
         ingestion=IngestionSourceConfig(type="live", max_queue_size=256),
     )
@@ -175,7 +196,7 @@ def _make_runtime_cfg(sid: str) -> StructureConfig:
     return cfg
 
 
-async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20) -> Dict[str, Any]:
+async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20, out_prefix: str | None = None) -> Dict[str, Any]:
     os.environ["DATABASE_URL"] = TEST_DB_URL
     os.environ["ENVIRONMENT"] = "test"
     settings.DATABASE_URL = TEST_DB_URL
@@ -248,20 +269,58 @@ async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20) -> Dic
     # Build 4 real StructureRuntimes sharing RuntimeAlertBridge -> AlertService
     bridge = RuntimeAlertBridge(session_maker=sm, max_queue_size=1000)
     rng = np.random.default_rng(2026)
-    healthy_recs = [np.column_stack([rng.normal(0, 0.05, 500), rng.normal(0, 0.05, 500), np.full(500, 14.0)]).astype(np.float32) for _ in range(5)]
+    t_fit = np.arange(600, dtype=np.float64) / 50.0
+    healthy_recs = [
+        np.column_stack(
+            [
+                (0.25 * np.sin(2.0 * np.pi * 2.0 * t_fit) + rng.normal(0, 0.02, 600)),
+                (0.25 * np.sin(2.0 * np.pi * 4.0 * t_fit) + rng.normal(0, 0.02, 600)),
+                np.full(600, 12.0 + 1.5 * i),
+            ]
+        ).astype(np.float32)
+        for i in range(6)
+    ]
 
+    per_detector_output_counts: Dict[str, Dict[str, int]] = {}
     runtimes: List[StructureRuntime] = []
     for sid in struct_ids:
         cfg = _make_runtime_cfg(sid)
         rt = StructureRuntime(config=cfg)
         rt.set_lifecycle_state("LIVE")
         rt.source_mode = "live"
-        rt.run_namespace = "soak_r2"
+        rt.run_namespace = "soak_r3"
         rt.quality_layer.calibrate(healthy_recs, fs=50.0)
-        rt.detectors["waveform_ae"].fit(healthy_recs, val_recordings=healthy_recs[:3], epochs=2)
+        rt.detectors["waveform_ae"].fit(healthy_recs, val_recordings=healthy_recs[:3], epochs=8)
+        rt.detectors["spectral_tracking"].fit(healthy_recs, val_recordings=healthy_recs[:3])
+        for det_id, det in rt.detectors.items():
+            per_detector_output_counts.setdefault(det_id, {"total": 0})
+            orig_update = det.update
+
+            def _tracked_update(*args, _orig=orig_update, _did=det_id, **kwargs):
+                out = _orig(*args, **kwargs)
+                st_key = str(getattr(getattr(out, "state", None), "value", getattr(out, "state", "UNKNOWN")))
+                per_detector_output_counts[_did]["total"] += 1
+                per_detector_output_counts[_did][st_key] = per_detector_output_counts[_did].get(st_key, 0) + 1
+                return out
+
+            det.update = _tracked_update  # type: ignore[method-assign]
         rt.alert_bridge = bridge
         await rt.start_worker()
         runtimes.append(rt)
+
+    torch_proof = {
+        "torch_imported_in_sys_modules": "torch" in sys.modules,
+        "torch_version": getattr(torch, "__version__", None),
+        "cuda_available": bool(torch.cuda.is_available()),
+        "waveform_ae_models": {
+            sid: {
+                "model_class": type(rt.detectors["waveform_ae"].model).__name__,
+                "param_count": int(sum(p.numel() for p in rt.detectors["waveform_ae"].model.parameters())),
+                "device": str(rt.detectors["waveform_ae"].device),
+            }
+            for rt, sid in zip(runtimes, struct_ids)
+        },
+    }
 
     smtp = _SlowMockSMTP(delay_sec=smtp_delay_sec)
     smtp.start()
@@ -275,7 +334,7 @@ async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20) -> Dic
     frames_submitted = 0
     nominal_fps = 16.0  # 4 structures x 4 frames/s real-time ingestion stream
     stop_flag = False
-    clean_frame = healthy_recs[0][:25].copy()
+    clean_frame = healthy_recs[0][:100].copy()
     fault_frame = clean_frame.copy()
     fault_frame[:, 0] = 0.0  # flatline -> sustained MAINTENANCE SENSOR_FAULT across sensor rotation
     shock_frame = clean_frame.copy()
@@ -306,21 +365,28 @@ async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20) -> Dic
         nonlocal frames_submitted
         start_t = time.perf_counter()
         seq_no = 0
-        t0_base_ns = int(time.time() * 1e9)
+        ing_rng = np.random.default_rng(777)
         while (time.perf_counter() - start_t) < duration_sec:
             cyc_t0 = time.perf_counter()
             # 4 rounds x 4 structures = 16 frames per second
             for sub in range(4):
-                now_ns = t0_base_ns + (seq_no * 500_000_000)
+                now_ns = time.time_ns()
+                t_sec = (seq_no * 2.0) + (np.arange(100, dtype=np.float64) / 50.0)
+                cont_clean = np.column_stack(
+                    [
+                        (0.25 * np.sin(2.0 * np.pi * 2.0 * t_sec) + ing_rng.normal(0, 0.02, 100)),
+                        (0.25 * np.sin(2.0 * np.pi * 4.0 * t_sec) + ing_rng.normal(0, 0.02, 100)),
+                        np.full(100, 14.0),
+                    ]
+                ).astype(np.float32)
                 for r_idx, rt in enumerate(runtimes):
-                    # Rotate sustained sensor flatline / shock incidents across structures so per-struct (>10) & per-org (>30) limits are exceeded!
-                    bucket = (seq_no // 8) % 20
-                    if (seq_no // 4) % 10 < 4:
-                        arr = fault_frame.copy()
-                        arr[:, 0] += (bucket * 0.0)
+                    # Rotate sustained sensor flatline vs continuous clean multi-sine signal
+                    if (seq_no // 4) % 10 < 2:
+                        arr = cont_clean.copy()
+                        arr[:, 0] = 0.0
                     else:
-                        arr = clean_frame.copy()
-                    # Also trigger genuine AlertService storm volume (>15 alerts/structure over 1h window via Bridge) on storm bursts
+                        arr = cont_clean.copy()
+                    # Trigger genuine AlertService storm volume (>15 alerts/structure over 1h window via Bridge)
                     if seq_no % 20 == 0:
                         bridge.submit_background(
                             AlertCandidateEvent(
@@ -333,7 +399,25 @@ async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20) -> Dic
                                 affected_items=[f"Mode_{(seq_no // 20) % 15}"],
                                 summary=f"Storm surge #{seq_no} on {rt.config.structure_id}",
                                 source_mode="live",
-                                run_namespace="soak_r2",
+                                run_namespace="soak_r3",
+                            )
+                        )
+                    # Inject periodic new STRUCTURAL CRITICAL incidents across structures (even under active storm throttling)
+                    if seq_no % 80 == 40:
+                        bridge.submit_background(
+                            AlertCandidateEvent(
+                                structure_id=rt.config.structure_id,
+                                structure_name=rt.config.name,
+                                lifecycle_state="LIVE",
+                                detector_state="CRITICAL",
+                                detector_id=f"soak_crit_{seq_no // 80}",
+                                timestamp=datetime.datetime.now(datetime.timezone.utc),
+                                affected_items=["Mode 1 (Vertical)"],
+                                summary=f"Soak CRITICAL surge #{seq_no // 80} on {rt.config.structure_id}",
+                                source_mode="live",
+                                run_namespace="soak_r3",
+                                confirmed=True,
+                                consecutive_alerts=2,
                             )
                         )
                     rt.enqueue_item(
@@ -345,7 +429,7 @@ async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20) -> Dic
                             samples=arr,
                             seq=seq_no,
                             source_id="soak_live",
-                            flags={"historical_replay": True},
+                            flags={},
                         )
                     )
                     frames_submitted += 1
@@ -444,9 +528,34 @@ async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20) -> Dic
         for sid, cnt in per_struct_rows:
             per_struct_jobs[sid] = int(cnt)
 
+        # Audit: verify every new STRUCTURAL CRITICAL incident received its first external notification
+        crit_alerts = (
+            await vs.execute(
+                select(Alert).where(
+                    Alert.alert_class == "STRUCTURAL",
+                    Alert.severity == "CRITICAL",
+                )
+            )
+        ).scalars().all()
+        crit_ext_jobs: Dict[int, List[NotificationJob]] = {}
+        for j in ext_jobs_rows:
+            crit_ext_jobs.setdefault(j.alert_id, []).append(j)
+        crit_with_ext = [a.id for a in crit_alerts if crit_ext_jobs.get(a.id)]
+        crit_with_sent = [a.id for a in crit_alerts if any(j.status == "SENT" for j in crit_ext_jobs.get(a.id, []))]
+        crit_missing = [a.id for a in crit_alerts if not crit_ext_jobs.get(a.id)]
+        critical_first_notification_audit = {
+            "structural_critical_incidents_total": len(crit_alerts),
+            "with_external_notification_job_count": len(crit_with_ext),
+            "with_external_notification_sent_count": len(crit_with_sent),
+            "missing_external_job_alert_ids": crit_missing,
+            "all_critical_notified": len(crit_alerts) > 0 and len(crit_missing) == 0 and len(crit_with_sent) == len(crit_alerts),
+        }
+
     rss_arr = [s["rss_mb"] for s in samples] or [0.0]
     uss_arr = [s["uss_mb"] for s in samples] or [0.0]
     fps_arr = [s["effective_frames_per_sec"] for s in samples] or [0.0]
+
+    file_stem = out_prefix or ("stage7_soak_1hr_j14" if duration_sec >= 3600 else f"stage7_soak_{duration_sec}s_j14")
 
     # Plot Working Set RSS vs Private/USS Memory + Outbox Queue Depth
     if samples:
@@ -465,7 +574,7 @@ async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20) -> Dic
         ax2.grid(True, alpha=0.3)
         ax2.legend(loc="upper right")
         plt.tight_layout()
-        fig.savefig(OUT_DIR / "stage7_soak_3600s_j14.png", dpi=150)
+        fig.savefig(OUT_DIR / f"{file_stem}.png", dpi=150)
         plt.close(fig)
 
     summary = {
@@ -480,6 +589,9 @@ async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20) -> Dic
             "script": "scripts/run_stage7_soak_3600s_j14.py",
             "memory_note": "Windows Working Set (RSS) is trimmed under OS memory pressure from 15 running Docker containers while private USS remains steady.",
         },
+        "torch_proof": torch_proof,
+        "per_detector_output_counts": per_detector_output_counts,
+        "critical_first_notification_audit": critical_first_notification_audit,
         "duration_sec_target": duration_sec,
         "duration_sec_measured": round(total_wall, 2),
         "structures_active": num_structures,
@@ -519,7 +631,7 @@ async def run_soak(duration_sec: int = 600, smtp_delay_sec: float = 0.20) -> Dic
         "cpu_pct_mean": round(float(np.mean([s["cpu_pct"] for s in samples])), 2) if samples else 0.0,
         "samples": samples,
     }
-    (OUT_DIR / "stage7_soak_3600s_j14.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (OUT_DIR / f"{file_stem}.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     await engine.dispose()
     print(json.dumps({k: v for k, v in summary.items() if k != "samples"}, indent=2))
     return summary
@@ -529,5 +641,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--duration", type=int, default=600)
     parser.add_argument("--smtp-delay", type=float, default=0.20)
+    parser.add_argument("--out-prefix", type=str, default=None)
     args = parser.parse_args()
-    asyncio.run(run_soak(duration_sec=args.duration, smtp_delay_sec=args.smtp_delay))
+    asyncio.run(run_soak(duration_sec=args.duration, smtp_delay_sec=args.smtp_delay, out_prefix=args.out_prefix))

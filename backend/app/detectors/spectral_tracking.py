@@ -539,10 +539,16 @@ class SpectralTrackingDetector(BaseDetector):
 
         if self.consecutive_alerts >= self.persistence_k:
             state = DetectorState.CRITICAL
-            reason = f"CRITICAL: Persistence threshold met ({self.consecutive_alerts}/{self.persistence_k})"
+            reason = (
+                f"Confirmed persistent exceedance ({self.consecutive_alerts}/{self.persistence_k}): "
+                f"score={score:.2f} >= tau={self.tau:.2f} at T={temp:.2f}C"
+            )
         elif self.consecutive_alerts > 0:
             state = DetectorState.WARNING
-            reason = f"WARNING: Transient threshold exceedance ({self.consecutive_alerts}/{self.persistence_k})"
+            reason = (
+                f"Transient exceedance ({self.consecutive_alerts}/{self.persistence_k}; awaiting persistence): "
+                f"score={score:.2f} >= tau={self.tau:.2f} at T={temp:.2f}C"
+            )
         else:
             state = DetectorState.NORMAL
             reason = None

@@ -69,7 +69,7 @@ async def test_j15_j16_api_filters_bulk_ack_security_test_send_rate_limit_and_op
     monkeypatch.setenv("SHM_SECRETS_KEYS", Fernet.generate_key().decode("ascii"))
     sm = clean_api_db
     svc = AlertService()
-    t0 = datetime.datetime(2026, 12, 7, 17, 0, tzinfo=datetime.timezone.utc)
+    t0 = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=5)
 
     async with sm() as session:
         session.add(Structure(structure_id="api_s", org_id="default_org", name="API Bridge", structure_type="bridge", lifecycle_state="LIVE"))

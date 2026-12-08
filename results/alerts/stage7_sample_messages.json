@@ -1,7 +1,7 @@
 {
-  "captured_at_utc": "2026-12-07T15:52:48.213539+00:00",
+  "captured_at_utc": "2026-12-08T15:52:04.046429+00:00",
   "mailpit_delivered_sample": {
-    "subject": "[STORM SUMMARY] High alert volume on KW51 Stage 7 Replay Bridge",
+    "subject": "[STRUCTURAL WARNING] KW51 Stage 7 Replay Bridge (spectral_tracking)",
     "from": {
       "Name": "",
       "Address": "alerts@structureiq.local"
@@ -12,11 +12,11 @@
         "Address": "kw51-ops@example.org"
       }
     ],
-    "text": "Multiple notifications grouped under storm control for KW51 Stage 7 Replay Bridge. Latest alert #6: waveform_ae entered WARNING",
-    "html": "<p>Multiple notifications grouped under storm control for <b>KW51 Stage 7 Replay Bridge</b>. Latest alert #6.</p>"
+    "text": "Structural Alert #1 \u2014 KW51 Stage 7 Replay Bridge (kw51_stage7_replay)\nDetector: spectral_tracking (version v1, cadence 300s)\nPersistence status: transient exceedance (1 of 2 recordings; 300s window \u2014 awaiting persistence)\nCalibrated temperature range: [1.5, 23.5] C (current: 16.56 C \u2014 inside calibrated range).\nEvidence time range: 2019-09-01T00:00:00+00:00 to 2019-09-01T00:05:00.020000+00:00\nAffected modes/nodes: unspecified\nSummary: Transient exceedance (1/2; awaiting persistence): score=37.64 >= tau=16.61 at T=16.56C\nAlert view: http://127.0.0.1:5173/alerts/1\nHistory view: http://127.0.0.1:5173/history?structure=kw51_stage7_replay\nNotification preferences: http://127.0.0.1:5173/settings/notifications",
+    "html": "<!doctype html><html><body style='font-family:system-ui,sans-serif;color:#111827;background:#f9fafb;padding:16px'><div style='max-width:640px;background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;padding:16px'><h2 style='margin-top:0'>[STRUCTURAL WARNING] KW51 Stage 7 Replay Bridge (spectral_tracking)</h2><p style='margin:6px 0'>Structural Alert #1 \u2014 KW51 Stage 7 Replay Bridge (kw51_stage7_replay)</p><p style='margin:6px 0'>Detector: spectral_tracking (version v1, cadence 300s)</p><p style='margin:6px 0'>Persistence status: transient exceedance (1 of 2 recordings; 300s window \u2014 awaiting persistence)</p><p style='margin:6px 0'>Calibrated temperature range: [1.5, 23.5] C (current: 16.56 C \u2014 inside calibrated range).</p><p style='margin:6px 0'>Evidence time range: 2019-09-01T00:00:00+00:00 to 2019-09-01T00:05:00.020000+00:00</p><p style='margin:6px 0'>Affected modes/nodes: unspecified</p><p style='margin:6px 0'>Summary: Transient exceedance (1/2; awaiting persistence): score=37.64 &gt;= tau=16.61 at T=16.56C</p><p style='margin:6px 0'>Alert view: http://127.0.0.1:5173/alerts/1</p><p style='margin:6px 0'>History view: http://127.0.0.1:5173/history?structure=kw51_stage7_replay</p><p style='margin:6px 0'>Notification preferences: http://127.0.0.1:5173/settings/notifications</p><p style='font-size:12px;color:#6b7280;margin-top:16px'>Template v1.0 \u00b7 StructureIQ SHM</p></div></body></html>"
   },
   "mailpit_daily_digest_sample": {
-    "subject": "[SHM Daily Digest] 2026-12-08 (1 advisory, 5 open)",
+    "subject": "[SHM Daily Digest] 2026-12-08 (1 advisory, 2 open)",
     "from": {
       "Name": "",
       "Address": "alerts@structureiq.local"
@@ -27,42 +27,47 @@
         "Address": "kw51-ops@example.org"
       }
     ],
-    "text": "Daily SHM Digest (2026-12-08 Europe/Brussels)\nAdvisory trend notices (1): #4 KW51 Stage 7 Replay Bridge [POSSIBLE_SLOW_SHIFT]\nOpen unacknowledged alerts (5): #1 KW51 Stage 7 Replay Bridge [STRUCTURAL/CRITICAL]; #3 KW51 Stage 7 Replay Bridge [MAINTENANCE/CRITICAL]; #6 KW51 Stage 7 Replay Bridge [STRUCTURAL/WARNING]; #13 KW51 Stage 7 Replay Bridge [MAINTENANCE/WARNING]; #10 KW51 Stage 7 Replay Bridge [MAINTENANCE/WARNING]\nAlerts console: http://127.0.0.1:5173/alerts\nHistory view: http://127.0.0.1:5173/history",
-    "html": "<html><body><p>Daily SHM Digest (2026-12-08 Europe/Brussels)</p><p>Advisory trend notices (1): #4 KW51 Stage 7 Replay Bridge [POSSIBLE_SLOW_SHIFT]</p><p>Open unacknowledged alerts (5): #1 KW51 Stage 7 Replay Bridge [STRUCTURAL/CRITICAL]; #3 KW51 Stage 7 Replay Bridge [MAINTENANCE/CRITICAL]; #6 KW51 Stage 7 Replay Bridge [STRUCTURAL/WARNING]; #13 KW51 Stage 7 Replay Bridge [MAINTENANCE/WARNING]; #10 KW51 Stage 7 Replay Bridge [MAINTENANCE/WARNING]</p><p>Alerts console: http://127.0.0.1:5173/alerts</p><p>History view: http://127.0.0.1:5173/history</p></body></html>"
+    "text": "Daily SHM Digest (2026-12-08 Europe/Brussels)\nAdvisory trend notices (1): #2 KW51 Stage 7 Replay Bridge [POSSIBLE_SLOW_SHIFT]\nOpen unacknowledged alerts (2): #1 KW51 Stage 7 Replay Bridge [STRUCTURAL/CRITICAL]; #3 KW51 Stage 7 Replay Bridge [STRUCTURAL/WARNING]\nAlerts console: http://127.0.0.1:5173/alerts\nHistory view: http://127.0.0.1:5173/history",
+    "html": "<html><body><p>Daily SHM Digest (2026-12-08 Europe/Brussels)</p><p>Advisory trend notices (1): #2 KW51 Stage 7 Replay Bridge [POSSIBLE_SLOW_SHIFT]</p><p>Open unacknowledged alerts (2): #1 KW51 Stage 7 Replay Bridge [STRUCTURAL/CRITICAL]; #3 KW51 Stage 7 Replay Bridge [STRUCTURAL/WARNING]</p><p>Alerts console: http://127.0.0.1:5173/alerts</p><p>History view: http://127.0.0.1:5173/history</p></body></html>"
   },
   "slack_sample": {
-    "text": "*[STRUCTURAL CRITICAL] KW51 Stage 7 Replay Bridge (spectral_tracking)*\nStructural Alert #1 \u2014 KW51 Stage 7 Replay Bridge (kw51_stage7_replay)\nDetector: spectral_tracking (version v_kw51_s1_20261128_172304, cadence 300s)\nConfirmation: confirmed after about 10 minutes (2 recordings at 300s cadence)\nCalibrated temperature range: [1.5, 23.5] C (current: 7.55 C \u2014 inside calibrated range).\nEvidence time range: N/A to N/A\nAffected modes/nodes: Mode 1\nSummary: KW51 Replay Alert\nAlert view: http://127.0.0.1:5173/alerts/1\nHistory view: http://127.0.0.1:5173/history?structure=kw51_stage7_replay\nNotification preferences: http://127.0.0.1:5173/settings/notifications"
+    "text": "*[STRUCTURAL CRITICAL] KW51 Stage 7 Replay Bridge (spectral_tracking)*\nStructural Alert #1 \u2014 KW51 Stage 7 Replay Bridge (kw51_stage7_replay)\nDetector: spectral_tracking (version v_kw51_s1_20261128_172304, cadence 300s, observed typical gap 4 h between recordings)\nConfirmation: confirmed across 2 recordings (~4 h elapsed; observed typical interval ~4 h between recordings, 300s per recording)\nCalibrated temperature range: [1.5, 23.5] C (current: 7.55 C \u2014 inside calibrated range).\nEvidence time range: 2019-09-01T00:00:00+00:00 to 2020-01-15T20:05:00.020000+00:00\nAffected modes/nodes: Mode 1, Mode 2, Mode 3, Mode 4\nSummary: Confirmed persistent exceedance (2/2): score=31.98 >= tau=16.61 at T=15.92C\nAlert view: http://127.0.0.1:5173/alerts/1\nHistory view: http://127.0.0.1:5173/history?structure=kw51_stage7_replay\nNotification preferences: http://127.0.0.1:5173/settings/notifications"
   },
   "signed_webhook_sample": {
     "job_id": 3,
     "headers": {
       "X-SHM-Delivery-Id": "3",
-      "X-SHM-Timestamp": "1796658727",
-      "X-SHM-Signature": "v1=10978a7bb34e57ed46c9721bc4309ab9ce28a1f1b98ddd257bdf01f3ef01a046"
+      "X-SHM-Timestamp": "1796745084",
+      "X-SHM-Signature": "v1=5fa96c02293fcc938bd923f8245502357b66c865f9501ab589d16d19d849e74d"
     },
     "payload": {
       "alert": {
         "id": 1,
-        "summary": "WARNING: Transient threshold exceedance (1/2)",
+        "summary": "Transient exceedance (1/2; awaiting persistence): score=37.64 >= tau=16.61 at T=16.56C",
         "severity": "WARNING",
-        "last_seen": "2026-12-07T15:51:32.162121+00:00",
-        "first_seen": "2026-12-07T15:51:32.162121+00:00",
+        "last_seen": "2019-09-01T00:05:00.020000+00:00",
+        "first_seen": "2019-09-01T00:05:00.020000+00:00",
         "alert_class": "STRUCTURAL",
         "detector_id": "spectral_tracking",
-        "evidence_to": "2026-12-07T15:51:32.162121+00:00",
+        "evidence_to": "2019-09-01T00:05:00.020000+00:00",
         "structure_id": "kw51_stage7_replay",
         "alert_subtype": null,
-        "evidence_from": "2026-12-07T15:51:32.162121+00:00",
+        "evidence_from": "2019-09-01T00:00:00+00:00",
         "affected_items": [],
         "coverage_flags": {
           "tau": 16.6107,
           "score": 37.638,
-          "since": "2026-12-07T15:51:32.162121+00:00",
+          "since": "2019-09-01T00:00:00+00:00",
+          "confirmed": false,
+          "persistence_k": 2,
+          "acquisition_mode": "scheduled_recordings",
           "temperature_max_c": 23.5,
           "temperature_min_c": 1.5,
+          "consecutive_alerts": 1,
           "in_calibrated_range": true,
           "availability_24h_pct": 100.0,
-          "current_temperature_c": 16.56
+          "current_temperature_c": 16.56,
+          "typical_recording_interval_hours": null
         },
         "structure_name": "KW51 Stage 7 Replay Bridge",
         "cadence_seconds": 300.0,

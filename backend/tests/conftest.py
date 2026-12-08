@@ -57,6 +57,7 @@ async def test_engine():
     engine = create_async_engine(
         TEST_DB_URL,
         poolclass=NullPool,
+        connect_args={"timeout": 30},
     )
     yield engine
     await engine.dispose()

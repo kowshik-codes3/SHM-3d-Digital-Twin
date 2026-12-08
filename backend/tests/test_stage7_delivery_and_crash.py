@@ -171,6 +171,7 @@ class _SlowMockSMTP:
 
 # ── J7a: Real Subprocess SIGKILL Worker Crash Recovery (>= 200 Jobs, Claim-to-Send & Mid-Send Kills)
 
+@pytest.mark.timing_sensitive
 @pytest.mark.asyncio
 async def test_j7a_worker_sigkill_50_runs_zero_lost_notifications(clean_delivery_db, test_session_maker, test_async_db_url):
     import re
@@ -230,7 +231,7 @@ async def test_j7a_worker_sigkill_50_runs_zero_lost_notifications(clean_delivery
                             }
                         },
                         status="QUEUED",
-                        max_attempts=10,
+                        max_attempts=12,
                         next_attempt_at=now,
                     )
                 )
@@ -247,13 +248,13 @@ async def test_j7a_worker_sigkill_50_runs_zero_lost_notifications(clean_delivery
         env["OUTBOX_STALE_LEASE_SECONDS"] = "0.4"
         env["PYTHONPATH"] = str(BACKEND_DIR)
 
-        # Spawn workers, WAIT until jobs are ACTUALLY in-flight (SENDING > 0), THEN kill across claim-to-send & mid-send
-        rng = random.Random(20261207)
+        # Spawn workers, wait until jobs are ACTUALLY in-flight (SENDING > 0), then kill at RANDOM points
+        rng = random.Random(2026120703)
         max_inflight_observed = 0
-        kill_phases = {"claim_to_send": 0, "mid_send": 0}
+        kill_phases = {"claim_to_send": 0, "mid_send": 0, "random_delay": 0}
         smtp_srv.delay_sec = 0.06
-        smtp_srv.post_record_delay_sec = 0.35
-        for crash_round in range(16):
+        smtp_srv.post_record_delay_sec = 0.32
+        for crash_round in range(20):
             proc = subprocess.Popen(
                 [sys.executable, "-m", "app.notifications.worker"],
                 cwd=str(BACKEND_DIR),
@@ -275,17 +276,20 @@ async def test_j7a_worker_sigkill_50_runs_zero_lost_notifications(clean_delivery
                 await asyncio.sleep(0.02)
             max_inflight_observed = max(max_inflight_observed, inflight_now)
 
-            if crash_round % 2 == 0:
-                delay = rng.uniform(0.005, 0.03)  # claim-to-send window (pre-SMTP record)
-                await asyncio.sleep(delay)
+            phase = rng.choice(["claim_to_send", "mid_send", "random_delay"])
+            if phase == "claim_to_send":
+                await asyncio.sleep(rng.uniform(0.005, 0.035))
                 kill_phases["claim_to_send"] += 1
-            else:
-                # Wait until SMTP server actually received >= 2 messages mid-send (while 250 OK is delayed 0.35s!) -> kill pre-DB-commit
+            elif phase == "mid_send":
+                target_n = rng.randint(1, 3)
                 t_ms0 = time.perf_counter()
-                while time.perf_counter() - t_ms0 < 6.0 and len(smtp_srv.received) < before_recv + 2:
+                while time.perf_counter() - t_ms0 < 6.0 and len(smtp_srv.received) < before_recv + target_n:
                     await asyncio.sleep(0.02)
-                await asyncio.sleep(0.02)
+                await asyncio.sleep(rng.uniform(0.005, 0.04))
                 kill_phases["mid_send"] += 1
+            else:
+                await asyncio.sleep(rng.uniform(0.04, 0.28))
+                kill_phases["random_delay"] += 1
             proc.kill()
             proc.wait(timeout=5.0)
 
@@ -320,14 +324,26 @@ async def test_j7a_worker_sigkill_50_runs_zero_lost_notifications(clean_delivery
             assert lost_cnt == 0, f"Lost {lost_cnt} notifications after {crash_rounds} SIGKILL worker crashes!"
 
             per_job_counts: dict[int, int] = {i: 0 for i in range(total_jobs)}
+            seen_delivery_ids: set[str] = set()
+            headers_present_cnt = 0
+            possible_dup_marked_cnt = 0
             for raw_msg in smtp_srv.received:
-                m = re.search(r"Subject:\s*Crash Test Job (\d+)", raw_msg)
+                m = re.search(r"Subject:\s*(?:\[POSSIBLE DUPLICATE\]\s*)?Crash Test Job (\d+)", raw_msg)
                 if m:
                     idx = int(m.group(1))
                     if idx in per_job_counts:
                         per_job_counts[idx] += 1
+                dm = re.search(r"X-SHM-Delivery-Id:\s*(\S+)", raw_msg, re.IGNORECASE)
+                if dm:
+                    headers_present_cnt += 1
+                    did = dm.group(1)
+                    if did in seen_delivery_ids:
+                        assert "X-SHM-Possible-Duplicate: true" in raw_msg or "[POSSIBLE DUPLICATE]" in raw_msg
+                        possible_dup_marked_cnt += 1
+                    seen_delivery_ids.add(did)
             missing_jobs = [k for k, v in per_job_counts.items() if v == 0]
             assert not missing_jobs, f"Missing SMTP receipt for jobs: {missing_jobs}"
+            assert headers_present_cnt == len(smtp_srv.received), "Every SMTP delivery must carry X-SHM-Delivery-Id"
             dup_dist: dict[str, int] = {}
             for cnt in per_job_counts.values():
                 dup_dist[str(cnt)] = dup_dist.get(str(cnt), 0) + 1
@@ -343,6 +359,8 @@ async def test_j7a_worker_sigkill_50_runs_zero_lost_notifications(clean_delivery
                 "total_smtp_deliveries": total_deliveries,
                 "duplicate_deliveries": dup_count,
                 "dup_rate": round(dup_rate, 4),
+                "delivery_id_headers_present": headers_present_cnt,
+                "possible_duplicate_marked_count": possible_dup_marked_cnt,
                 "deliveries_per_job_distribution": dup_dist,
             }
             out_file = REPO_ROOT / "results" / "alerts" / "stage7_crash_j7a_j7b.json"
@@ -357,6 +375,7 @@ async def test_j7a_worker_sigkill_50_runs_zero_lost_notifications(clean_delivery
 
 # ── J7b: Live Sweeper Recovery Delay Distribution vs Configured Interval ──────
 
+@pytest.mark.timing_sensitive
 @pytest.mark.asyncio
 async def test_j7b_sweeper_recovers_missing_alerts_idempotently(clean_delivery_db, test_session_maker):
     import numpy as np

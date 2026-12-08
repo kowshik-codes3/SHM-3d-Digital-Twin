@@ -47,6 +47,7 @@ export default function AlertsInbox({
   const [searchQuery, setSearchQuery] = useState('');
   const [serverAlerts, setServerAlerts] = useState(null);
   const [serverTotal, setServerTotal] = useState(0);
+  const [demoMode, setDemoMode] = useState(false);
   const [offset, setOffset] = useState(0);
   const limit = 25;
 
@@ -70,6 +71,7 @@ export default function AlertsInbox({
         const data = await res.json();
         setServerAlerts(data.alerts || []);
         setServerTotal(Number(data.total || 0));
+        setDemoMode(Boolean(data.demo_mode));
       }
     } catch (err) {
       console.warn('Filtered /api/v1/alerts fetch failed:', err.message);
@@ -161,29 +163,31 @@ export default function AlertsInbox({
             </button>
           )}
 
-          <button
-            onClick={async () => {
-              setBulkMessage(null);
-              try {
-                const res = await fetch(`${API_BASE_URL}/api/v1/demo/reset`, { method: 'POST' });
-                const data = await res.json();
-                if (res.ok) {
-                  setBulkMessage({ type: 'ok', text: `Demo reset: cleared ${data.demo_alerts_cleared || 0} demo alerts.` });
-                  await fetchFilteredAlerts();
-                  onRefresh?.();
-                } else {
-                  setBulkMessage({ type: 'error', text: data.detail || 'Demo reset failed' });
+          {demoMode && (
+            <button
+              onClick={async () => {
+                setBulkMessage(null);
+                try {
+                  const res = await fetch(`${API_BASE_URL}/api/v1/demo/reset`, { method: 'POST' });
+                  const data = await res.json();
+                  if (res.ok) {
+                    setBulkMessage({ type: 'ok', text: `Demo reset: cleared ${data.demo_alerts_cleared || 0} demo alerts.` });
+                    await fetchFilteredAlerts();
+                    onRefresh?.();
+                  } else {
+                    setBulkMessage({ type: 'error', text: data.detail || 'Demo reset failed' });
+                  }
+                } catch (err) {
+                  setBulkMessage({ type: 'error', text: err.message });
                 }
-              } catch (err) {
-                setBulkMessage({ type: 'error', text: err.message });
-              }
-            }}
-            className="btn-ghost-cyan text-xs"
-            title="Safely resolve & archive source_mode=demo alerts without affecting live/migrated alerts"
-          >
-            <span className="material-symbols-outlined text-[16px]">restart_alt</span>
-            <span>Reset Demo</span>
-          </button>
+              }}
+              className="btn-ghost-cyan text-xs"
+              title="Safely resolve & archive source_mode=demo alerts without affecting live/migrated alerts"
+            >
+              <span className="material-symbols-outlined text-[16px]">restart_alt</span>
+              <span>Reset Demo</span>
+            </button>
+          )}
 
           <button
             onClick={() => {

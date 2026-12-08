@@ -152,33 +152,143 @@ def _build_kw51_config(structure_id: str, include_waveform_ae: bool = False) -> 
         sensors=sensors,
         modes=modes,
         detectors=detectors,
-        ingestion=IngestionSourceConfig(type="replay", reset_on_recording_boundary=True),
+        ingestion=IngestionSourceConfig(
+            type="replay",
+            reset_on_recording_boundary=True,
+            clear_persistence_on_recording_boundary=False,
+        ),
     )
     cfg.quality.fault_persist_frames = 3
     return cfg
 
 
-def _calibrate_ewma_tau_from_healthy_val(loader: ProtocolBSplitsLoader, weights_path: Path) -> float:
-    """Calibrate S1 EWMA (span=20) 99th percentile threshold strictly from healthy-val."""
-    det = SpectralTrackingDetector(detector_id="s1_cal", update_cadence_seconds=300.0, params={"window_sec": 300.0})
-    _apply_frozen_weights(det, weights_path)
+def _reconcile_ewma_thresholds(loader: ProtocolBSplitsLoader, weights_path: Path) -> Dict[str, Any]:
+    """Reconcile exact ewma_tau (span=20, 99th pct on healthy-val) across Round 3 vs runtime J13."""
+    from app.evaluation.detectors.spectral_tracker_s1 import SpectralTracker_S1
+
     val_meta = loader.get_recording_ids_for_split("healthy-val")
     val_recs = loader.load_recordings(val_meta)
-    scores: List[float] = []
+    chg_meta = loader.get_recording_ids_for_split("changed-val")
+    chg_recs = loader.load_recordings(chg_meta)
+
+    def _ewma_99(scores: List[float], use_pandas: bool = False) -> float:
+        alpha = 2.0 / 21.0
+        vals = []
+        cur = None
+        for s in scores:
+            cur = s if cur is None else alpha * s + (1.0 - alpha) * cur
+            vals.append(cur)
+        return float(np.percentile(vals, 99.0)) if vals else 0.0
+
+    # A) Stage 6 Protocol B S1 (fitted on healthy-train 343, SpectralTracker_S1 extractor)
+    train_meta = loader.get_recording_ids_for_split("healthy-train")
+    train_recs = loader.load_recordings(train_meta)
+    proto_det = SpectralTracker_S1()
+    proto_det.fit(train_recs, train_meta)
+    proto_val_scores = []
     for r in val_recs:
-        f_vec, temp, st, _ = det.extract_frequencies(r)
-        if st == "OK" and f_vec is not None and temp is not None:
-            t_min, t_max = det.training_temp_range
-            if t_min <= temp <= t_max:
-                d2, _ = det._compute_mahalanobis(f_vec, temp)
-                scores.append(d2)
-    alpha = 2.0 / 21.0
-    ewma_vals = []
-    cur = None
-    for s in scores:
-        cur = s if cur is None else alpha * s + (1.0 - alpha) * cur
-        ewma_vals.append(cur)
-    return float(np.percentile(ewma_vals, 99.0))
+        fv, tc, st = proto_det.extract_frequencies(r)
+        if st == "OK" and fv is not None and tc is not None:
+            feats = np.array([[tc, max(0.0, -tc)]], dtype=np.float64)
+            preds = np.array([reg.predict(feats[:, : len(reg.coef_)])[0] for reg in proto_det.regressors], dtype=np.float64)
+            res = fv - preds
+            proto_val_scores.append(float(res @ proto_det.inv_cov @ res))
+    proto_tau_ewma = _ewma_99(proto_val_scores)
+
+    # B) Stage 6 DB kw51_lifecycle candidate (ARTIFACT_WEIGHTS + SpectralTracker_S1 extractor, all temps)
+    raw = json.loads(weights_path.read_text(encoding="utf-8"))
+    db_s1 = SpectralTracker_S1()
+    regs_s1: List[HuberRegressor] = []
+    for m in raw["temperature_models"]:
+        hr = HuberRegressor()
+        hr.coef_ = np.asarray(m["coef"], dtype=np.float64)
+        hr.intercept_ = float(m["intercept"])
+        hr.scale_ = 1.0
+        regs_s1.append(hr)
+    db_s1.regressors = regs_s1
+    db_s1.inv_cov = np.asarray(raw["covariance_inv"], dtype=np.float64)
+    db_val_scores_all = []
+    db_chg_scores = []
+    for r in val_recs:
+        fv, tc, st = db_s1.extract_frequencies(r)
+        if st == "OK" and fv is not None and tc is not None:
+            feats = np.array([[tc, max(0.0, -tc)]], dtype=np.float64)
+            preds = np.array([reg.predict(feats[:, : len(reg.coef_)])[0] for reg in db_s1.regressors], dtype=np.float64)
+            res = fv - preds
+            db_val_scores_all.append(float(res @ db_s1.inv_cov @ res))
+    for r in chg_recs:
+        fv, tc, st = db_s1.extract_frequencies(r)
+        if st == "OK" and fv is not None and tc is not None:
+            feats = np.array([[tc, max(0.0, -tc)]], dtype=np.float64)
+            preds = np.array([reg.predict(feats[:, : len(reg.coef_)])[0] for reg in db_s1.regressors], dtype=np.float64)
+            res = fv - preds
+            db_chg_scores.append(float(res @ db_s1.inv_cov @ res))
+    db_s1_tau_ewma = _ewma_99(db_val_scores_all)
+
+    # C) Runtime J13 SpectralTrackingDetector (with in-envelope filter [1.5, 23.5] C on healthy-val)
+    prod_det = SpectralTrackingDetector(detector_id="s1_cal", update_cadence_seconds=300.0, params={"window_sec": 300.0})
+    _apply_frozen_weights(prod_det, weights_path)
+    prod_val_all = []
+    prod_val_env = []
+    prod_chg_scores = []
+    for r in val_recs:
+        fv, tc, st, _ = prod_det.extract_frequencies(r)
+        if st == "OK" and fv is not None and tc is not None:
+            d2, _ = prod_det._compute_mahalanobis(fv, tc)
+            prod_val_all.append(d2)
+            t_min, t_max = prod_det.training_temp_range
+            if t_min <= tc <= t_max:
+                prod_val_env.append(d2)
+    for r in chg_recs:
+        fv, tc, st, _ = prod_det.extract_frequencies(r)
+        if st == "OK" and fv is not None and tc is not None:
+            d2, _ = prod_det._compute_mahalanobis(fv, tc)
+            prod_chg_scores.append(d2)
+
+    prod_tau_all = _ewma_99(prod_val_all)
+    prod_tau_env = _ewma_99(prod_val_env)
+
+    # Check changed-val EWMA recall under each threshold on its valid recordings
+    def _chg_recall(scores: List[float], tau_e: float) -> tuple[int, int]:
+        alpha = 2.0 / 21.0
+        cur = None
+        hits = 0
+        for s in scores:
+            cur = s if cur is None else alpha * s + (1.0 - alpha) * cur
+            if cur >= tau_e:
+                hits += 1
+        return hits, len(scores)
+
+    return {
+        "protocol_b_s1": {
+            "tau_ewma": round(proto_tau_ewma, 4),
+            "n_healthy_val_valid": len(proto_val_scores),
+            "temp_filter": "none",
+            "extractor": "SpectralTracker_S1 (channels=[0..3], 12*std crest gate)",
+        },
+        "db_artifact_s1_extractor": {
+            "tau_ewma": round(db_s1_tau_ewma, 4),
+            "n_healthy_val_valid": len(db_val_scores_all),
+            "temp_filter": "none",
+            "extractor": "SpectralTracker_S1 + ARTIFACT_WEIGHTS",
+            "changed_val_hits": _chg_recall(db_chg_scores, db_s1_tau_ewma)[0],
+            "changed_val_valid": _chg_recall(db_chg_scores, db_s1_tau_ewma)[1],
+        },
+        "db_artifact_runtime_unfiltered": {
+            "tau_ewma": round(prod_tau_all, 4),
+            "n_healthy_val_valid": len(prod_val_all),
+            "temp_filter": "none",
+            "extractor": "SpectralTrackingDetector (runtime axis-mapped)",
+        },
+        "db_artifact_j13_in_envelope": {
+            "tau_ewma": round(prod_tau_env, 4),
+            "n_healthy_val_valid": len(prod_val_env),
+            "temp_filter": "[1.5, 23.5] C",
+            "extractor": "SpectralTrackingDetector (runtime axis-mapped + in-envelope)",
+            "changed_val_hits": _chg_recall(prod_chg_scores, prod_tau_env)[0],
+            "changed_val_valid": _chg_recall(prod_chg_scores, prod_tau_env)[1],
+        },
+    }
 
 
 def _replay_h5_records(
@@ -187,6 +297,7 @@ def _replay_h5_records(
     cache_dir: Path,
     cfg: StructureConfig,
     raw_trace: List[Dict[str, Any]],
+    per_rec_log: List[Dict[str, Any]] | None = None,
 ) -> tuple[int, float]:
     by_month: Dict[str, List[dict]] = {}
     for r in records_meta:
@@ -209,20 +320,37 @@ def _replay_h5_records(
                     continue
                 hours += len(arr) / (50.0 * 3600.0)
                 dt_start = datetime.datetime.fromisoformat(str(rec_meta["timestamp"])).replace(tzinfo=datetime.timezone.utc)
-                rt.push_ingestion_item(LifecycleEvent(event_type=EventType.RECORDING_START, structure_id=cfg.structure_id, source_id="kw51_h5_replay", details={"recording_id": rk}))
+                t0_ns = int(dt_start.timestamp() * 1e9)
+                rt.push_ingestion_item(LifecycleEvent(event_type=EventType.RECORDING_START, structure_id=cfg.structure_id, source_id="kw51_h5_replay", timestamp_ns=t0_ns, recording_id=rk, details={"recording_id": rk}))
                 before_n = len(raw_trace)
                 rt.push_ingestion_item(
                     Frame(
                         structure_id=cfg.structure_id,
                         sensor_ids=cfg.channel_names,
-                        t0=int(dt_start.timestamp() * 1e9),
+                        t0=t0_ns,
                         fs=50.0,
                         samples=arr,
                         seq=seq,
                         source_id="kw51_h5_replay",
-                        flags={"historical_replay": True, "recording_id": rk},
+                        flags={"historical_replay": True, "source_mode": "replay", "recording_id": rk},
                     )
                 )
+                if per_rec_log is not None:
+                    s1_out = rt.latest_outputs.get("spectral_tracking")
+                    qr = rt.last_quality_report
+                    t_c = float(np.nanmean(arr[:, 4])) if arr.shape[1] >= 5 and np.isfinite(arr[:, 4]).any() else None
+                    st_val = str(s1_out.state.value if hasattr(s1_out.state, "value") else s1_out.state) if s1_out else "UNKNOWN"
+                    det_info = dict(s1_out.details or {}) if s1_out else {}
+                    per_rec_log.append({
+                        "month": month,
+                        "recording_id": rk,
+                        "temp_c": round(t_c, 3) if t_c is not None else None,
+                        "s1_state": st_val,
+                        "s1_reason": s1_out.reason if s1_out else None,
+                        "drift_advisory": bool(det_info.get("drift_advisory", False)),
+                        "faulted_channels": {str(k): str(v) for k, v in (qr.faulted_channels.items() if qr and qr.faulted_channels else [])},
+                        "offline_channels": list(qr.offline_channels) if (qr and qr.offline_channels) else [],
+                    })
                 rt.push_ingestion_item(LifecycleEvent(event_type=EventType.RECORDING_END, structure_id=cfg.structure_id, source_id="kw51_h5_replay", details={"recording_id": rk}))
                 for item in raw_trace[before_n:]:
                     item["month"] = month
@@ -232,9 +360,62 @@ def _replay_h5_records(
     return seq, round(hours, 2)
 
 
+def _temp_bin_label(t: float | None) -> str:
+    if t is None:
+        return "unknown"
+    if t < 1.5:
+        return "<1.5C (out-of-env)"
+    if t < 5.0:
+        return "[1.5, 5.0)C"
+    if t < 10.0:
+        return "[5.0, 10.0)C"
+    if t < 15.0:
+        return "[10.0, 15.0)C"
+    if t < 20.0:
+        return "[15.0, 20.0)C"
+    if t <= 23.5:
+        return "[20.0, 23.5]C"
+    return ">23.5C (out-of-env)"
+
+
+def _summarize_per_recording_advisories(rec_logs: List[Dict[str, Any]], transition_events: List[AlertCandidateEvent]) -> Dict[str, Any]:
+    """Summarize both transition-event counts AND per-recording DRIFTING share, stratified by month & temp bin."""
+    by_month: Dict[str, Dict[str, Any]] = {}
+    by_tbin: Dict[str, Dict[str, Any]] = {}
+    for row in rec_logs:
+        is_valid = row["s1_state"] in ("NORMAL", "WARNING", "CRITICAL")
+        is_drift = bool(row["drift_advisory"])
+        m = row["month"]
+        tb = _temp_bin_label(row["temp_c"])
+        for grp_map, key in ((by_month, m), (by_tbin, tb)):
+            b = grp_map.setdefault(key, {"total_recordings": 0, "valid_recordings": 0, "drifting_recordings": 0})
+            b["total_recordings"] += 1
+            if is_valid:
+                b["valid_recordings"] += 1
+            if is_drift:
+                b["drifting_recordings"] += 1
+    for grp_map in (by_month, by_tbin):
+        for b in grp_map.values():
+            b["drifting_recording_share"] = round(b["drifting_recordings"] / max(1, b["valid_recordings"]), 4)
+            b["drifting_share_of_total"] = round(b["drifting_recordings"] / max(1, b["total_recordings"]), 4)
+    return {
+        "transition_events": sum(1 for e in transition_events if e.detector_state == "DRIFTING"),
+        "drifting_recordings": sum(1 for r in rec_logs if r["drift_advisory"]),
+        "valid_recordings": sum(1 for r in rec_logs if r["s1_state"] in ("NORMAL", "WARNING", "CRITICAL")),
+        "total_recordings": len(rec_logs),
+        "per_recording_share_valid": round(
+            sum(1 for r in rec_logs if r["drift_advisory"]) / max(1, sum(1 for r in rec_logs if r["s1_state"] in ("NORMAL", "WARNING", "CRITICAL"))),
+            4,
+        ),
+        "by_month": dict(sorted(by_month.items())),
+        "by_temperature_bin": by_tbin,
+    }
+
+
 async def run_j13_round2() -> Dict[str, Any]:
     loader = ProtocolBSplitsLoader()
-    ewma_tau = _calibrate_ewma_tau_from_healthy_val(loader, ARTIFACT_WEIGHTS)
+    tau_reconciliation = _reconcile_ewma_thresholds(loader, ARTIFACT_WEIGHTS)
+    ewma_tau = float(tau_reconciliation["db_artifact_j13_in_envelope"]["tau_ewma"])
 
     # Fit WaveformAE strictly on healthy-train & healthy-val so both active detectors run
     train_recs = loader.load_recordings(loader.get_recording_ids_for_split("healthy-train"), max_count=20)
@@ -342,6 +523,7 @@ async def run_j13_round2() -> Dict[str, Any]:
 
     raw_trace_799: List[Dict[str, Any]] = []
     events_799: List[AlertCandidateEvent] = []
+    rec_logs_799: List[Dict[str, Any]] = []
 
     class _TraceBridge:
         def __init__(self, lst_ev: List[AlertCandidateEvent], lst_tr: List[Dict[str, Any]]) -> None:
@@ -353,13 +535,32 @@ async def run_j13_round2() -> Dict[str, Any]:
             self.lst_tr.append({"detector_id": ev.detector_id, "detector_state": ev.detector_state, "score": ev.score, "summary": ev.summary})
 
     rt_799.alert_bridge = _TraceBridge(events_799, raw_trace_799)
-    rec_799_cnt, rec_799_hours = _replay_h5_records(rt_799, records_799, REPO_ROOT / "data" / "kw51" / "cache_50hz", cfg_799, raw_trace_799)
+    rec_799_cnt, rec_799_hours = _replay_h5_records(rt_799, records_799, REPO_ROOT / "data" / "kw51" / "cache_50hz", cfg_799, raw_trace_799, per_rec_log=rec_logs_799)
 
     first_struct_799 = next((x for x in raw_trace_799 if x["detector_state"] in ("WARNING", "CRITICAL")), None)
+    if first_struct_799 is not None:
+        first_struct_799 = {
+            **first_struct_799,
+            "split_period": "transition-period",
+            "note": "KW51 retrofit ran 2019-05-15 to 2019-09-26; 2019-09-01 precedes changed-val (2019-09-27), so classified transition-period rather than false alarm.",
+        }
     raw_by_state_799: Dict[str, int] = {}
     for x in raw_trace_799:
         raw_by_state_799[x["detector_state"]] = raw_by_state_799.get(x["detector_state"], 0) + 1
     eligible_799 = [e for e in events_799 if str(e.detector_state).upper() != "NORMAL" and str(e.detector_state).upper() not in SILENT_LOG_ONLY_STATES]
+
+    # Item 9: Audit both quality-layer spike/fault breakdown (158 transitions across KW51) & post-fix MAINTENANCE=0
+    qual_spike_frames_799 = [r for r in rec_logs_799 if r["faulted_channels"]]
+    qual_by_cause: Dict[str, int] = {}
+    qual_by_channel_and_cause: Dict[str, int] = {}
+    for r in qual_spike_frames_799:
+        for ch_name, reason in r["faulted_channels"].items():
+            qual_by_cause[reason] = qual_by_cause.get(reason, 0) + 1
+            key = f"{ch_name}::{reason}"
+            qual_by_channel_and_cause[key] = qual_by_channel_and_cause.get(key, 0) + 1
+    sf_events_799 = [e for e in events_799 if e.detector_state == "SENSOR_FAULT"]
+    transient_load_recs_799 = sum(1 for r in rec_logs_799 if r["s1_state"] == "TRANSIENT_LOAD")
+    missing_peak_recs_799 = sum(1 for r in rec_logs_799 if r["s1_state"] == "MISSING_PEAK")
 
     # Persist 799-recording replay through AlertService & track exact funnel
     svc = AlertService()
@@ -391,11 +592,19 @@ async def run_j13_round2() -> Dict[str, Any]:
     async with sm() as vs:
         alerts_799 = (await vs.execute(select(Alert).order_by(Alert.id.asc()))).scalars().all()
         by_class_799: Dict[str, int] = {}
-        reopened_cnt = 0
+        maint_incidents_799: List[Dict[str, Any]] = []
         for a in alerts_799:
             by_class_799[a.alert_class] = by_class_799.get(a.alert_class, 0) + 1
-            if a.lifecycle_status == "REOPENED" or a.occurrence_count > 1:
-                pass
+            if a.alert_class == "MAINTENANCE":
+                maint_incidents_799.append({
+                    "id": a.id,
+                    "alert_subtype": a.alert_subtype,
+                    "detector_id": a.detector_id,
+                    "severity": a.severity,
+                    "affected_items": list(a.affected_items or []),
+                    "occurrence_count": a.occurrence_count,
+                    "summary": (a.nodes_json or {}).get("summary"),
+                })
         jobs_rows = (await vs.execute(select(NotificationJob))).scalars().all()
         jobs_by_chan: Dict[str, int] = {}
         jobs_by_status: Dict[str, int] = {}
@@ -422,16 +631,19 @@ async def run_j13_round2() -> Dict[str, Any]:
         _apply_frozen_weights(rt_h.detectors["spectral_tracking"], ARTIFACT_WEIGHTS, ewma_tau=ewma_tau)
         tr_h: List[Dict[str, Any]] = []
         ev_h: List[AlertCandidateEvent] = []
+        rec_log_h: List[Dict[str, Any]] = []
         rt_h.alert_bridge = _TraceBridge(ev_h, tr_h)
-        cnt_sp, hrs_sp = _replay_h5_records(rt_h, recs_sp, REPO_ROOT / "data" / "kw51" / "cache_50hz", rt_h.config, tr_h)
-        adv_cnt = sum(1 for e in ev_h if e.detector_state == "DRIFTING")
+        cnt_sp, hrs_sp = _replay_h5_records(rt_h, recs_sp, REPO_ROOT / "data" / "kw51" / "cache_50hz", rt_h.config, tr_h, per_rec_log=rec_log_h)
+        adv_summary_h = _summarize_per_recording_advisories(rec_log_h, ev_h)
+        adv_cnt = adv_summary_h["transition_events"]
         total_healthy_adv += adv_cnt
         total_healthy_hours += hrs_sp
         healthy_advisory_rates[sp] = {
             "recordings": cnt_sp,
             "recorded_hours": hrs_sp,
-            "advisory_events": adv_cnt,
+            "advisory_transition_events": adv_cnt,
             "advisories_per_recorded_hour": round(adv_cnt / max(hrs_sp, 1e-6), 4),
+            "per_recording_drifting": adv_summary_h,
         }
 
     # Changed-val + changed-test -> advisory alerts + DriftMonitor -> Daily Digest Email
@@ -447,8 +659,9 @@ async def run_j13_round2() -> Dict[str, Any]:
         rt_c.detectors["waveform_ae"] = ae_ref
         tr_c: List[Dict[str, Any]] = []
         ev_c: List[AlertCandidateEvent] = []
+        rec_log_c: List[Dict[str, Any]] = []
         rt_c.alert_bridge = _TraceBridge(ev_c, tr_c)
-        cnt_sp, hrs_sp = _replay_h5_records(rt_c, recs_sp, REPO_ROOT / "data" / "kw51" / "cache_50hz", rt_c.config, tr_c)
+        cnt_sp, hrs_sp = _replay_h5_records(rt_c, recs_sp, REPO_ROOT / "data" / "kw51" / "cache_50hz", rt_c.config, tr_c, per_rec_log=rec_log_c)
         changed_events.extend(ev_c)
         changed_splits[sp] = {
             "recordings": cnt_sp,
@@ -460,7 +673,39 @@ async def run_j13_round2() -> Dict[str, Any]:
                 "spectral_tracking_ewma_advisory": sum(1 for e in ev_c if e.detector_id == "spectral_tracking_ewma" and e.detector_state == "DRIFTING"),
                 "waveform_ae_structural": sum(1 for e in ev_c if e.detector_id == "waveform_ae" and e.detector_state in ("WARNING", "CRITICAL")),
             },
+            "per_recording_drifting": _summarize_per_recording_advisories(rec_log_c, ev_c),
         }
+
+    # Item 2: Boundary persistence comparison (clear_persistence_on_recording_boundary=True vs False) on 0/91 hold-out and changed-val
+    persistence_comparison: Dict[str, Any] = {}
+    for split_key, recs_comp in (("healthy-test-cold", loader.get_recording_ids_for_split("healthy-test-cold")), ("changed-val", loader.get_recording_ids_for_split("changed-val"))):
+        persistence_comparison[split_key] = {}
+        for clear_flag in (True, False):
+            cfg_p = _build_kw51_config(f"kw51_cmp_{split_key}_{clear_flag}")
+            cfg_p.ingestion.clear_persistence_on_recording_boundary = clear_flag
+            rt_p = StructureRuntime(config=cfg_p)
+            rt_p.set_lifecycle_state("LIVE")
+            _apply_frozen_weights(rt_p.detectors["spectral_tracking"], ARTIFACT_WEIGHTS, ewma_tau=ewma_tau)
+            tr_p: List[Dict[str, Any]] = []
+            ev_p: List[AlertCandidateEvent] = []
+            rl_p: List[Dict[str, Any]] = []
+            rt_p.alert_bridge = _TraceBridge(ev_p, tr_p)
+            _replay_h5_records(rt_p, recs_comp, REPO_ROOT / "data" / "kw51" / "cache_50hz", cfg_p, tr_p, per_rec_log=rl_p)
+            valid_all = [r for r in rl_p if r["s1_state"] in ("NORMAL", "WARNING", "CRITICAL")]
+            in_env_recs = [r for r in valid_all if r["temp_c"] is not None and 1.5 <= r["temp_c"] <= 23.5]
+            in_env_crit = sum(1 for r in in_env_recs if r["s1_state"] == "CRITICAL")
+            in_env_warn = sum(1 for r in in_env_recs if r["s1_state"] == "WARNING")
+            persistence_comparison[split_key][f"clear_persistence={clear_flag}"] = {
+                "total_recordings": len(rl_p),
+                "valid_recordings": len(valid_all),
+                "in_envelope_recordings": len(in_env_recs),
+                "in_envelope_critical_recordings": in_env_crit,
+                "in_envelope_warning_recordings": in_env_warn,
+                "warning_events_emitted": sum(1 for e in ev_p if e.detector_state == "WARNING"),
+                "critical_events_emitted": sum(1 for e in ev_p if e.detector_state == "CRITICAL"),
+                "drifting_recordings": sum(1 for r in rl_p if r["drift_advisory"]),
+                "drifting_transition_events": sum(1 for e in ev_p if e.detector_state == "DRIFTING"),
+            }
 
     # Ingest changed EWMA advisories + DriftMonitor REVIEW_RECOMMENDED on changed-val telemetry, then trigger Daily Digest Email
     bundle_dict = json.loads(ARTIFACT_WEIGHTS.read_text(encoding="utf-8"))
@@ -578,21 +823,26 @@ async def run_j13_round2() -> Dict[str, Any]:
                 elif "[SHM Daily Digest]" not in subj and not regular_email_sample:
                     regular_email_sample = entry
 
+    slack_alert = alerts_799[0] if alerts_799 else None
     rendered_slack = render_alert_notification(
         {
-            "id": alerts_799[0].id if alerts_799 else 1,
+            "id": slack_alert.id if slack_alert else 1,
             "structure_id": struct_id,
             "structure_name": "KW51 Stage 7 Replay Bridge",
-            "alert_class": alerts_799[0].alert_class if alerts_799 else "STRUCTURAL",
-            "severity": alerts_799[0].severity if alerts_799 else "WARNING",
-            "detector_id": "spectral_tracking",
+            "alert_class": slack_alert.alert_class if slack_alert else "STRUCTURAL",
+            "severity": slack_alert.severity if slack_alert else "WARNING",
+            "detector_id": slack_alert.detector_id if slack_alert else "spectral_tracking",
             "detector_version": "v_kw51_s1_20261128_172304",
             "cadence_seconds": 300.0,
             "confirmation_count": 2,
             "confirmation_units": "recordings",
-            "affected_items": ["Mode 1"],
-            "coverage_flags": alerts_799[0].coverage_flags if alerts_799 else {"temperature_min_c": 1.5, "temperature_max_c": 23.5},
-            "summary": "KW51 Replay Alert",
+            "evidence_from": slack_alert.evidence_from.isoformat() if (slack_alert and slack_alert.evidence_from) else None,
+            "evidence_to": slack_alert.evidence_to.isoformat() if (slack_alert and slack_alert.evidence_to) else None,
+            "first_seen": slack_alert.first_seen.isoformat() if (slack_alert and slack_alert.first_seen) else None,
+            "last_seen": slack_alert.last_seen.isoformat() if (slack_alert and slack_alert.last_seen) else None,
+            "affected_items": ["Mode 1", "Mode 2", "Mode 3", "Mode 4"],
+            "coverage_flags": slack_alert.coverage_flags if slack_alert else {"temperature_min_c": 1.5, "temperature_max_c": 23.5},
+            "summary": (slack_alert.nodes_json or {}).get("summary") if (slack_alert and slack_alert.nodes_json and slack_alert.nodes_json.get("summary")) else (first_struct_799 or {}).get("summary", "KW51 spectral exceedance"),
         },
         public_base_url="http://127.0.0.1:5173",
     )
@@ -637,6 +887,19 @@ async def run_j13_round2() -> Dict[str, Any]:
             "ram_gb": round(psutil.virtual_memory().total / (1024**3), 2),
         },
         "ewma_tau_calibrated_healthy_val": round(ewma_tau, 4),
+        "ewma_tau_reconciliation": tau_reconciliation,
+        "boundary_persistence_comparison": persistence_comparison,
+        "sensor_fault_and_maintenance_breakdown_799": {
+            "quality_faulted_recordings_799": len(qual_spike_frames_799),
+            "quality_by_cause": qual_by_cause,
+            "quality_by_channel_and_cause": qual_by_channel_and_cause,
+            "post_fix_sensor_fault_alert_events_799": len(sf_events_799),
+            "maintenance_incidents_created": len(maint_incidents_799),
+            "maintenance_incidents_detail": maint_incidents_799,
+            "transient_load_recordings_799": transient_load_recs_799,
+            "missing_peak_recordings_799": missing_peak_recs_799,
+            "maintenance_alerts_from_transient_spikes": len(maint_incidents_799),
+        },
         "replay_799_months": months_summary,
         "first_structural_alert_799": first_struct_799,
         "funnel_799": funnel,

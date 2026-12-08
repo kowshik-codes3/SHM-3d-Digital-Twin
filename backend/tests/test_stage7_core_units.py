@@ -396,3 +396,123 @@ def test_policy_labels_isolation_and_no_sms_stub():
     # Addition 4: No Twilio/SMS stub class
     assert not hasattr(ch_base, "TwilioSMSChannel")
     assert hasattr(ch_base, "NotificationChannel")
+
+
+def test_scheduled_mode_wording_transient_warning_and_delivery_headers():
+    # Unconfirmed WARNING transient in scheduled_recordings mode MUST NEVER contain 'confirmed'
+    unconfirmed = render_alert_notification(
+        {
+            "id": 201,
+            "structure_id": "kw51",
+            "structure_name": "KW51 Railway Bridge",
+            "alert_class": "STRUCTURAL",
+            "severity": "WARNING",
+            "detector_id": "spectral_tracking",
+            "detector_version": "v22",
+            "cadence_seconds": 300.0,
+            "confirmation_count": 2,
+            "confirmation_units": "recordings",
+            "evidence_from": "2019-09-01T00:00:00+00:00",
+            "evidence_to": "2019-09-01T00:05:00+00:00",
+            "affected_items": ["Mode 1"],
+            "coverage_flags": {
+                "temperature_min_c": 1.5,
+                "temperature_max_c": 23.5,
+                "current_temperature_c": 16.5,
+                "in_calibrated_range": True,
+                "availability_24h_pct": 98.5,
+                "acquisition_mode": "scheduled_recordings",
+                "typical_recording_interval_hours": 4.0,
+                "confirmed": False,
+                "consecutive_alerts": 1,
+                "persistence_k": 2,
+            },
+            "summary": "Transient exceedance (1/2; awaiting persistence): score=37.64 >= tau=16.61 at T=16.56C",
+        },
+        public_base_url="https://shm.example.org",
+    )
+    low_txt = unconfirmed["plain_text"].lower()
+    assert "transient exceedance" in low_txt
+    assert "confirmed" not in low_txt
+    assert "awaiting persistence" in low_txt
+    assert "4 h between recordings" in unconfirmed["plain_text"]
+    assert "1 of 2 recordings" in unconfirmed["plain_text"]
+    assert "2019-09-01T00:00:00+00:00 to 2019-09-01T00:05:00+00:00" in unconfirmed["plain_text"]
+    assert "N/A" not in unconfirmed["plain_text"]
+
+    # Confirmed CRITICAL in scheduled_recordings reports elapsed hours across recordings
+    confirmed = render_alert_notification(
+        {
+            "id": 202,
+            "structure_id": "kw51",
+            "structure_name": "KW51 Railway Bridge",
+            "alert_class": "STRUCTURAL",
+            "severity": "CRITICAL",
+            "detector_id": "spectral_tracking",
+            "detector_version": "v22",
+            "cadence_seconds": 300.0,
+            "confirmation_count": 2,
+            "confirmation_units": "recordings",
+            "evidence_from": "2019-10-05T04:00:00+00:00",
+            "evidence_to": "2019-10-05T08:05:00+00:00",
+            "coverage_flags": {
+                "temperature_min_c": 1.5,
+                "temperature_max_c": 23.5,
+                "current_temperature_c": 12.1,
+                "in_calibrated_range": True,
+                "availability_24h_pct": 100.0,
+                "acquisition_mode": "scheduled_recordings",
+                "typical_recording_interval_hours": 4.0,
+                "confirmed": True,
+                "consecutive_alerts": 2,
+                "persistence_k": 2,
+            },
+            "summary": "Confirmed persistent exceedance (2/2): score=22.40 >= tau=16.61 at T=12.10C",
+        },
+        public_base_url="https://shm.example.org",
+    )
+    assert "confirmed across 2 recordings" in confirmed["plain_text"]
+    assert "~4 h elapsed" in confirmed["plain_text"]
+    assert "2019-10-05T04:00:00+00:00 to 2019-10-05T08:05:00+00:00" in confirmed["plain_text"]
+
+
+@pytest.mark.asyncio
+async def test_email_and_webhook_redelivery_headers_and_possible_duplicate(monkeypatch):
+    import json
+    import httpx
+    from app.notifications.channels.email_smtp import SMTPEmailChannel
+    from app.notifications.channels.webhook import SignedWebhookChannel
+
+    captured_msgs = []
+
+    async def _fake_smtp(msg, **kwargs):
+        captured_msgs.append(msg)
+        return ({}, "250 OK")
+
+    monkeypatch.setattr("app.notifications.channels.email_smtp.aiosmtplib.send", _fake_smtp)
+    ch_mail = SMTPEmailChannel(smtp_host="127.0.0.1", smtp_port=1025, use_tls=False)
+    await ch_mail.send(job_id=91, recipient_address="a@b.org", payload={"rendered": {"subject": "Alert", "plain_text": "Body"}}, is_test_sink=True, attempt_no=1)
+    await ch_mail.send(job_id=91, recipient_address="a@b.org", payload={"rendered": {"subject": "Alert", "plain_text": "Body"}}, is_test_sink=True, attempt_no=2)
+    assert captured_msgs[0]["X-SHM-Delivery-Id"] == "91"
+    assert captured_msgs[0]["X-SHM-Possible-Duplicate"] is None
+    assert "[POSSIBLE DUPLICATE]" not in captured_msgs[0]["Subject"]
+    assert captured_msgs[1]["X-SHM-Delivery-Id"] == "91"
+    assert captured_msgs[1]["X-SHM-Possible-Duplicate"] == "true"
+    assert captured_msgs[1]["Subject"].startswith("[POSSIBLE DUPLICATE]")
+
+    captured_reqs = []
+
+    def _mock_transport(request: httpx.Request) -> httpx.Response:
+        captured_reqs.append({"headers": dict(request.headers), "body": json.loads(request.content.decode("utf-8"))})
+        return httpx.Response(200, json={"ok": True})
+
+    monkeypatch.setattr("app.notifications.channels.webhook.validate_and_pin_url", lambda url, **kw: type("P", (), {"pinned_url": url, "hostname": "hooks.example.org", "port": 443, "scheme": "https"})())
+    ch_wh = SignedWebhookChannel(environment="test", allow_test_http=True, transport=httpx.MockTransport(_mock_transport))
+    await ch_wh.send(job_id=92, recipient_address=None, payload={"alert": {"id": 5}}, endpoint_or_host="https://hooks.example.org/h", attempt_no=1)
+    await ch_wh.send(job_id=92, recipient_address=None, payload={"alert": {"id": 5}}, endpoint_or_host="https://hooks.example.org/h", attempt_no=2)
+    assert captured_reqs[0]["headers"]["x-shm-delivery-id"] == "92"
+    assert "x-shm-possible-duplicate" not in captured_reqs[0]["headers"]
+    assert captured_reqs[0]["body"].get("possible_duplicate") is None
+    assert captured_reqs[1]["headers"]["x-shm-delivery-id"] == "92"
+    assert captured_reqs[1]["headers"]["x-shm-possible-duplicate"] == "true"
+    assert captured_reqs[1]["body"].get("possible_duplicate") is True

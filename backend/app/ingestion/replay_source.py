@@ -256,7 +256,7 @@ class ReplaySource(IngestionSource):
                             samples=chunk,
                             seq=seq,
                             source_id=self.source_id,
-                            flags={"recording_id": rec_id},
+                            flags={"recording_id": rec_id, "historical_replay": True, "source_mode": "replay"},
                         )
                         seq += 1
 

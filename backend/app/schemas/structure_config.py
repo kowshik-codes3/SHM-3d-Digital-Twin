@@ -138,6 +138,7 @@ class IngestionSourceConfig(BaseModel):
     type: str = "simulator"  # simulator | replay | mqtt | http | kafka
     params: Dict[str, Any] = Field(default_factory=dict)
     reset_on_recording_boundary: bool = True
+    clear_persistence_on_recording_boundary: bool = True
     max_queue_size: int = 512
 
 

@@ -463,6 +463,8 @@ class AlertService:
         if ev.coverage_flags:
             merged_cov = dict(alert.coverage_flags or {})
             merged_cov.update(ev.coverage_flags)
+            if alert.severity == "CRITICAL":
+                merged_cov["confirmed"] = True
             alert.coverage_flags = merged_cov
 
         # Check escalation ONLY upward: WARNING -> CRITICAL
@@ -471,6 +473,14 @@ class AlertService:
             old_sev = alert.severity
             alert.severity = incoming_severity
             alert.system_status = derive_legacy_system_status(incoming_severity)
+            esc_cov = dict(alert.coverage_flags or {})
+            if incoming_severity == "CRITICAL":
+                esc_cov["confirmed"] = True
+            alert.coverage_flags = esc_cov
+            if ev.summary:
+                nj = dict(alert.nodes_json or {})
+                nj["summary"] = ev.summary
+                alert.nodes_json = nj
             session.add(
                 AlertHistory(
                     org_id=alert.org_id,
@@ -602,6 +612,12 @@ class AlertService:
         lifecycle_status = "SUPPRESSED" if matched_window is not None else "OPEN"
         legacy_sys_status = derive_legacy_system_status(severity)
 
+        nj_init = dict(ev.nodes_json or {})
+        if ev.summary and "summary" not in nj_init:
+            nj_init["summary"] = ev.summary
+        if "affected_items" not in nj_init and ev.affected_items:
+            nj_init["affected_items"] = ev.affected_items
+
         alert = Alert(
             org_id=ev.org_id,
             structure_id=ev.structure_id,
@@ -609,7 +625,7 @@ class AlertService:
             timestamp=ts,
             system_status=legacy_sys_status,
             localized_defect_node=ev.localized_defect_node,
-            nodes_json=ev.nodes_json or {"summary": ev.summary, "affected_items": ev.affected_items},
+            nodes_json=nj_init,
             acknowledged=False,
             event_id=ev.event_id,
             alert_class=alert_class,

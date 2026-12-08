@@ -567,14 +567,16 @@ async def test_demo_alerts_hidden_outside_demo_mode_reset_and_golden_intact(clea
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
             # Outside demo mode -> demo alert MUST be hidden by default; 567 golden live rows preserved
             monkeypatch.setattr(settings, "DEMO_MODE", False)
-            res_non_demo = (await client.get("/api/v1/alerts?limit=600")).json() if False else (await client.get("/api/v1/alerts?limit=200")).json()
+            res_non_demo = (await client.get("/api/v1/alerts?limit=200")).json()
             assert res_non_demo["total"] == 567
+            assert res_non_demo["demo_mode"] is False
             assert all(a["source_mode"] != "demo" for a in res_non_demo["alerts"])
 
             # Inside demo mode -> demo alert IS visible
             monkeypatch.setattr(settings, "DEMO_MODE", True)
             res_demo = (await client.get("/api/v1/alerts?limit=200")).json()
             assert res_demo["total"] == 568
+            assert res_demo["demo_mode"] is True
             assert any(a["source_mode"] == "demo" for a in res_demo["alerts"])
 
             # Reset demo -> clears active demo alert without disturbing 567 live golden rows
@@ -684,6 +686,20 @@ async def test_worker_and_service_remaining_branches(clean_r2_db, test_session_m
         t0,
         "MAINTENANCE",
     ) is True
+    assert alert_service_mod._in_maintenance_window(
+        MaintenanceWindow(
+            org_id="default_org",
+            structure_id="wk_s",
+            start_time=t0 - datetime.timedelta(minutes=5),
+            end_time=t0 + datetime.timedelta(minutes=5),
+            boundary_mode="[)",
+            suppress_structural=True,
+            alert_classes=["MAINTENANCE"],
+            created_by="op",
+        ),
+        t0,
+        "STRUCTURAL",
+    ) is False
 
     async with test_session_maker() as s:
         _, _, ch_email, ch_mp = await _seed_routing(s, sid="wk_s")
@@ -694,14 +710,15 @@ async def test_worker_and_service_remaining_branches(clean_r2_db, test_session_m
         ch_open = ChannelConfig(org_id="default_org", name="OpenCirc", channel_type="MOCK", endpoint_or_host="mock://x", is_test_sink=True, enabled=True, circuit_state="OPEN", opened_until=t0 + datetime.timedelta(minutes=5))
         ch_open_none = ChannelConfig(org_id="default_org", name="OpenCircNone", channel_type="MOCK", endpoint_or_host="mock://y", is_test_sink=True, enabled=True, circuit_state="OPEN", opened_until=None)
         ch_wh = ChannelConfig(org_id="default_org", name="WHLive", channel_type="WEBHOOK", endpoint_or_host="https://hooks.example.org/wh", is_test_sink=False, enabled=True)
-        s.add_all([ch_broken, ch_open, ch_open_none, ch_wh])
+        ch_mp_no_ep = ChannelConfig(org_id="default_org", name="MailpitNoHost", channel_type="MAILPIT", endpoint_or_host=None, is_test_sink=False, enabled=True)
+        s.add_all([ch_broken, ch_open, ch_open_none, ch_wh, ch_mp_no_ep])
         await s.flush()
 
-        # COMMISSIONING check
+        # LEARNING check
         assert await svc.ingest_event(s, _ev(sid="wk_comm", st="CRITICAL", det="d_c", items=["N1"], ts=t0)) is None
 
         a = await svc.ingest_event(s, _ev(sid="wk_s", st="CRITICAL", det="d1", items=["N1"], ts=t0))
-        # Direct edge jobs testing worker branches: IN_APP (demo), MOCK, OPEN, OPEN(None), EMAIL(demo suppressed), EMAIL(live), WEBHOOK(live), SENT(old)
+        # Direct edge jobs testing worker branches: IN_APP (demo), MOCK, BAD_SECRET, OPEN, OPEN(None), EMAIL(demo), EMAIL(live), WEBHOOK(live), SENT(old), MAILPIT(ep=None)
         for idx, (cid, ctype, smode, st_init, claimed_init) in enumerate([
             (None, "IN_APP", "demo", "QUEUED", None),
             (ch_mp.id, "MOCK", "live", "QUEUED", None),
@@ -712,6 +729,7 @@ async def test_worker_and_service_remaining_branches(clean_r2_db, test_session_m
             (ch_email.id, "EMAIL", "live", "QUEUED", None),
             (ch_wh.id, "WEBHOOK", "live", "QUEUED", None),
             (None, "IN_APP", "live", "SENT", t0 - datetime.timedelta(seconds=120)),
+            (ch_mp_no_ep.id, "MAILPIT", "demo", "QUEUED", None),
         ]):
             s.add(
                 NotificationJob(
@@ -734,7 +752,10 @@ async def test_worker_and_service_remaining_branches(clean_r2_db, test_session_m
         await s.commit()
 
     # Stub external email/webhook transports cleanly for live-mode branch checks
+    smtp_calls: List[Dict[str, Any]] = []
+
     async def _fake_smtp_ok(msg, **kwargs):
+        smtp_calls.append({"subject": msg["Subject"], "delivery_id": msg["X-SHM-Delivery-Id"], **kwargs})
         return ({}, "250 OK")
 
     monkeypatch.setattr("app.notifications.channels.email_smtp.aiosmtplib.send", _fake_smtp_ok)
@@ -742,7 +763,7 @@ async def test_worker_and_service_remaining_branches(clean_r2_db, test_session_m
     # Run worker with naive clock to hit tz conversion + run_timers=True + SUPPRESSED + DEAD + OPEN circuit deferral
     worker = NotificationWorker(
         test_session_maker,
-        email_channel=SMTPEmailChannel(smtp_host="127.0.0.1", smtp_port=1025, use_tls=False),
+        email_channel=SMTPEmailChannel(smtp_port=1025, use_tls=False),
         clock=lambda: datetime.datetime(2026, 12, 7, 23, 0, 1),  # naive datetime intentionally
     )
     async def _fake_wh_send(**kwargs):
@@ -753,8 +774,10 @@ async def test_worker_and_service_remaining_branches(clean_r2_db, test_session_m
     assert m["suppressed"] >= 1
     assert m["dead"] >= 1
     assert await worker._execute_job_delivery(9999999, t0) == "FAILED"
+    assert any(c.get("hostname") == "127.0.0.1" for c in smtp_calls), "MAILPIT ep_host=None must fall back to 127.0.0.1"
+    assert all(c.get("delivery_id") for c in smtp_calls), "All email deliveries must include X-SHM-Delivery-Id"
 
-    # Explicitly assert IN_APP (demo), MOCK, BAD_SECRET, OPEN(None), LIVE EMAIL, LIVE WEBHOOK return expected statuses
+    # Explicitly assert IN_APP (demo), MOCK, BAD_SECRET, OPEN(None), LIVE EMAIL, LIVE WEBHOOK, MAILPIT(ep=None) return expected statuses
     async with test_session_maker() as s:
         j_rows = (await s.execute(select(NotificationJob).order_by(NotificationJob.id.asc()))).scalars().all()
         by_reason = {j.reason_tag: j for j in j_rows}
@@ -765,10 +788,11 @@ async def test_worker_and_service_remaining_branches(clean_r2_db, test_session_m
         assert by_reason["b_5"].status == "SUPPRESSED"  # demo EMAIL blocked
         assert by_reason["b_6"].status == "SENT"   # live EMAIL delivered
         assert by_reason["b_7"].status == "SENT"   # live WEBHOOK delivered
+        assert by_reason["b_9"].status == "SENT"   # MAILPIT ep_host=None + demo mode allowed
 
-        # Explicit stale reclaim_stale_sending test (only expired SENDING reclaimed, NOT old SENT b_8)
+        # Explicit stale reclaim_stale_sending test: 1 under max_attempts reclaimed, 1 at max_attempts -> DEAD (redelivery cap)
         a_id = j_rows[0].alert_id
-        s.add(
+        s.add_all([
             NotificationJob(
                 org_id="default_org",
                 alert_id=a_id,
@@ -780,15 +804,37 @@ async def test_worker_and_service_remaining_branches(clean_r2_db, test_session_m
                 run_namespace="test",
                 payload={"rendered": {"subject": "S", "plain_text": "P"}},
                 status="SENDING",
+                attempt_count=1,
+                max_attempts=5,
                 claimed_at=t0 - datetime.timedelta(seconds=120),
                 next_attempt_at=t0,
-            )
-        )
+            ),
+            NotificationJob(
+                org_id="default_org",
+                alert_id=a_id,
+                channel_type="IN_APP",
+                recipient_address="inbox",
+                idempotency_key="stale-cap-check",
+                reason_tag="stale_cap",
+                source_mode="live",
+                run_namespace="test",
+                payload={"rendered": {"subject": "Cap", "plain_text": "P"}},
+                status="SENDING",
+                attempt_count=5,
+                max_attempts=5,
+                claimed_at=t0 - datetime.timedelta(seconds=120),
+                next_attempt_at=t0,
+            ),
+        ])
         await s.commit()
     async with test_session_maker() as s:
         rec_cnt = await worker.reclaim_stale_sending(s, t0)
         assert rec_cnt == 1
         await s.commit()
+        capped = (await s.execute(select(NotificationJob).where(NotificationJob.reason_tag == "stale_cap"))).scalar_one()
+        assert capped.status == "DEAD"
+        cap_att = (await s.execute(select(NotificationAttempt).where(NotificationAttempt.job_id == capped.id))).scalar_one()
+        assert "Redelivery cap reached" in (cap_att.error_message or "")
 
     # Clear streak isolation: explicit now != self.clock(), multi-structure, alert_class, affected_items, STRUCTURAL never auto-resolves
     svc_old_clock = AlertService(clock=lambda: t0 - datetime.timedelta(days=2))
@@ -828,3 +874,152 @@ async def test_worker_and_service_remaining_branches(clean_r2_db, test_session_m
     await asyncio.sleep(0.08)
     worker.request_stop()
     await asyncio.wait_for(task, timeout=2.0)
+
+
+# ── 6. Round 3: Persistence Config Option, ReplaySource Enforced Stamping & Transient Load Isolation ──
+
+def test_boundary_persistence_config_option_preserves_vs_clears():
+    from app.detectors.registry import StructureRegistry
+    from app.detectors.spectral_tracking import SpectralTrackingDetector
+    from app.ingestion.base import EventType, LifecycleEvent
+
+    def _run_mode(clear_pers: bool):
+        cfg = StructureConfig(
+            structure_id=f"pers_{clear_pers}",
+            name="Persistence Test Bridge",
+            structure_type="bridge",
+            fs=50.0,
+            acquisition_mode=AcquisitionMode.SCHEDULED_RECORDINGS,
+            sensors=[
+                SchemaSensor(id="k1_y", name="k1_y", type=SensorType.ACCEL, channel_index=0, axis="ay"),
+                SchemaSensor(id="k2_z", name="k2_z", type=SensorType.ACCEL, channel_index=1, axis="az"),
+                SchemaSensor(id="t1", name="t1", type=SensorType.TEMP, channel_index=2, axis="temp"),
+            ],
+            modes=[ModeConfig(name="M1", band_hz=(1.0, 2.0), channel_type="az")],
+            detectors=[DetectorConfig(detector_id="spectral_tracking", type="spectral_tracking", update_cadence_seconds=2.0)],
+            ingestion=IngestionSourceConfig(
+                type="replay",
+                reset_on_recording_boundary=True,
+                clear_persistence_on_recording_boundary=clear_pers,
+            ),
+        )
+        rt = StructureRegistry().add(cfg, load_artifacts=False)
+        s1 = rt.detectors["spectral_tracking"]
+        assert isinstance(s1, SpectralTrackingDetector)
+        s1.consecutive_alerts = 2
+        s1.ewma_score = 18.5
+        rt.push_ingestion_item(LifecycleEvent(event_type=EventType.RECORDING_END, structure_id=cfg.structure_id, source_id="replay", details={"recording_id": "r1"}))
+        return s1.consecutive_alerts, s1.ewma_score
+
+    assert _run_mode(True) == (0, None)
+    assert _run_mode(False) == (2, 18.5)
+
+
+@pytest.mark.asyncio
+async def test_replay_source_always_stamps_replay_with_negative_control(tmp_path):
+    import pandas as pd
+    from app.detectors.registry import StructureRegistry
+    from app.ingestion.replay_source import ReplaySource
+
+    # Even if StructureConfig mistakenly says ingestion.type='live', ReplaySource MUST enforce source_mode='replay'
+    csv_path = tmp_path / "rec.csv"
+    rng = np.random.default_rng(7)
+    pd.DataFrame({
+        "k1_y": rng.normal(0, 0.01, 200),
+        "k2_z": rng.normal(0, 0.01, 200),
+        "t1": np.full(200, 12.0),
+    }).to_csv(csv_path, index=False)
+
+    cfg = StructureConfig(
+        structure_id="replay_guard_test",
+        name="Replay Guard Bridge",
+        structure_type="bridge",
+        fs=50.0,
+        acquisition_mode=AcquisitionMode.SCHEDULED_RECORDINGS,
+        sensors=[
+            SchemaSensor(id="k1_y", name="k1_y", type=SensorType.ACCEL, channel_index=0, axis="ay"),
+            SchemaSensor(id="k2_z", name="k2_z", type=SensorType.ACCEL, channel_index=1, axis="az"),
+            SchemaSensor(id="t1", name="t1", type=SensorType.TEMP, channel_index=2, axis="temp"),
+        ],
+        detectors=[DetectorConfig(detector_id="spectral_tracking", type="spectral_tracking", update_cadence_seconds=2.0)],
+        ingestion=IngestionSourceConfig(type="live"),  # Intentionally misconfigured as live!
+    )
+    rt = StructureRegistry().add(cfg, load_artifacts=False)
+    assert rt.source_mode == "live"  # Before attaching ReplaySource
+
+    src = ReplaySource(csv_path, fs=50.0, speed_multiplier="max", structure_id=cfg.structure_id, chunk_samples=100)
+    await rt.run_ingestion_source(src, use_queue=False)
+    assert rt.source_mode == "replay"
+    assert rt.run_namespace == "replay"
+
+    # Verify yielded frames carry source_mode='replay' directly from ReplaySource
+    src2 = ReplaySource(csv_path, fs=50.0, speed_multiplier="max", structure_id=cfg.structure_id, chunk_samples=100)
+    frame_flags = []
+    async for item in src2:
+        if isinstance(item, Frame):
+            frame_flags.append(dict(item.flags))
+    assert frame_flags and all(f.get("source_mode") == "replay" and f.get("historical_replay") is True for f in frame_flags)
+
+    # Negative control: if ReplaySource guard were removed (live Frame submitted cleanly without ReplaySource), source_mode remains 'live' -> FAILS replay check
+    rt_bad = StructureRegistry().add(cfg, load_artifacts=False)
+    with pytest.raises(AssertionError):
+        rt_bad.push_ingestion_item(Frame(structure_id=cfg.structure_id, sensor_ids=cfg.channel_names, t0=1700000000_000_000_000, fs=50.0, samples=rng.normal(0, 0.01, (50, 3)).astype(np.float32), seq=0, source_id="live", flags={}))
+        assert rt_bad.source_mode == "replay", "Guard bypassed: live frame allowed non-replay source_mode"
+
+
+def test_transient_load_never_emits_maintenance_or_structural():
+    from app.detectors.registry import StructureRegistry
+    from app.detectors.spectral_tracking import SpectralTrackingDetector
+
+    cfg = StructureConfig(
+        structure_id="train_burst_test",
+        name="Train Transient Bridge",
+        structure_type="bridge",
+        fs=50.0,
+        acquisition_mode=AcquisitionMode.SCHEDULED_RECORDINGS,
+        sensors=[
+            SchemaSensor(id="k1_y", name="k1_y", type=SensorType.ACCEL, channel_index=0, axis="ay"),
+            SchemaSensor(id="k2_z", name="k2_z", type=SensorType.ACCEL, channel_index=1, axis="az"),
+            SchemaSensor(id="k3_y", name="k3_y", type=SensorType.ACCEL, channel_index=2, axis="ay"),
+            SchemaSensor(id="k4_z", name="k4_z", type=SensorType.ACCEL, channel_index=3, axis="az"),
+            SchemaSensor(id="t1", name="t1", type=SensorType.TEMP, channel_index=4, axis="temp"),
+        ],
+        modes=[
+            ModeConfig(name="M1", band_hz=(3.4, 4.2), channel_type="az"),
+            ModeConfig(name="M2", band_hz=(6.2, 7.2), channel_type="ay"),
+        ],
+        detectors=[DetectorConfig(detector_id="spectral_tracking", type="spectral_tracking", update_cadence_seconds=2.0, min_channels=2, params={"window_sec": 10.0, "nperseg": 256})],
+        ingestion=IngestionSourceConfig(type="replay"),
+    )
+    rt = StructureRegistry().add(cfg, load_artifacts=False)
+    det = rt.detectors["spectral_tracking"]
+    assert isinstance(det, SpectralTrackingDetector)
+    rng = np.random.default_rng(42)
+    t = np.arange(1000) / 50.0
+    train_recs = [
+        np.column_stack([
+            0.02 * np.sin(2 * np.pi * 6.7 * t + i * 0.1) + rng.normal(0, 0.002, 1000),
+            0.02 * np.sin(2 * np.pi * 3.8 * t + i * 0.1) + rng.normal(0, 0.002, 1000),
+            0.02 * np.sin(2 * np.pi * 6.7 * t + i * 0.1) + rng.normal(0, 0.002, 1000),
+            0.02 * np.sin(2 * np.pi * 3.8 * t + i * 0.1) + rng.normal(0, 0.002, 1000),
+            np.full(1000, 10.0 + i * 1.5),
+        ]).astype(np.float32)
+        for i in range(6)
+    ]
+    det.fit(train_recs, val_recordings=train_recs[:3])
+    captured: List[AlertCandidateEvent] = []
+
+    class _Cap:
+        def submit_background(self, ev: AlertCandidateEvent) -> None:
+            captured.append(ev)
+
+    rt.alert_bridge = _Cap()
+    # Inject extreme train-passage spike (> 12 sigma impulse on all accel channels, valid physical signal)
+    burst = train_recs[0][:1000].copy()
+    burst[500:505, :4] += 0.85
+    rt.push_ingestion_item(Frame(structure_id=cfg.structure_id, sensor_ids=cfg.channel_names, t0=1700000000_000_000_000, fs=50.0, samples=burst, seq=0, source_id="replay", flags={"historical_replay": True}))
+
+    maint_evs = [e for e in captured if e.detector_state in ("SENSOR_FAULT", "SOURCE_DOWN", "DB_DEGRADED")]
+    struct_evs = [e for e in captured if e.detector_state in ("WARNING", "CRITICAL")]
+    assert len(maint_evs) == 0, f"Train transient wrongly paged MAINTENANCE: {maint_evs}"
+    assert len(struct_evs) == 0, f"Train transient wrongly triggered STRUCTURAL: {struct_evs}"

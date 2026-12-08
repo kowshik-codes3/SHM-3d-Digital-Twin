@@ -154,6 +154,7 @@ class AlertListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+    demo_mode: bool = False
 
 
 class AlertStatsResponse(BaseModel):
@@ -327,6 +328,7 @@ async def list_alerts(
         total=total,
         limit=limit,
         offset=offset,
+        demo_mode=bool(settings.DEMO_MODE),
     )
 
 
