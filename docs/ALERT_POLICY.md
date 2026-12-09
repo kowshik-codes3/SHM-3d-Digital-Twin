@@ -198,3 +198,14 @@ Per-structure overrides are stored in configuration/rules with these system defa
    - Document `NotificationJob.max_attempts` (`5` external/digest, `1` inline `IN_APP`), kill `worker.py` lines `200` and `235` with targeted tests, and justify any remaining equivalent/DB-constraint survivors.
 8. **PostgreSQL Extension Verification & One-Change-at-a-Time `tau` Chain**:
    - Verify active Docker image (`timescale/timescaledb:2.14.2-pg16`) and `pg_extension` (`timescaledb`) on both DBs, reconcile `129/129` vs `138/147`, and compute every `tau` / `tau_ewma` transition changing one variable per step.
+
+---
+
+## Amendment 7 (2026-12-09 — Pre-Registered Prior to Stage 6 Round 5 Runs)
+
+> **Governance Rule**: Committed to git **before** Stage 6 Round 5 tests and healthy-burden replays execute. Quantitative defaults remain **unvalidated defaults, no field data**.
+
+1. **External Channels Reserved for Confirmed `CRITICAL` & Daily Digest (`WARNING` In-App Only)**:
+   - Unconfirmed single-frame structural `WARNING` alerts (`consecutive_alerts < persistence_k`) generate **`IN_APP`** alerts inbox entries ONLY (`0` immediate `EMAIL`, `SLACK`, or `WEBHOOK` notifications). Default per-structure `STRUCTURAL` `NotificationRule.min_severity` is set to **`CRITICAL`** (with operators able to explicitly opt into `WARNING` per structure if desired).
+   - External notifications (`EMAIL`, `SLACK`, `WEBHOOK`) fire strictly for confirmed **`CRITICAL`** incidents (structural confirmed $K \ge 2$ or critical maintenance fault) and scheduled **`ADVISORY`** Daily Digests.
+   - Weekly notification burden across healthy hold-out months (`2019-01..2019-05`) is evaluated and reported under this Amendment 7 policy.
