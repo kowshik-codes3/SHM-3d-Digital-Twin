@@ -56,7 +56,7 @@
   - `carry_spectral_state_across_recordings: true`
   - `detector_state_max_gap_hours: 24.0`
   - `persistence_k: 2`, `operating_threshold_tau: 28.91` (plus explicit comparison row showing `ACTIVE` artifact if different), `slow_drift_ewma_span: 20`.
-  - Rolling-share advisory rule: over sliding window $W=20$ consecutive `valid` (`NORMAL`/`WARNING`/`CRITICAL`) recordings, flag advisory when $\text{fraction}(\text{score} > \tau_{\text{warn}}) \ge 0.65$ (or equivalently instantaneous $p_{\text{warn}}$ exceedance count $\ge 13 / 20$), marked `DEVELOPMENT-EXPOSED`.
+  - Rolling-share advisory rule (**Amendment prior to Round 4 run, aligned to Stage 7 R4 exact formula**): over sliding window $W=20$ consecutive `valid` (`NORMAL`/`WARNING`/`CRITICAL`) recordings, flag advisory when $\text{fraction}(\text{drift\_advisory} == \text{True}) \ge 0.65$ (i.e., `sum >= ceil(20 * 0.65) = 13`), marked `DEVELOPMENT-EXPOSED`. On static feature benchmarks (Z24) lacking time-ordered streaming `StructureRuntime`, `EWMA` & rolling share are evaluated across the ordered sample sequence using `ewma_tau` calibrated on `healthy-val`.
 
 ### 2.2 Dual Reporting & Block Bootstrap CIs
 - Every table cell reports: `flagged / denominator` (`rate%`), 95% confidence interval via **calendar recording-day block bootstrap (`B = 1000` resamples with replacement over unique `YYYY-MM-DD` dates in that stratum, seed `20260401`)**, and number of days `n_days`.
