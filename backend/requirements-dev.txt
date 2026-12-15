@@ -1,0 +1,8 @@
+# Development, testing & security audit dependencies for StructureIQ
+-r requirements.txt
+pytest==8.3.4
+pytest-asyncio==1.3.0
+pytest-cov==7.1.0
+coverage==7.18.0
+bandit==1.8.3
+pip-audit==2.9.0
