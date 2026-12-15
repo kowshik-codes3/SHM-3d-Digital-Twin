@@ -209,3 +209,13 @@ Per-structure overrides are stored in configuration/rules with these system defa
    - Unconfirmed single-frame structural `WARNING` alerts (`consecutive_alerts < persistence_k`) generate **`IN_APP`** alerts inbox entries ONLY (`0` immediate `EMAIL`, `SLACK`, or `WEBHOOK` notifications). Default per-structure `STRUCTURAL` `NotificationRule.min_severity` is set to **`CRITICAL`** (with operators able to explicitly opt into `WARNING` per structure if desired).
    - External notifications (`EMAIL`, `SLACK`, `WEBHOOK`) fire strictly for confirmed **`CRITICAL`** incidents (structural confirmed $K \ge 2$ or critical maintenance fault) and scheduled **`ADVISORY`** Daily Digests.
    - Weekly notification burden across healthy hold-out months (`2019-01..2019-05`) is evaluated and reported under this Amendment 7 policy.
+
+---
+
+## Amendment 8 (2026-12-15 — Pre-Registered Prior to Stage 6 Round 7 Runs)
+
+> **Governance Rule**: Committed to git **before** modifying J7b sweeper bounds or running Round 7 verification. All numeric timers and multipliers remain **unvalidated defaults, no field data**.
+
+1. **J7b Sweeper Delay Bound Replaced by Sweeper-Interval Multiple (`4.0 * configured_sweeper_interval_sec`)**:
+   - **Previous rule (Amendment 4 / J7b)**: Fixed `delay_p95_sec <= configured_interval_sec + 1.5` (`2.5 s` at `1.0 s` interval), which failed (`2.858 s > 2.5 s`) under host CPU/DB commit contention without missing any recovery (`25/25` recovered, `0` duplicates).
+   - **Amended rule (Amendment 8)**: Replace the fixed `+ 1.5 s` offset with the interval-proportional bound **`delay_p95_sec <= 4.0 * configured_sweeper_interval_sec`** (`4.0 s` for `configured_sweeper_interval_sec = 1.0 s`; still well below the `10 s` production default), preserving the hard correctness invariants (`recovered == N`, `idempotent_rerun == 0`). Execute `test_j7b_sweeper_recovers_missing_alerts_idempotently` in isolation and report exact delay percentiles (`min`, `p50`, `mean`, `p95`, `max`).
