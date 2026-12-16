@@ -252,7 +252,11 @@ def test_artifact_manager_auto_synthesis():
 # 6. Dynamic Structure Lifecycle REST API Tests
 # ---------------------------------------------------------------------------
 def test_dynamic_structure_rest_api():
+    from tests.conftest import login_suite_admin_sync
     with TestClient(app) as client:
+        login_suite_admin_sync(client)
+        # Ensure idempotent clean slate if prior run left test_viaduct_01
+        client.delete("/api/v1/structures/test_viaduct_01")
         # 1. Dynamic structure registration
         req_payload = {
             "structure_id": "test_viaduct_01",

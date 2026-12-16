@@ -125,6 +125,7 @@ async def create_user_exclusion(
         action="CREATE_USER_EXCLUSION",
         target_type="USER_EXCLUSION",
         target_id=str(exclusion.id),
+        auth_origin="authenticated",
         details={
             "structure_id": structure_id,
             "exclusion_type": payload.exclusion_type,

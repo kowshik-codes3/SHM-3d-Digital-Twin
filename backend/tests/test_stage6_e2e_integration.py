@@ -225,9 +225,8 @@ async def test_stage6_e2e_rerunnable_lifecycle_flow():
         assert roll_res["status"] == "ROLLED_BACK"
         assert roll_res["active_version"] == "v_e2e_1"
 
-        # Cleanup test structure
+        # Cleanup test structure (audit_log is append-only under Stage 8 Part 0b DB triggers -> never DELETE from audit_log)
         await session.execute(text(f"DELETE FROM detector_versions WHERE structure_id = '{test_struct_id}'"))
-        await session.execute(text(f"DELETE FROM audit_log WHERE target_id = '{test_struct_id}' OR target_id LIKE '%{test_struct_id}%'"))
         await session.execute(text(f"DELETE FROM structures WHERE structure_id = '{test_struct_id}'"))
         await session.commit()
 

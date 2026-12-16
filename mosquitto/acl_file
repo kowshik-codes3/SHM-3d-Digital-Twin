@@ -1,0 +1,17 @@
+# StructureIQ Mosquitto Topic ACLs (Stage 8 Part D)
+# Sensors/gateways are strictly restricted to shm/<structure_id>/raw ONLY.
+
+user gw_kw51
+topic write shm/kw51/raw
+
+user gw_kw51_lifecycle
+topic write shm/kw51_lifecycle/raw
+
+user gw_bridge_demo_01
+topic write shm/bridge_demo_01/raw
+
+user gw_building_demo
+topic write shm/building_demo/raw
+
+user shm_backend
+topic read shm/+/raw

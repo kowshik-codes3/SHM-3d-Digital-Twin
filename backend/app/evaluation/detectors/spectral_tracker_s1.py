@@ -14,6 +14,10 @@ import scipy.signal as signal
 from sklearn.linear_model import HuberRegressor, LinearRegression
 
 from app.evaluation.detectors.suite import BaseDetector
+from app.schemas.structure_config import (
+    derive_axes_from_channel_names,
+    validate_channel_axis_alignment,
+)
 
 
 class SpectralTracker_S1(BaseDetector):
@@ -33,6 +37,8 @@ class SpectralTracker_S1(BaseDetector):
         temp_model_type: str = "piecewise_freezing", # 'linear' or 'piecewise_freezing'
         target_far: float = 0.01,
         persistence_k: int = 2,
+        channel_names: Optional[List[str]] = None,
+        channel_axes: Optional[List[str]] = None,
     ) -> None:
         super().__init__("S1_Spectral_Tracker")
         self.fs = fs
@@ -41,6 +47,20 @@ class SpectralTracker_S1(BaseDetector):
         self.temp_model_type = temp_model_type
         self.target_far = target_far
         self.persistence_k = persistence_k
+        if channel_names is not None and channel_axes is not None:
+            validate_channel_axis_alignment(channel_names, channel_axes)
+            self.channel_names = list(channel_names)
+            self.channel_axes = [str(ax).lower() for ax in channel_axes]
+        elif channel_names is not None:
+            self.channel_names = list(channel_names)
+            self.channel_axes = [str(ax).lower() for ax in derive_axes_from_channel_names(channel_names, strict=True)]
+        elif channel_axes is not None:
+            self.channel_names = ["aBD11Az", "aBD17Ay", "aBD17Az", "aBD23Az", "tVL"][: len(channel_axes)]
+            validate_channel_axis_alignment(self.channel_names, channel_axes)
+            self.channel_axes = [str(ax).lower() for ax in channel_axes]
+        else:
+            self.channel_names = ["aBD11Az", "aBD17Ay", "aBD17Az", "aBD23Az", "tVL"]
+            self.channel_axes = ["az", "ay", "az", "az", "temp"]
 
         # Frequency search bands (Hz)
         self.bands = [
@@ -71,8 +91,11 @@ class SpectralTracker_S1(BaseDetector):
         if recording.shape[0] < self.nperseg:
             return None, None, "INSUFFICIENT_DATA"
 
-        vib = recording[:, :4]
-        temp = float(np.nanmean(recording[:, 4]))
+        vib_indices = [i for i, ax in enumerate(self.channel_axes) if ax != "temp"]
+        temp_indices = [i for i, ax in enumerate(self.channel_axes) if ax == "temp"]
+        temp_idx = temp_indices[0] if temp_indices else (recording.shape[1] - 1)
+        vib = recording[:, vib_indices]
+        temp = float(np.nanmean(recording[:, temp_idx]))
 
         # 1. Sensor Fault Checks
         if np.isnan(vib).any() or np.isnan(temp):
@@ -86,10 +109,16 @@ class SpectralTracker_S1(BaseDetector):
         if (peak_per_ch > 12.0 * np.maximum(std_per_ch, 1e-6)).any():
             return None, None, "SENSOR_FAULT_SPIKE"
 
-        # 2. Welch PSD computation
-        # Channels: 0: Ay1, 1: Az1, 2: Ay2, 3: Az2
-        ay_sig = 0.5 * (vib[:, 0] + vib[:, 2])
-        az_sig = 0.5 * (vib[:, 1] + vib[:, 3])
+        # 2. Welch PSD computation derived dynamically from channel_axes / HDF5 metadata
+        temp_indices = [i for i, ax in enumerate(self.channel_axes) if ax == "temp"]
+        temp_idx = temp_indices[0] if temp_indices else (recording.shape[1] - 1)
+        temp = float(np.nanmean(recording[:, temp_idx]))
+        ay_indices = [i for i, ax in enumerate(self.channel_axes) if ax == "ay"]
+        az_indices = [i for i, ax in enumerate(self.channel_axes) if ax == "az"]
+        if not ay_indices or not az_indices:
+            raise ValueError(f"SpectralTracker_S1 requires both 'ay' and 'az' channels; got channel_axes={self.channel_axes}")
+        ay_sig = np.mean(recording[:, ay_indices], axis=1)
+        az_sig = np.mean(recording[:, az_indices], axis=1)
 
         freqs_ay, psd_ay = signal.welch(ay_sig, fs=self.fs, nperseg=self.nperseg, window="hann")
         freqs_az, psd_az = signal.welch(az_sig, fs=self.fs, nperseg=self.nperseg, window="hann")

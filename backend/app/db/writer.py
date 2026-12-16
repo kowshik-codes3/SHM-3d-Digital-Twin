@@ -354,7 +354,7 @@ class DatabaseWriter:
                 # Record DB_DEGRADED event into fallback spool
                 self._spill_to_disk({
                     "events": [{
-                        "org_id": "default_org",
+                        "org_id": self._infer_org_id(batch),
                         "structure_id": self._infer_structure_id(batch),
                         "type": "DB_DEGRADED",
                         "severity": "CRITICAL",
@@ -515,6 +515,12 @@ class DatabaseWriter:
             if rows and "structure_id" in rows[0]:
                 return str(rows[0]["structure_id"])
         return "system"
+
+    def _infer_org_id(self, grouped: Dict[str, List[Dict[str, Any]]]) -> str:
+        for rows in grouped.values():
+            if rows and "org_id" in rows[0]:
+                return str(rows[0]["org_id"])
+        return "default_org"
 
     def _update_lag(self, grouped: Dict[str, List[Dict[str, Any]]]) -> None:
         now = datetime.datetime.now(datetime.timezone.utc)

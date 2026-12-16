@@ -58,6 +58,7 @@ STRUCTURAL_SUPPRESSED_STATES = frozenset({
     "RECALIBRATING",
     "PAUSED",
     "RETIRED",
+    "NO_VALID_CALIBRATION",
 })
 
 ACTIVE_ALERT_STATUSES = ("OPEN", "ACKNOWLEDGED", "REOPENED", "SUPPRESSED")
@@ -288,7 +289,8 @@ class AlertService:
 
         # Lifecycle state gating: non-LIVE suppresses STRUCTURAL alerts only; MAINTENANCE remains enabled
         if alert_class == AlertClass.STRUCTURAL.value:
-            effective_lc = str(ev.lifecycle_state).upper()
+            ev_lc = str(ev.lifecycle_state).upper()
+            effective_lc = ev_lc
             if ev.structure_id and ev.structure_id != "__ORG__":
                 db_lc = (
                     await session.execute(
@@ -297,8 +299,13 @@ class AlertService:
                 ).scalar_one_or_none()
                 if db_lc:
                     effective_lc = str(db_lc).upper()
-            if effective_lc in STRUCTURAL_SUPPRESSED_STATES:
-                logger.debug("Suppressing STRUCTURAL alert for '%s' in lifecycle_state='%s'", ev.structure_id, effective_lc)
+            if ev_lc in STRUCTURAL_SUPPRESSED_STATES or effective_lc in STRUCTURAL_SUPPRESSED_STATES:
+                logger.debug(
+                    "Suppressing STRUCTURAL alert for '%s' (ev_lc='%s', db_lc='%s')",
+                    ev.structure_id,
+                    ev_lc,
+                    effective_lc,
+                )
                 return None
 
         # Cross-structure system fault grouping (SOURCE_DOWN / DB_DEGRADED across >= 2 structures in org)
@@ -787,8 +794,18 @@ class AlertService:
             "summary": (ev.summary if ev else None) or (alert.nodes_json or {}).get("summary", "Operational event detected."),
         }
 
-        jobs_created: List[NotificationJob] = []
+        allow_real_external = can_emit_external_notifications(alert.source_mode)
+        is_demo_alert = str(alert.source_mode).lower().strip() == "demo"
+        if is_demo_alert:
+            alert_ctx["is_demo"] = True
+            alert_ctx["demo_label"] = "DEMO"
+            alert_ctx["summary"] = f"[DEMO] {alert_ctx['summary']}" if not str(alert_ctx["summary"]).startswith("[DEMO]") else alert_ctx["summary"]
+
         base_rendered = render_alert_notification(alert_ctx, public_base_url=public_base)
+        if is_demo_alert and not str(base_rendered.get("subject", "")).startswith("[DEMO]"):
+            base_rendered["subject"] = f"[DEMO] {base_rendered.get('subject', '')}"
+
+        jobs_created: List[NotificationJob] = []
 
         # Always guarantee IN_APP alert inbox job regardless of external failures/advisory mode
         in_app_key = f"{alert.id}:0:0:in_app:{reason_tag}"
@@ -832,6 +849,9 @@ class AlertService:
 
         # ADVISORY alerts go ONLY to the Daily Digest (never immediate external alerts)
         if alert.alert_class == AlertClass.ADVISORY.value:
+            return jobs_created
+        # Part 0a (Q1): Demo alerts are strictly IN_APP only (never external or Mailpit/Mock)
+        if is_demo_alert:
             return jobs_created
 
         # Check cooldown unless bypassed (first STRUCTURAL CRITICAL or escalation)
@@ -1012,6 +1032,7 @@ class AlertService:
         note: Optional[str] = None,
         false_alarm_reason: Optional[str] = None,
         now: Optional[datetime.datetime] = None,
+        auth_origin: str = "authenticated",
     ) -> Alert:
         """Apply human lifecycle transition (acknowledge / resolve / false-alarm / reopen) atomically."""
         ts = _ensure_utc(now or self.clock())
@@ -1053,6 +1074,7 @@ class AlertService:
                 reason=false_alarm_reason or reason or nxt,
                 note=note,
                 details={"false_alarm_reason": false_alarm_reason} if false_alarm_reason else {},
+                auth_origin=auth_origin,
                 created_at=ts,
             )
         )

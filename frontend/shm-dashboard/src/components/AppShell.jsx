@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { canUser } from '../api/client';
 
 export default function AppShell({
   currentView,
@@ -12,6 +13,13 @@ export default function AppShell({
   activeStructureId,
   onSelectStructure,
   systemStatus = 'NORMAL',
+  lifecycleState = 'LIVE',
+  lowConfidenceReason = null,
+  demoLabel = null,
+  user = null,
+  onSwitchOrg,
+  onLogout,
+  authzBanner = null,
   isConnected = false,
   alertCount = 0,
   notificationHealth = { failed_or_dead_1h: 0, circuit_open_count: 0 },
@@ -20,14 +28,17 @@ export default function AppShell({
 }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const activeStructure = structures.find(s => s.structure_id === activeStructureId) || structures[0];
+  const isAdmin = canUser(user, 'admin');
+  const canLifecycle = canUser(user, 'lifecycle_view');
 
   const statusStyle = {
-    NORMAL:         { badge: 'badge-normal',   text: 'text-tertiary',  dot: 'bg-tertiary',  label: 'NORMAL' },
-    TRANSIENT_LOAD: { badge: 'badge-warning',  text: 'text-indigo-400',dot: 'bg-indigo-400',label: 'TRANSIENT LOAD' },
-    WARNING:        { badge: 'badge-warning',  text: 'text-warning',   dot: 'bg-warning',   label: 'WARNING' },
-    CRITICAL:       { badge: 'badge-critical', text: 'text-error',     dot: 'bg-error',     label: 'CRITICAL' },
-    LOW_CONFIDENCE: { badge: 'badge-warning',  text: 'text-cyan-400',  dot: 'bg-cyan-400',  label: 'LOW CONFIDENCE' },
-    SENSOR_FAULT:   { badge: 'badge-warning',  text: 'text-purple-400',dot: 'bg-purple-400',label: 'SENSOR FAULT' },
+    NORMAL:               { badge: 'badge-normal',   text: 'text-tertiary',   dot: 'bg-tertiary',   label: 'NORMAL' },
+    TRANSIENT_LOAD:       { badge: 'badge-warning',  text: 'text-indigo-400', dot: 'bg-indigo-400', label: 'TRANSIENT LOAD' },
+    WARNING:              { badge: 'badge-warning',  text: 'text-warning',    dot: 'bg-warning',    label: 'WARNING' },
+    CRITICAL:             { badge: 'badge-critical', text: 'text-error',      dot: 'bg-error',      label: 'CRITICAL' },
+    LOW_CONFIDENCE:       { badge: 'badge-warning',  text: 'text-cyan-400',   dot: 'bg-cyan-400',   label: 'LOW CONFIDENCE' },
+    NO_VALID_CALIBRATION: { badge: 'badge-warning',  text: 'text-amber-300',  dot: 'bg-amber-400',  label: 'NO VALID CALIBRATION' },
+    SENSOR_FAULT:         { badge: 'badge-warning',  text: 'text-purple-400', dot: 'bg-purple-400', label: 'SENSOR FAULT' },
   }[systemStatus] ?? { badge: 'badge-normal', text: 'text-tertiary', dot: 'bg-tertiary', label: 'NORMAL' };
 
   return (
@@ -107,17 +118,19 @@ export default function AppShell({
               <span>History</span>
             </button>
 
-            <button
-              onClick={() => onNavigate('lifecycle')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded font-body-sm text-xs font-medium cursor-pointer transition-all ${
-                currentView === 'lifecycle'
-                  ? 'bg-surface-container-high text-primary border border-primary/20 shadow-sm'
-                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">auto_mode</span>
-              <span>Lifecycle & Calib</span>
-            </button>
+            {canLifecycle && (
+              <button
+                onClick={() => onNavigate('lifecycle')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded font-body-sm text-xs font-medium cursor-pointer transition-all ${
+                  currentView === 'lifecycle'
+                    ? 'bg-surface-container-high text-primary border border-primary/20 shadow-sm'
+                    : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">auto_mode</span>
+                <span>Lifecycle & Calib</span>
+              </button>
+            )}
 
             <button
               onClick={() => onNavigate('settings')}
@@ -129,6 +142,18 @@ export default function AppShell({
             >
               <span className="material-symbols-outlined text-[16px]">settings</span>
               <span>Settings</span>
+            </button>
+
+            <button
+              onClick={() => onNavigate('security')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded font-body-sm text-xs font-medium cursor-pointer transition-all ${
+                currentView === 'security'
+                  ? 'bg-surface-container-high text-primary border border-primary/20 shadow-sm'
+                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">shield_person</span>
+              <span>{isAdmin ? 'Security & IAM' : 'Account & MFA'}</span>
             </button>
           </nav>
         </div>
@@ -179,14 +204,23 @@ export default function AppShell({
             )}
           </div>
 
-          {/* Add Asset Button */}
-          <button
-            onClick={onOpenAddModal}
-            className="btn-primary"
-          >
-            <span className="material-symbols-outlined text-[16px]">add_circle</span>
-            <span>+ Add Asset</span>
-          </button>
+          {/* Add Asset Button (org_admin only) */}
+          {isAdmin && (
+            <button
+              onClick={onOpenAddModal}
+              className="btn-primary"
+            >
+              <span className="material-symbols-outlined text-[16px]">add_circle</span>
+              <span>+ Add Asset</span>
+            </button>
+          )}
+
+          {/* Explicit DEMO Structure / Mode Badge (Part 0a Q1) */}
+          {demoLabel === 'DEMO' && (
+            <span className="px-2 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-label-caps text-[10px] font-bold">
+              DEMO
+            </span>
+          )}
 
           {/* Notification Delivery Failure / Circuit Breaker Indicator */}
           {((notificationHealth?.failed_or_dead_1h || 0) > 0 || (notificationHealth?.circuit_open_count || 0) > 0) && (
@@ -202,8 +236,23 @@ export default function AppShell({
             </button>
           )}
 
+          {/* No Valid Calibration Indicator */}
+          {lifecycleState === 'NO_VALID_CALIBRATION' && (
+            <button
+              onClick={() => onNavigate('lifecycle')}
+              title={lowConfidenceReason || 'NO_VALID_CALIBRATION: structural alarms OFF, data-quality and source alerts ON'}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 font-label-caps text-[10px] font-semibold cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[13px]">warning</span>
+              <span>NO_VALID_CALIBRATION</span>
+            </button>
+          )}
+
           {/* System Status Pill */}
-          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full font-label-caps text-[11px] font-semibold border ${statusStyle.badge}`}>
+          <div
+            title={lowConfidenceReason || statusStyle.label}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full font-label-caps text-[11px] font-semibold border ${statusStyle.badge}`}
+          >
             <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot} ${systemStatus !== 'NORMAL' ? 'animate-ping' : ''}`} />
             <span>{statusStyle.label}</span>
           </div>
@@ -215,8 +264,43 @@ export default function AppShell({
               {isConnected ? 'LIVE' : 'OFFLINE'}
             </span>
           </div>
+
+          {/* Org Switcher & User Role Pill + Logout */}
+          {user && (
+            <div className="flex items-center gap-1.5 pl-2 border-l border-outline-variant/30">
+              {Array.isArray(user.orgs) && user.orgs.length > 1 ? (
+                <select
+                  aria-label="Switch organization"
+                  value={user.org_id}
+                  onChange={(e) => onSwitchOrg?.(e.target.value)}
+                  className="px-2 py-1 rounded bg-surface-container border border-outline-variant/40 text-[11px] font-mono text-on-surface"
+                >
+                  {user.orgs.map(o => (
+                    <option key={o.org_id} value={o.org_id}>{o.org_id} ({o.role})</option>
+                  ))}
+                </select>
+              ) : (
+                <span className="px-2 py-1 rounded bg-surface-container text-[10px] font-mono text-primary">
+                  {user.org_id}:{user.role}
+                </span>
+              )}
+              <button
+                onClick={onLogout}
+                title={`Sign out ${user.email}`}
+                className="px-2 py-1 rounded bg-surface-container hover:bg-error/15 hover:text-error text-[11px] text-on-surface-variant cursor-pointer"
+              >
+                Logout
+              </button>
+            </div>
+          )}
         </div>
       </header>
+
+      {authzBanner && (
+        <div className="px-4 py-2 bg-error/15 border-b border-error/40 text-error text-xs font-medium text-center">
+          {authzBanner}
+        </div>
+      )}
 
       {/* Main View Container */}
       <main className="flex-1 overflow-hidden relative">

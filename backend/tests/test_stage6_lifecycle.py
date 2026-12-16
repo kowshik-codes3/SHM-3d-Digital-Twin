@@ -303,6 +303,8 @@ async def test_model_promotion_and_atomic_rollback(test_session_maker, test_engi
             git_hash="HEAD",
             metrics_summary={"calibration_bundle": {"coverage": {"span_c": 18.0}}},
             status="RETIRED",
+            promoted_by="operator_jane",
+            promoted_at=now - datetime.timedelta(days=1),
             created_at=now - datetime.timedelta(days=1),
             activated_at=now - datetime.timedelta(days=1),
         )
@@ -449,11 +451,13 @@ def test_shadow_mode_isolation():
 # ── 8. REST API Endpoints Integration Test ───────────────────────────────────
 
 def test_stage6_rest_api_suite(clean_test_db):
-    """Verify all Stage 6 lifecycle and calibration REST API endpoints."""
+    """Verify all Stage 6 lifecycle and calibration REST API endpoints (authenticated post-Stage 8)."""
     from fastapi.testclient import TestClient
     from app.main import app
+    from tests.conftest import login_suite_admin_sync
 
     client = TestClient(app)
+    login_suite_admin_sync(client)
 
     # 1. Structure lifecycle
     r_life = client.get("/structures/kw51_test_bridge/lifecycle")

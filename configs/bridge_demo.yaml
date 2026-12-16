@@ -1,6 +1,7 @@
 structure_id: bridge_demo
 name: Suspension Bridge Prototype
 structure_type: bridge
+is_demo: true
 fs: 50.0
 temperature_sensor_id: sensor_4
 

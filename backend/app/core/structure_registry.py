@@ -36,6 +36,7 @@ class StructureRuntime:
         alert_bridge: Optional[Any] = None,
     ) -> None:
         self.config = config
+        self.org_id: str = str(getattr(config, "org_id", "default_org") or "default_org")
         self.artifacts = artifacts
         self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.broadcast_fn = broadcast_fn
@@ -112,6 +113,11 @@ class StructureRuntime:
         # Broadcast to live WebSocket subscribers
         if self.broadcast_fn is not None:
             payload = TelemetryFormatter.format(event, structure_id=self.config.structure_id)
+            payload["org_id"] = self.org_id
+            payload["is_demo"] = bool(getattr(self.config, "is_demo", self.config.structure_id == "bridge_demo_01"))
+            if payload["is_demo"] and getattr(self, "source_mode", "") == "demo":
+                payload["label"] = "DEMO"
+                payload["demo_mode"] = True
             asyncio.create_task(self.broadcast_fn(payload))
 
         # Persist alerts to DB:
@@ -281,10 +287,13 @@ class StructureRegistry:
         result = []
         for sid, cfg in self._configs.items():
             rt = self._runtimes.get(sid)
+            is_demo_flag = bool(getattr(cfg, "is_demo", sid == "bridge_demo_01"))
             result.append({
+                "org_id": rt.org_id if rt else "default_org",
                 "structure_id": cfg.structure_id,
                 "name": cfg.name,
                 "structure_type": cfg.structure_type.value,
+                "is_demo": is_demo_flag,
                 "num_channels": cfg.num_channels,
                 "channels": cfg.channel_names,
                 "sensors": [

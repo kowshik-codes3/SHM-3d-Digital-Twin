@@ -18,7 +18,7 @@ import {
   Upload, X, CheckCircle, AlertTriangle, FileCode, Layers,
   Terminal, ShieldCheck, RefreshCw, HardDrive, Cpu, ExternalLink, ArrowRight
 } from 'lucide-react';
-import { API_BASE_URL } from '../config';
+import { apiFetch } from '../api/client';
 
 const SUPPORTED_EXTENSIONS = ['.ifc', '.step', '.stp', '.glb', '.gltf', '.obj', '.fbx'];
 const REJECTED_2D = ['.dwg', '.dxf'];
@@ -54,7 +54,7 @@ export default function ModelUploadModal({ isOpen, onClose, structureId, onModel
 
     const poll = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/v1/structures/${structureId}/model/status/${jobId}`);
+        const res = await apiFetch(`/api/v1/structures/${structureId}/model/status/${jobId}`);
         if (!res.ok) return;
         const data = await res.json();
         setJobData(data);
@@ -157,7 +157,7 @@ export default function ModelUploadModal({ isOpen, onClose, structureId, onModel
     formData.append('file', selectedFile);
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/structures/${structureId}/model`, {
+      const res = await apiFetch(`/api/v1/structures/${structureId}/model`, {
         method: 'POST',
         body: formData,
       });

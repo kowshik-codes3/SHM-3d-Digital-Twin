@@ -258,7 +258,15 @@ def calibrate_spectral_tracker_s1(
         ).encode("utf-8")
     ).hexdigest()
 
-    return {
+    ch_axes = structure_config.get("channel_axes") or structure_config.get("axis_map")
+    if not ch_axes and isinstance(structure_config.get("sensors"), list):
+        ch_axes = [
+            str(s.get("axis", "")).strip().lower()
+            for s in structure_config["sensors"]
+            if isinstance(s, dict) and s.get("axis") and str(s.get("type", "")).lower() != "temp" and str(s.get("axis", "")).lower() != "temp"
+        ] or None
+
+    out = {
         "detector_id": "spectral_tracking",
         "refined_modes": refined_modes,
         "temperature_models": temp_models_payload,
@@ -272,3 +280,6 @@ def calibrate_spectral_tracker_s1(
         "step_timings": step_timings,
         "total_calibration_time_sec": float(total_duration),
     }
+    if ch_axes:
+        out["channel_axes"] = list(ch_axes)
+    return out

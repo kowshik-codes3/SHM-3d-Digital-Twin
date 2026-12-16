@@ -10,10 +10,50 @@ from enum import Enum
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+import re
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from pydantic import BaseModel, Field, field_validator
 import yaml
+
+
+def derive_axis_from_channel_name(channel_name: str, strict: bool = True) -> Optional[str]:
+    """Derive physical axis ('az', 'ay', 'ax', 'temp') from canonical sensor ID / HDF5 channel name."""
+    name = str(channel_name).strip()
+    lower = name.lower()
+    if lower in ("temp", "temperature", "tvl", "t_amb", "ambient_temp") or re.match(r"^t[A-Z_0-9-]*$", name):
+        return "temp"
+    if "temp" in lower and not lower.endswith(("ax", "ay", "az")):
+        return "temp"
+    if re.search(r"(?:^|[_0-9a-zA-Z])ay$", lower):
+        return "ay"
+    if re.search(r"(?:^|[_0-9a-zA-Z])az$", lower):
+        return "az"
+    if re.search(r"(?:^|[_0-9a-zA-Z])ax$", lower):
+        return "ax"
+    if strict:
+        raise ValueError(f"Cannot infer physical axis from channel name {channel_name!r}")
+    return None
+
+
+def derive_axes_from_channel_names(channels: Sequence[str], strict: bool = True) -> List[Optional[str]]:
+    """Derive axis labels for every channel name in sequence."""
+    return [derive_axis_from_channel_name(ch, strict=strict) for ch in channels]
+
+
+def validate_channel_axis_alignment(channels: Sequence[str], axes: Sequence[Optional[str]]) -> None:
+    """Fail loudly if explicit channel names encode an axis that conflicts with configured axes."""
+    if len(channels) != len(axes):
+        raise ValueError(
+            f"Channel count mismatch: got {len(channels)} channels ({list(channels)}) vs {len(axes)} axes ({list(axes)})"
+        )
+    for idx, (ch, ax) in enumerate(zip(channels, axes)):
+        inferred = derive_axis_from_channel_name(str(ch), strict=False)
+        if inferred is not None and ax is not None and str(ax).lower().strip() != inferred:
+            raise ValueError(
+                f"Channel/axis mismatch at index {idx}: channel '{ch}' implies axis '{inferred}', "
+                f"but configured axis is '{ax}'"
+            )
 
 
 class SensorType(str, Enum):
@@ -149,6 +189,7 @@ class StructureConfig(BaseModel):
     structure_id: str
     name: str
     structure_type: str = "bridge"  # bridge, building, dam, tower, etc.
+    is_demo: bool = False
     fs: float = 50.0
     native_fs: Optional[float] = None
     detector_fs: Optional[float] = None
@@ -190,6 +231,34 @@ class StructureConfig(BaseModel):
         if all(s.channel_index is not None for s in self.sensors):
             return sorted(self.sensors, key=lambda s: s.channel_index or 0)
         return self.sensors
+
+    def validate_sensor_axis_names(self) -> None:
+        """Validate that sensor IDs with explicit axis suffixes match their declared axes."""
+        sorted_sensors = self._sorted_sensors()
+        ids = [s.id for s in sorted_sensors]
+        axes = [
+            (s.axis or ("temp" if str(s.type).lower() == "temp" else None))
+            for s in sorted_sensors
+        ]
+        validate_channel_axis_alignment(ids, axes)
+
+    def validate_hdf5_channels(self, h5_channels: Sequence[str]) -> List[str]:
+        """Validate HDF5 archive channel metadata against this structure config and return derived axes."""
+        h5_list = [str(c) for c in h5_channels]
+        sorted_sensors = self._sorted_sensors()
+        cfg_ids = [s.id for s in sorted_sensors]
+        if cfg_ids and h5_list != cfg_ids:
+            raise ValueError(
+                f"HDF5 channel metadata mismatch for '{self.structure_id}': "
+                f"HDF5 channels={h5_list} vs config sensor_ids={cfg_ids}"
+            )
+        derived = [str(ax) for ax in derive_axes_from_channel_names(h5_list, strict=True)]
+        cfg_axes = [
+            (s.axis or ("temp" if str(s.type).lower() == "temp" else None))
+            for s in sorted_sensors
+        ]
+        validate_channel_axis_alignment(h5_list, cfg_axes)
+        return derived
 
     def get_temperature_sensor(self) -> Optional[SensorConfig]:
         if self.temperature_sensor_id:

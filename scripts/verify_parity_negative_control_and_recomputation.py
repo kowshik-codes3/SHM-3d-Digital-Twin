@@ -33,8 +33,15 @@ def main():
     t_load_data = time.perf_counter() - t0_load
     print(f"Raw data load time ({len(train_data_raw) + len(val_data_raw) + len(holdout_data_raw)} recordings): {t_load_data:.3f} s")
     
-    # Fit Reference S1 detector (Protocol B Frozen Detector)
-    ref_s1 = SpectralTracker_S1(fs=50.0, nperseg=2048, window_sec=300.0, temp_model_type="piecewise_freezing")
+    # Fit Reference S1 detector (Protocol B Frozen Detector with HDF5-derived axes)
+    ref_s1 = SpectralTracker_S1(
+        fs=50.0,
+        nperseg=2048,
+        window_sec=300.0,
+        temp_model_type="piecewise_freezing",
+        channel_names=loader.channel_names,
+        channel_axes=loader.channel_axes,
+    )
     ref_s1.fit(train_data_raw, train_records)
     ref_tau = ref_s1.calibrate(val_data_raw, target_far=0.01)
     

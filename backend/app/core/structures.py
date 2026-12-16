@@ -42,6 +42,7 @@ class StructureConfig:
     name: str
     structure_type: StructureType
     sensors: List[SensorDefinition]
+    is_demo: bool = False
     window_size: int = 50
     fs: float = 50.0
     description: str = ""
@@ -99,6 +100,7 @@ DEFAULT_BRIDGE_CONFIG = StructureConfig(
     structure_id="bridge_demo_01",
     name="Suspension Bridge Prototype",
     structure_type=StructureType.BRIDGE,
+    is_demo=True,
     window_size=50,
     fs=50.0,
     description="5-channel multi-harmonic suspension girder bridge prototype",

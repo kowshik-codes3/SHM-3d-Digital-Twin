@@ -21,7 +21,7 @@ from app.db.models import (
     SpectralEstimate,
     StructureStateRecord,
 )
-from app.db.session import get_async_session_maker
+from app.db.session import bind_tenant_context, get_app_session_maker, get_async_session_maker
 
 logger = logging.getLogger("SHM.ReadRepo")
 
@@ -38,7 +38,7 @@ class ReadRepository:
     """Encapsulates all paginated, time-bounded read queries across hypertables and caggs."""
 
     def __init__(self, session_maker: Optional[async_sessionmaker[AsyncSession]] = None) -> None:
-        self._session_maker = session_maker or get_async_session_maker()
+        self._session_maker = session_maker or get_app_session_maker()
 
     def _resolve_agg(self, agg: str, t_from: datetime.datetime, t_to: datetime.datetime, allowed: tuple[str, ...]) -> str:
         """Auto-upgrade to an aggregate if time span is large and agg is 'auto' or 'raw'."""
@@ -64,14 +64,17 @@ class ReadRepository:
         agg: str = "auto",
         limit: int = 2000,
         run_namespace: str = "live",
+        org_id: str = "default_org",
     ) -> Dict[str, Any]:
         eff_agg = self._resolve_agg(agg, t_from, t_to, ("raw", "5m", "1h", "1d"))
         limit = min(max(1, int(limit)), 5000)
 
         async with self._session_maker() as session:
+            await bind_tenant_context(session, org_id)
             if eff_agg == "raw":
                 stmt = (
                     select(SpectralEstimate)
+                    .where(SpectralEstimate.org_id == org_id)
                     .where(SpectralEstimate.structure_id == structure_id)
                     .where(SpectralEstimate.run_namespace == run_namespace)
                     .where(SpectralEstimate.time >= t_from)
@@ -103,13 +106,13 @@ class ReadRepository:
                 sql = text(f"""
                     SELECT bucket, detector_id, mode_name, freq_mean, freq_min, freq_max, freq_std,
                            freq_count, temp_mean, temp_min, temp_max
-                    FROM {view_name}
-                    WHERE structure_id = :sid AND bucket >= :t_from AND bucket <= :t_to
+                    FROM {view_name}_tenant_v
+                    WHERE org_id = :org_id AND structure_id = :sid AND bucket >= :t_from AND bucket <= :t_to
                     {mode_clause}
                     ORDER BY bucket ASC
                     LIMIT :lim;
                 """)
-                params: Dict[str, Any] = {"sid": structure_id, "t_from": t_from, "t_to": t_to, "lim": limit}
+                params: Dict[str, Any] = {"org_id": org_id, "sid": structure_id, "t_from": t_from, "t_to": t_to, "lim": limit}
                 if mode:
                     params["mode"] = mode
                 rows = (await session.execute(sql, params)).fetchall()
@@ -141,14 +144,17 @@ class ReadRepository:
         agg: str = "auto",
         limit: int = 2000,
         run_namespace: str = "live",
+        org_id: str = "default_org",
     ) -> Dict[str, Any]:
         eff_agg = self._resolve_agg(agg, t_from, t_to, ("raw", "5m", "1h", "1d"))
         limit = min(max(1, int(limit)), 5000)
 
         async with self._session_maker() as session:
+            await bind_tenant_context(session, org_id)
             if eff_agg == "raw":
                 stmt = (
                     select(DetectorOutputRecord)
+                    .where(DetectorOutputRecord.org_id == org_id)
                     .where(DetectorOutputRecord.structure_id == structure_id)
                     .where(DetectorOutputRecord.run_namespace == run_namespace)
                     .where(DetectorOutputRecord.time >= t_from)
@@ -178,13 +184,13 @@ class ReadRepository:
                 sql = text(f"""
                     SELECT bucket, detector_id, score_mean, score_min, score_max, score_std,
                            sample_count, warning_count, critical_count
-                    FROM {view_name}
-                    WHERE structure_id = :sid AND bucket >= :t_from AND bucket <= :t_to
+                    FROM {view_name}_tenant_v
+                    WHERE org_id = :org_id AND structure_id = :sid AND bucket >= :t_from AND bucket <= :t_to
                     {det_clause}
                     ORDER BY bucket ASC
                     LIMIT :lim;
                 """)
-                params: Dict[str, Any] = {"sid": structure_id, "t_from": t_from, "t_to": t_to, "lim": limit}
+                params: Dict[str, Any] = {"org_id": org_id, "sid": structure_id, "t_from": t_from, "t_to": t_to, "lim": limit}
                 if detector_id:
                     params["did"] = detector_id
                 rows = (await session.execute(sql, params)).fetchall()
@@ -212,8 +218,9 @@ class ReadRepository:
         t_to: datetime.datetime,
         agg: str = "auto",
         limit: int = 2000,
+        org_id: str = "default_org",
     ) -> Dict[str, Any]:
-        freq_data = await self.get_frequencies(structure_id, t_from, t_to, agg=agg, limit=limit)
+        freq_data = await self.get_frequencies(structure_id, t_from, t_to, agg=agg, limit=limit, org_id=org_id)
         # Deduplicate by timestamp (since multiple modes share the same ambient temperature)
         seen = set()
         items = []
@@ -237,11 +244,14 @@ class ReadRepository:
         t_to: datetime.datetime,
         limit: int = 2000,
         run_namespace: str = "live",
+        org_id: str = "default_org",
     ) -> Dict[str, Any]:
         limit = min(max(1, int(limit)), 5000)
         async with self._session_maker() as session:
+            await bind_tenant_context(session, org_id)
             stmt = (
                 select(StructureStateRecord)
+                .where(StructureStateRecord.org_id == org_id)
                 .where(StructureStateRecord.structure_id == structure_id)
                 .where(StructureStateRecord.run_namespace == run_namespace)
                 .where(StructureStateRecord.time >= t_from)
@@ -271,14 +281,17 @@ class ReadRepository:
         agg: str = "auto",
         limit: int = 2000,
         run_namespace: str = "live",
+        org_id: str = "default_org",
     ) -> Dict[str, Any]:
         eff_agg = self._resolve_agg(agg, t_from, t_to, ("raw", "1h", "1d"))
         limit = min(max(1, int(limit)), 5000)
 
         async with self._session_maker() as session:
+            await bind_tenant_context(session, org_id)
             if eff_agg == "raw":
                 stmt = (
                     select(QualityBlock)
+                    .where(QualityBlock.org_id == org_id)
                     .where(QualityBlock.structure_id == structure_id)
                     .where(QualityBlock.run_namespace == run_namespace)
                     .where(QualityBlock.time >= t_from)
@@ -305,13 +318,13 @@ class ReadRepository:
                 sens_clause = "AND sensor_id = :sens" if sensor_id else ""
                 sql = text(f"""
                     SELECT bucket, sensor_id, score_mean, score_min, fault_count, degraded_count, total_blocks
-                    FROM {view_name}
-                    WHERE structure_id = :sid AND bucket >= :t_from AND bucket <= :t_to
+                    FROM {view_name}_tenant_v
+                    WHERE org_id = :org_id AND structure_id = :sid AND bucket >= :t_from AND bucket <= :t_to
                     {sens_clause}
                     ORDER BY bucket ASC
                     LIMIT :lim;
                 """)
-                params: Dict[str, Any] = {"sid": structure_id, "t_from": t_from, "t_to": t_to, "lim": limit}
+                params: Dict[str, Any] = {"org_id": org_id, "sid": structure_id, "t_from": t_from, "t_to": t_to, "lim": limit}
                 if sensor_id:
                     params["sens"] = sensor_id
                 rows = (await session.execute(sql, params)).fetchall()
@@ -336,17 +349,25 @@ class ReadRepository:
         t_to: datetime.datetime,
         event_type: Optional[str] = None,
         limit: int = 500,
+        org_id: str = "default_org",
+        allowed_event_types: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         limit = min(max(1, int(limit)), 2000)
         async with self._session_maker() as session:
+            await bind_tenant_context(session, org_id)
             stmt = (
                 select(Event)
+                .where(Event.org_id == org_id)
                 .where(Event.structure_id == structure_id)
                 .where(Event.started_at >= t_from)
                 .where(Event.started_at <= t_to)
                 .order_by(desc(Event.started_at))
                 .limit(limit)
             )
+            if event_type:
+                stmt = stmt.where(Event.type == event_type)
+            if allowed_event_types is not None:
+                stmt = stmt.where(Event.type.in_(allowed_event_types))
             if event_type:
                 stmt = stmt.where(Event.type == event_type.upper())
             rows = (await session.execute(stmt)).scalars().all()
@@ -374,11 +395,14 @@ class ReadRepository:
         t_from: datetime.datetime,
         t_to: datetime.datetime,
         limit: int = 500,
+        org_id: str = "default_org",
     ) -> Dict[str, Any]:
         limit = min(max(1, int(limit)), 2000)
         async with self._session_maker() as session:
+            await bind_tenant_context(session, org_id)
             stmt = (
                 select(Recording)
+                .where(Recording.org_id == org_id)
                 .where(Recording.structure_id == structure_id)
                 .where(Recording.start_time >= t_from)
                 .where(Recording.start_time <= t_to)
@@ -410,12 +434,15 @@ class ReadRepository:
         decimate: int = 1,
         max_bytes: int = 10 * 1024 * 1024,
         run_namespace: str = "live",
+        org_id: str = "default_org",
     ) -> Dict[str, Any]:
         """Fetch raw waveform samples, supporting channel slicing, decimation, and byte limits."""
         decimate = max(1, int(decimate))
         async with self._session_maker() as session:
+            await bind_tenant_context(session, org_id)
             stmt = (
                 select(RawChunk)
+                .where(RawChunk.org_id == org_id)
                 .where(RawChunk.structure_id == structure_id)
                 .where(RawChunk.run_namespace == run_namespace)
                 .where(RawChunk.time >= t_from)
@@ -465,10 +492,12 @@ class ReadRepository:
             "chunks": chunks_out,
         }
 
-    async def get_active_detector_versions(self, structure_id: str) -> List[Dict[str, Any]]:
+    async def get_active_detector_versions(self, structure_id: str, org_id: str = "default_org") -> List[Dict[str, Any]]:
         async with self._session_maker() as session:
+            await bind_tenant_context(session, org_id)
             stmt = (
                 select(DetectorVersion)
+                .where(DetectorVersion.org_id == org_id)
                 .where(DetectorVersion.structure_id == structure_id)
                 .where(DetectorVersion.status == "ACTIVE")
             )
@@ -486,11 +515,13 @@ class ReadRepository:
             ]
 
     async def get_latest_detector_state(
-        self, structure_id: str, detector_id: str, run_namespace: str = "live"
+        self, structure_id: str, detector_id: str, run_namespace: str = "live", org_id: str = "default_org"
     ) -> Optional[Dict[str, Any]]:
         async with self._session_maker() as session:
+            await bind_tenant_context(session, org_id)
             stmt_out = (
                 select(DetectorOutputRecord)
+                .where(DetectorOutputRecord.org_id == org_id)
                 .where(DetectorOutputRecord.structure_id == structure_id)
                 .where(DetectorOutputRecord.detector_id == detector_id)
                 .where(DetectorOutputRecord.run_namespace == run_namespace)
@@ -501,6 +532,7 @@ class ReadRepository:
 
             stmt_drift = (
                 select(DriftAdvisory)
+                .where(DriftAdvisory.org_id == org_id)
                 .where(DriftAdvisory.structure_id == structure_id)
                 .where(DriftAdvisory.detector_id == detector_id)
                 .where(DriftAdvisory.run_namespace == run_namespace)

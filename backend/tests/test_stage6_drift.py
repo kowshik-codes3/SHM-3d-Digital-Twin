@@ -219,8 +219,10 @@ async def test_get_drift_endpoint():
         await ensure_kw51_structure(session)
     await engine.dispose()
 
+    from tests.conftest import login_suite_admin_async
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
+        await login_suite_admin_async(client)
         res = await client.get("/structures/kw51_lifecycle/drift")
         assert res.status_code == 200
         data = res.json()

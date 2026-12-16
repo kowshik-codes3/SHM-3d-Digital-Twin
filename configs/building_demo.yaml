@@ -1,6 +1,7 @@
 structure_id: building_demo
 name: 10-Story Commercial Tower
 structure_type: building
+is_demo: true
 fs: 30.0
 temperature_sensor_id: temp_ambient
 

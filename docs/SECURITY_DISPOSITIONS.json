@@ -1,0 +1,116 @@
+{
+  "bandit_rules": {
+    "B104": {
+      "severity": "MEDIUM",
+      "disposition": "Accepted (Container bind default)",
+      "rationale": "AppSettings.BACKEND_HOST defaults to 0.0.0.0 for containerized uvicorn compatibility; production reverse-proxy/compose binds 127.0.0.1 and strict CORS allowlist applies."
+    },
+    "B310": {
+      "severity": "MEDIUM",
+      "disposition": "Mitigated (Offline batch/eval scripts only)",
+      "rationale": "Only invoked in offline KW51 downloader scripts (app/data/, app/ml/); unreachable from FastAPI HTTP routes. Live webhook/URL fetching uses SSRF DNS-pinning allowlist in app/notifications/ssrf.py."
+    },
+    "B608": {
+      "severity": "MEDIUM",
+      "disposition": "False positive / Mitigated (Internal allowlists + parameterized SQL)",
+      "rationale": "Table/view identifiers (e.g. *_tenant_v) are selected exclusively from internal code allowlists; all tenant org_id, structure_id, and filter values are bound via SQLAlchemy parameters."
+    },
+    "B614": {
+      "severity": "MEDIUM",
+      "disposition": "Mitigated (Trusted internal checkpoints only)",
+      "rationale": "torch.load appears only in offline Stage 1-4 evaluation helpers (app/ml/); active spectral_tracking detector loads pure JSON weights/manifests."
+    }
+  },
+  "pip_audit_cves": {
+    "PYSEC-2026-161": {
+      "package": "starlette==0.41.3",
+      "severity": "MEDIUM",
+      "disposition": "Mitigated (FastAPI==0.115.6 upper bound <0.42.0; strict proxy/host config)",
+      "rationale": "Pinned by fastapi==0.115.6. Production deployment runs behind trusted TLS reverse proxy validating Host headers."
+    },
+    "PYSEC-2026-249": {
+      "package": "starlette==0.41.3",
+      "severity": "HIGH",
+      "disposition": "Mitigated (Bounded multipart + MAX_REQUEST_BODY_BYTES=25 MiB)",
+      "rationale": "Global MaxBodySize middleware rejects payloads >25 MiB and endpoints use small bounded JSON/file routes behind RBAC."
+    },
+    "PYSEC-2026-248": {
+      "package": "starlette==0.41.3",
+      "severity": "MEDIUM",
+      "disposition": "Mitigated (Canonical REST paths; no untrusted request.url forwarding)",
+      "rationale": "FastAPI endpoints do not expose user-controlled redirects reconstructed from request.url."
+    },
+    "PYSEC-2026-1942": {
+      "package": "starlette==0.41.3",
+      "severity": "HIGH",
+      "disposition": "Mitigated (FileResponse limited to authenticated RBAC routes)",
+      "rationale": "Model GLB/config endpoints require authenticated JWT + org membership + Role check."
+    },
+    "PYSEC-2026-1941": {
+      "package": "starlette==0.41.3",
+      "severity": "MEDIUM",
+      "disposition": "Mitigated (MAX_REQUEST_BODY_BYTES=25 MiB & RBAC on CAD uploads)",
+      "rationale": "Multipart uploads are size-capped and restricted to org_admin/engineer roles."
+    },
+    "PYSEC-2026-2281": {
+      "package": "starlette==0.41.3",
+      "severity": "HIGH",
+      "disposition": "Not affected (StaticFiles never mounted; Linux production)",
+      "rationale": "UNC SSRF affects Windows StaticFiles; StructureIQ mounts Vite separately and never mounts Starlette StaticFiles."
+    },
+    "PYSEC-2026-2280": {
+      "package": "starlette==0.41.3",
+      "severity": "MEDIUM",
+      "disposition": "Not affected (No class-based HTTPEndpoint subclasses)",
+      "rationale": "All routes use FastAPI APIRouter path operations."
+    },
+    "PYSEC-2025-206": {
+      "package": "torch==2.8.0",
+      "severity": "MEDIUM",
+      "disposition": "Not affected (torch.nan_to_num on int unused)",
+      "rationale": "Not called anywhere in runtime or tests."
+    },
+    "PYSEC-2025-204": {
+      "package": "torch==2.8.0",
+      "severity": "HIGH",
+      "disposition": "Not affected (torch.rot90 + randn_like unused)",
+      "rationale": "Unreachable in application and detector inference."
+    },
+    "PYSEC-2026-139": {
+      "package": "torch==2.8.0",
+      "severity": "HIGH",
+      "disposition": "Upstream no fix + Not affected (pt2 loader unused)",
+      "rationale": "Official PyTorch upstream has fix=[]; pt2 Export archive loader is never imported or exposed."
+    },
+    "PYSEC-2025-203": {
+      "package": "torch==2.8.0",
+      "severity": "HIGH",
+      "disposition": "Not affected (torch.linalg.lu unused)",
+      "rationale": "Active runtime detector uses NumPy/SciPy spectral tracking; linalg.lu unused."
+    },
+    "PYSEC-2026-2286": {
+      "package": "torch==2.8.0",
+      "severity": "HIGH",
+      "disposition": "Mitigated (No untrusted weight uploads parsed by torch.load)",
+      "rationale": "API never accepts untrusted PyTorch checkpoints; runtime models use JSON manifests/weights."
+    },
+    "GHSA-vgrw-7cvw-pwgx": {
+      "package": "torch==2.8.0",
+      "severity": "MODERATE",
+      "disposition": "Not affected (unpack_sequence unused)",
+      "rationale": "Function not called with untrusted tensors."
+    },
+    "GHSA-rrmf-rvhw-rf47": {
+      "package": "torch==2.8.0",
+      "severity": "LOW",
+      "disposition": "Not affected (torch.jit.script unused in production runtime)",
+      "rationale": "Untrusted TorchScript inputs are never accepted."
+    },
+    "GHSA-qfhq-4f3w-5fph": {
+      "package": "torch==2.8.0",
+      "severity": "LOW",
+      "disposition": "Not affected (untrusted lstm_cell inputs disallowed)",
+      "rationale": "Sensor frames pass validated float32 shape checks before detector dispatch."
+    }
+  }
+}

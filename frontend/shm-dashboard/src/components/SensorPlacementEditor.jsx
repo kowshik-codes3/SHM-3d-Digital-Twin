@@ -18,7 +18,7 @@ import {
   Move, Plus, RotateCcw, Save, Settings, Trash2, X, Zap
 } from 'lucide-react';
 import StructureGLBModel from './StructureGLBModel';
-import { API_BASE_URL } from '../config';
+import { apiFetch } from '../api/client';
 
 const SENSOR_TYPES = ['ACCELEROMETER', 'STRAIN_GAUGE', 'INCLINOMETER', 'TEMPERATURE'];
 
@@ -370,7 +370,7 @@ export default function SensorPlacementEditor({ structure, onSave, onClose }) {
         const sensorId = s.id || s.channel_name;
         if (sensorId && s.coordinates_3d) {
           try {
-            await fetch(`${API_BASE_URL}/api/v1/structures/${sid}/sensors/${sensorId}/position`, {
+            await apiFetch(`/api/v1/structures/${sid}/sensors/${sensorId}/position`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({

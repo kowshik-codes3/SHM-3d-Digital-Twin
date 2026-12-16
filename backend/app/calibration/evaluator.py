@@ -23,6 +23,10 @@ def evaluate_holdout_and_parity(
     target_far: float = 0.01,
     min_temperature_span: float = 15.0,
     test_negative_control: bool = False,
+    sensitivity_companion: Optional[Dict[str, Any]] = None,
+    companion_shift_pct: float = 0.03,
+    min_companion_sensitivity: float = 0.80,
+    reference_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Run hold-out block evaluation and audit against pre-registered promotion gates.
     
@@ -112,12 +116,50 @@ def evaluate_holdout_and_parity(
     # 2. Gate Checks
     gate_results = {}
 
-    # Gate 1: Hold-Out FAR and Rule-of-Three Sample Power on evaluated in-envelope count
+    # Gate 1: Hold-Out FAR, Minimum-Sensitivity Companion & Rule-of-Three Sample Power
     n_holdout_total = len(holdout_t)
     n_eval = int(np.sum(in_envelope))
     rule_of_three_bound = 3.0 / max(1, n_eval)
     max_far = target_far * 1.5
-    g1_far_pass = holdout_far <= max_far
+    g1_far_raw_pass = holdout_far <= max_far
+
+    # Minimum-sensitivity companion: a detector that never fires (e.g. tau = 1e9) must NOT PASS
+    comp_cfg = sensitivity_companion or candidate_bundle.get("sensitivity_companion")
+    if isinstance(comp_cfg, dict) and "recall" in comp_cfg:
+        comp_recall = float(comp_cfg["recall"])
+        comp_n = int(comp_cfg.get("n", n_eval))
+        comp_shift = float(comp_cfg.get("shift_pct", companion_shift_pct * 100.0))
+        comp_source = str(comp_cfg.get("source", "supplied_empirical_sweep"))
+    elif n_eval > 0:
+        shifted_f_env = holdout_f[in_envelope] * (1.0 - companion_shift_pct)
+        shifted_res_env = shifted_f_env - cand_preds[in_envelope]
+        shifted_scores_env = np.sum((shifted_res_env @ cand_cov_inv) * shifted_res_env, axis=1)
+        if persistence_k > 1 and len(shifted_scores_env) >= persistence_k:
+            sh_over = (shifted_scores_env > cand_tau).astype(int)
+            sh_consec = np.convolve(sh_over, np.ones(persistence_k, dtype=int), mode="valid")
+            comp_recall = float(np.mean(sh_consec == persistence_k))
+            comp_n = len(sh_consec)
+        else:
+            comp_recall = float(np.mean(shifted_scores_env > cand_tau))
+            comp_n = len(shifted_scores_env)
+        comp_shift = round(companion_shift_pct * 100.0, 2)
+        comp_source = "in_envelope_synthetic_shift"
+    else:
+        comp_recall = 0.0
+        comp_n = 0
+        comp_shift = round(companion_shift_pct * 100.0, 2)
+        comp_source = "no_in_envelope_samples"
+
+    comp_pass = (comp_n > 0) and (comp_recall >= float(min_companion_sensitivity))
+    g1_comp_block = {
+        "status": "PASS" if comp_pass else "FAIL",
+        "shift_pct": comp_shift,
+        "recall": round(comp_recall, 4),
+        "recall_pct": round(comp_recall * 100.0, 2),
+        "min_recall": float(min_companion_sensitivity),
+        "n": comp_n,
+        "source": comp_source,
+    }
 
     # Rule of Three sample power tiering (based on evaluated in-envelope sample count n_eval):
     # n < 60: INSUFFICIENT power (95% upper bound > 5%)
@@ -130,15 +172,20 @@ def evaluate_holdout_and_parity(
     else:
         power_status = "INSUFFICIENT"
 
+    g1_far_pass = bool(g1_far_raw_pass and comp_pass)
+    g1_status = "FAIL" if not g1_far_pass else ("PASS" if n_eval >= 200 else "PASS_WITH_LIMITS")
     gate_results["gate_1_holdout_far"] = {
-        "status": "PASS" if g1_far_pass else "FAIL",
+        "status": g1_status,
         "value": round(holdout_far, 4),
         "threshold": round(max_far, 4),
+        "far_within_limit": g1_far_raw_pass,
         "holdout_samples": n_eval,
         "holdout_samples_total": n_holdout_total,
         "out_of_envelope_excluded": n_holdout_total - n_eval,
         "rule_of_three_95pct_upper_bound": round(rule_of_three_bound, 4),
+        "rule_of_three_label": f"3/{n_eval} = {rule_of_three_bound * 100.0:.2f}%" if n_eval > 0 else "N/A (n=0)",
         "power_status": power_status,
+        "sensitivity_companion": g1_comp_block,
     }
 
     # Gate 2: Temperature Span Coverage
@@ -180,6 +227,8 @@ def evaluate_holdout_and_parity(
         }
 
     gate_results["gate_3_modal_stability"] = {
+        "label": "Gate 3 Modal Stability — 1.5% Limit [POST-HOC] (Amendment 2)",
+        "limit_origin": "POST_HOC (Amendment 2, commit 38c027b)",
         "status": "PASS" if g3_pass else "FAIL",
         "modes_count": len(modes),
         "scatter_limit": max_scatter_allowed,
@@ -202,6 +251,11 @@ def evaluate_holdout_and_parity(
 
     # Gate 5: Frozen Baseline Parity Check & Negative Control Verification
     ref_bundle = frozen_reference_bundle if frozen_reference_bundle is not None else candidate_bundle
+    ref_name = reference_name or (
+        ref_bundle.get("reference_name")
+        if isinstance(ref_bundle, dict) and ref_bundle.get("reference_name")
+        else ("SpectralTracker_S1_independent_reference" if frozen_reference_bundle is not None else "candidate_self_fallback")
+    )
     ref_cov_inv = np.asarray(ref_bundle["covariance_inv"], dtype=np.float64)
     ref_models = ref_bundle["temperature_models"]
 
@@ -209,14 +263,14 @@ def evaluate_holdout_and_parity(
     X_hold_1d = holdout_t.reshape(-1, 1)
     X_hold_2d = np.hstack([X_hold_1d, np.maximum(0.0, -holdout_t).reshape(-1, 1)])
     ref_preds_list = []
+    neg_preds_list = []
     for m_dict in ref_models:
-        coef = np.asarray(m_dict["coef"], dtype=np.float64).copy()
-        if test_negative_control:
-            # Deliberately perturb coefficient by +0.005 to verify detector sensitivity
-            coef += 0.005
+        coef_base = np.asarray(m_dict["coef"], dtype=np.float64).copy()
         intercept = float(m_dict["intercept"])
-        X_ref = X_hold_2d if len(coef) == 2 else X_hold_1d
-        ref_preds_list.append(X_ref @ coef + intercept)
+        X_ref = X_hold_2d if len(coef_base) == 2 else X_hold_1d
+        coef_use = (coef_base + 0.005) if test_negative_control else coef_base
+        ref_preds_list.append(X_ref @ coef_use + intercept)
+        neg_preds_list.append(X_ref @ (coef_base + 0.005) + intercept)
     ref_preds = np.column_stack(ref_preds_list)
     ref_residuals = holdout_f - ref_preds
     ref_scores = np.sum((ref_residuals @ ref_cov_inv) * ref_residuals, axis=1)
@@ -225,12 +279,18 @@ def evaluate_holdout_and_parity(
     max_parity_diff = float(np.max(parity_diffs)) if len(parity_diffs) > 0 else 0.0
     mean_parity_diff = float(np.mean(parity_diffs)) if len(parity_diffs) > 0 else 0.0
 
+    neg_preds = np.column_stack(neg_preds_list)
+    neg_residuals = holdout_f - neg_preds
+    neg_scores = np.sum((neg_residuals @ ref_cov_inv) * neg_residuals, axis=1)
+    neg_max_diff = float(np.max(np.abs(cand_scores - neg_scores))) if len(cand_scores) > 0 else 0.0
+    negative_control_sensitive = neg_max_diff >= 1.0e-5
+
     if test_negative_control:
         # Negative control MUST fail parity (diff >= 1.0e-5), demonstrating perturbation sensitivity
-        negative_control_sensitive = max_parity_diff >= 1.0e-5
         g5_pass = False  # Deliberately perturbed model must fail Gate 5!
         gate_results["gate_5_frozen_parity"] = {
             "status": "FAIL",
+            "reference_name": ref_name,
             "negative_control_tested": True,
             "perturbation_detected": negative_control_sensitive,
             "max_diff": max_parity_diff,
@@ -242,10 +302,18 @@ def evaluate_holdout_and_parity(
         g5_pass = max_parity_diff < 1.0e-5
         gate_results["gate_5_frozen_parity"] = {
             "status": "PASS" if g5_pass else "FAIL",
-            "negative_control_tested": False,
+            "reference_name": ref_name,
+            "negative_control_tested": True,
+            "perturbation_detected": negative_control_sensitive,
             "max_diff": max_parity_diff,
             "mean_diff": mean_parity_diff,
             "tolerance": 1.0e-5,
+            "negative_control": {
+                "name": f"Perturb {ref_name} coef +0.005",
+                "status": "FAIL (Caught)" if negative_control_sensitive else "PASS (Missed)",
+                "verified": negative_control_sensitive,
+                "max_diff": round(neg_max_diff, 4),
+            },
         }
 
     # Gate 6: Champion vs Challenger Gate
@@ -295,11 +363,31 @@ def evaluate_holdout_and_parity(
         mds_ewma = sensitivity_report.get("mds_ewma_pct")
         chg_auc = sensitivity_report.get("changed_val_auc")
         chg_ewma_rec = sensitivity_report.get("changed_val_ewma_recall")
-        g7a_ok = (mds_inst is None or mds_inst <= 3.0) and (mds_ewma is None or mds_ewma <= 0.77)
-        g7b_ok = (chg_auc is None or chg_auc >= 0.85) and (chg_ewma_rec is None or chg_ewma_rec >= 0.80)
+        g7a_ok = (mds_inst is None or float(mds_inst) <= 3.0) and (mds_ewma is None or float(mds_ewma) <= 0.77)
+        g7b_auc_ok = chg_auc is None or float(chg_auc) >= 0.85
+        g7b_recall_ok = chg_ewma_rec is None or float(chg_ewma_rec) >= 0.80
+        g7b_ok = bool(g7b_auc_ok and g7b_recall_ok)
         g7_pass = bool(g7a_ok and g7b_ok)
+        gate_results["gate_7a_empirical_mds"] = {
+            "status": "PASS" if g7a_ok else "FAIL",
+            "mds_inst_pct": mds_inst,
+            "mds_ewma_pct": mds_ewma,
+            "max_mds_inst_pct": 3.0,
+            "max_mds_ewma_pct": 0.77,
+        }
+        gate_results["gate_7b_changed_state_sensitivity"] = {
+            "status": "PASS" if g7b_ok else "FAIL",
+            "changed_val_auc": chg_auc,
+            "changed_val_ewma_recall": chg_ewma_rec,
+            "min_changed_val_auc": 0.85,
+            "min_changed_val_ewma_recall": 0.80,
+            "auc_branch_passed": g7b_auc_ok,
+            "recall_branch_passed": g7b_recall_ok,
+        }
         gate_results["gate_7_sensitivity_mds"] = {
             "status": "PASS" if g7_pass else "FAIL",
+            "gate_7a_status": gate_results["gate_7a_empirical_mds"]["status"],
+            "gate_7b_status": gate_results["gate_7b_changed_state_sensitivity"]["status"],
             **sensitivity_report,
         }
 

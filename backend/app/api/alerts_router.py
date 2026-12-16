@@ -13,14 +13,21 @@ import time
 from collections import defaultdict, deque
 from typing import Any, Deque, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.alerts.policy import AlertClass, AlertLifecycleStatus, AlertSeverity, FalseAlarmReason
 from app.alerts.service import AlertService
-from app.core.config import settings
+from app.auth.dependencies import (
+    AuthPrincipal,
+    get_scoped_session,
+    record_security_event,
+    require_policy,
+)
+from app.auth.policy import ROLE_MAINTENANCE
+from app.core.config import is_production_env, settings
 from app.db.models import (
     Alert,
     ChannelConfig,
@@ -33,9 +40,10 @@ from app.db.models import (
     NotificationRule,
     Recording,
     SpectralEstimate,
+    Structure,
 )
 from app.db.repositories.alert_repository import AlertRepository
-from app.db.session import get_session
+from app.db.session import get_app_session_maker
 from app.notifications.channels.base import DeliveryResult
 from app.notifications.channels.email_smtp import SMTPEmailChannel
 from app.notifications.channels.webhook import SignedWebhookChannel
@@ -49,19 +57,21 @@ from app.notifications.secrets import (
 from app.notifications.ssrf import SSRFError, validate_and_pin_url
 
 router = APIRouter(prefix="/api/v1", tags=["Stage 7 Alerts & Notifications"])
+demo_alerts_router = APIRouter(prefix="/api/v1", tags=["Stage 8 Demo Admin"])
 
 
-# ── Auth-Ready Dependency & Sliding-Window Rate Limiter (Stage 8 Plug-in Hook) ──
+async def _ensure_structure_in_org(session: AsyncSession, structure_id: str, org_id: str) -> None:
+    row = (
+        await session.execute(
+            select(Structure.structure_id).where(Structure.org_id == org_id, Structure.structure_id == structure_id)
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Resource not found")
 
 
-def get_current_actor(x_actor_id: Optional[str] = Header(None, alias="X-Actor-Id")) -> str:
-    """Resolve authenticated actor ID (placeholder header hook replaced by JWT auth in Stage 8)."""
-    return (x_actor_id or "").strip() or "operator"
-
-
-def get_current_org(x_org_id: Optional[str] = Header(None, alias="X-Org-Id")) -> str:
-    """Resolve tenant org_id (replaced by JWT claim in Stage 8)."""
-    return (x_org_id or "").strip() or "default_org"
+def _principal_actor(principal: AuthPrincipal) -> str:
+    return principal.user_id or (f"apikey:{principal.api_key_id}" if principal.api_key_id else "authenticated")
 
 
 class SlidingWindowRateLimiter:
@@ -91,13 +101,17 @@ test_send_rate_limiter = SlidingWindowRateLimiter(max_requests=10, window_second
 unsubscribe_rate_limiter = SlidingWindowRateLimiter(max_requests=10, window_seconds=60.0)
 
 
-def _rate_limit_mutating(request: Request, actor: str = Depends(get_current_actor)) -> None:
+def _rate_limit_mutating(request: Request) -> None:
     client = request.client.host if request.client else "local"
+    p: Optional[AuthPrincipal] = getattr(request.state, "auth_principal", None)
+    actor = p.user_id if p and p.user_id else (p.api_key_id if p else "anon")
     mutating_rate_limiter.check(f"mut:{client}:{actor}")
 
 
-def _rate_limit_test_send(request: Request, actor: str = Depends(get_current_actor)) -> None:
+def _rate_limit_test_send(request: Request) -> None:
     client = request.client.host if request.client else "local"
+    p: Optional[AuthPrincipal] = getattr(request.state, "auth_principal", None)
+    actor = p.user_id if p and p.user_id else "anon"
     test_send_rate_limiter.check(f"test:{client}:{actor}")
 
 
@@ -196,7 +210,7 @@ class ReopenRequest(BaseModel):
 
 class NotificationRuleIn(BaseModel):
     alert_class: AlertClass
-    min_severity: AlertSeverity = AlertSeverity.INFO
+    min_severity: Optional[AlertSeverity] = None
     recipient_contact_ids: List[int] = Field(default_factory=list)
     escalation_contact_ids: List[int] = Field(default_factory=list)
     channel_config_ids: List[int] = Field(default_factory=list)
@@ -291,21 +305,27 @@ async def list_alerts(
     from_ts: Optional[str] = Query(None, alias="from"),
     to_ts: Optional[str] = Query(None, alias="to"),
     q: Optional[str] = Query(None, description="Search structure, node, detector, or suppression reason"),
-    include_demo: Optional[bool] = Query(None, description="Include source_mode='demo' alerts (defaults to settings.DEMO_MODE)"),
+    include_demo: Optional[bool] = Query(None, description="Include source_mode='demo' alerts (defaults to is_demo_mode_active)"),
     source_mode: Optional[str] = Query(None, description="Filter by source_mode (live|demo|replay|shadow|evaluation)"),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
-    org_id: str = Depends(get_current_org),
+    principal: AuthPrincipal = require_policy("alerts.read"),
 ) -> AlertListResponse:
-    """Returns deterministically ordered paginated alerts; preserves Stage 5 legacy defaults when Stage 7 filters omitted."""
+    """Returns deterministically ordered paginated alerts scoped strictly to authenticated org & role."""
     target_struct = structure or structure_id
-    # Preserve exact Stage 5 legacy behavior when Stage 7 class filter is omitted
-    resolved_class = alert_class
-    if resolved_class is None and severity is None and lifecycle_status is None and from_ts is None and to_ts is None and q is None and source_mode is None and include_demo is None:
-        if not (status and status.upper().strip() in ("OPEN", "ACKNOWLEDGED", "RESOLVED", "FALSE_ALARM", "SUPPRESSED", "REOPENED")):
-            resolved_class = "STRUCTURAL"
-    if resolved_class is None:
-        resolved_class = "ALL"
+    if principal.role == ROLE_MAINTENANCE:
+        if alert_class and alert_class.upper().strip() in ("STRUCTURAL", "ADVISORY"):
+            raise HTTPException(status_code=403, detail="Role 'maintenance' cannot access STRUCTURAL or ADVISORY alerts")
+        resolved_class = "MAINTENANCE"
+        allowed_classes: Optional[List[str]] = ["MAINTENANCE"]
+    else:
+        resolved_class = alert_class
+        if resolved_class is None and severity is None and lifecycle_status is None and from_ts is None and to_ts is None and q is None and source_mode is None and include_demo is None:
+            if not (status and status.upper().strip() in ("OPEN", "ACKNOWLEDGED", "RESOLVED", "FALSE_ALARM", "SUPPRESSED", "REOPENED")):
+                resolved_class = "STRUCTURAL"
+        if resolved_class is None:
+            resolved_class = "ALL"
+        allowed_classes = None
 
     records, total = await _get_repo().get_alerts(
         structure_id=target_struct,
@@ -319,16 +339,17 @@ async def list_alerts(
         from_ts=_parse_iso_opt(from_ts),
         to_ts=_parse_iso_opt(to_ts),
         q=q,
-        org_id=None if resolved_class == "STRUCTURAL" and not org_id else org_id,
-        include_demo=include_demo,
+        org_id=principal.org_id,
+        include_demo=include_demo if settings.is_demo_mode_active() else False,
         source_mode=source_mode,
+        allowed_classes=allowed_classes,
     )
     return AlertListResponse(
         alerts=[AlertRecordResponse(**r.__dict__) for r in records],
         total=total,
         limit=limit,
         offset=offset,
-        demo_mode=bool(settings.DEMO_MODE),
+        demo_mode=bool(settings.is_demo_mode_active()),
     )
 
 
@@ -338,25 +359,40 @@ async def get_alert_stats(
     alert_class: Optional[str] = Query("STRUCTURAL", alias="class"),
     include_demo: Optional[bool] = Query(None),
     source_mode: Optional[str] = Query(None),
+    principal: AuthPrincipal = require_policy("alerts.read"),
 ) -> List[AlertStatsResponse]:
-    """Returns alert count breakdown per structure (defaults to alert_class=STRUCTURAL)."""
+    """Returns alert count breakdown per structure scoped strictly to caller org and role."""
+    if principal.role == ROLE_MAINTENANCE:
+        if alert_class and alert_class.upper().strip() in ("STRUCTURAL", "ADVISORY"):
+            raise HTTPException(status_code=403, detail="Role 'maintenance' cannot access STRUCTURAL or ADVISORY stats")
+        eff_class: Optional[str] = "MAINTENANCE"
+        allowed_classes: Optional[List[str]] = ["MAINTENANCE"]
+    else:
+        eff_class = alert_class
+        allowed_classes = None
+
     stats = await _get_repo().get_stats(
         structure_id=structure_id,
-        alert_class=alert_class,
-        include_demo=include_demo,
+        alert_class=eff_class,
+        include_demo=include_demo if settings.is_demo_mode_active() else False,
         source_mode=source_mode,
+        org_id=principal.org_id,
+        allowed_classes=allowed_classes,
     )
     return [AlertStatsResponse(**s.__dict__) for s in stats]
 
 
-@router.post("/demo/reset", dependencies=[Depends(_rate_limit_mutating)], summary="Reset Demo Mode Alerts Safely")
-@router.post("/alerts/demo-reset", dependencies=[Depends(_rate_limit_mutating)], summary="Reset Demo Mode Alerts Safely")
+@demo_alerts_router.post("/demo/reset", dependencies=[Depends(_rate_limit_mutating)], summary="Reset Demo Mode Alerts Safely")
+@demo_alerts_router.post("/alerts/demo-reset", dependencies=[Depends(_rate_limit_mutating)], summary="Reset Demo Mode Alerts Safely")
 async def reset_demo_alerts(
-    actor: str = Depends(get_current_actor),
-    org_id: str = Depends(get_current_org),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("demo.actions"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Dict[str, Any]:
-    """Safely resolves active source_mode='demo' alerts and suppresses pending demo outbox jobs without altering live/567 rows."""
+    """Safely resolves active source_mode='demo' alerts (org_admin + DEMO_MODE=true + non-prod only)."""
+    if is_production_env() or not settings.is_demo_mode_active():
+        raise HTTPException(status_code=404, detail="Not found")
+    actor = _principal_actor(principal)
+    org_id = principal.org_id
     svc = AlertService()
     now = datetime.datetime.now(datetime.timezone.utc)
     demo_alerts = (
@@ -376,10 +412,11 @@ async def reset_demo_alerts(
                 session,
                 alert_id=a.id,
                 target_status="RESOLVED",
-                actor=actor or "system:demo_reset",
+                actor=actor,
                 reason="DEMO_RESET",
                 note="Reset via demo reset action",
                 now=now,
+                auth_origin="authenticated",
             )
             resolved_count += 1
         a.run_namespace = "demo_reset"
@@ -414,7 +451,7 @@ async def reset_demo_alerts(
     except Exception:
         pass
 
-    await session.commit()
+    await session.flush()
     return {
         "status": "reset",
         "demo_alerts_cleared": len(demo_alerts),
@@ -426,21 +463,27 @@ async def reset_demo_alerts(
 @router.get("/alerts/{alert_id}", response_model=AlertDetailResponse, summary="Get Alert Detail & History")
 async def get_alert_detail(
     alert_id: int,
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.read"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> AlertDetailResponse:
     """Returns full alert detail, history timeline, delivery status, and evidence series snippet."""
-    detail = await _get_repo().get_alert(alert_id)
+    allowed_cls = ["MAINTENANCE"] if principal.role == ROLE_MAINTENANCE else None
+    try:
+        detail = await _get_repo().get_alert(alert_id, org_id=principal.org_id, allowed_classes=allowed_cls)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     if detail is None:
-        raise HTTPException(status_code=404, detail=f"Alert #{alert_id} not found.")
+        raise HTTPException(status_code=404, detail="Resource not found")
 
     evidence_series: Dict[str, Any] = {"frequencies": [], "detector_scores": []}
-    if detail.evidence_from and detail.evidence_to:
+    if detail.evidence_from and detail.evidence_to and principal.role != ROLE_MAINTENANCE:
         t0 = _parse_iso_opt(detail.evidence_from) - datetime.timedelta(minutes=30)  # type: ignore[operator]
         t1 = _parse_iso_opt(detail.evidence_to) + datetime.timedelta(minutes=30)    # type: ignore[operator]
         spec_rows = (
             await session.execute(
                 select(SpectralEstimate.time, SpectralEstimate.mode_name, SpectralEstimate.frequency_hz, SpectralEstimate.temperature_c)
                 .where(
+                    SpectralEstimate.org_id == principal.org_id,
                     SpectralEstimate.structure_id == detail.structure_id,
                     SpectralEstimate.time >= t0,
                     SpectralEstimate.time <= t1,
@@ -453,6 +496,7 @@ async def get_alert_detail(
             await session.execute(
                 select(DetectorOutputRecord.time, DetectorOutputRecord.detector_id, DetectorOutputRecord.score, DetectorOutputRecord.score_detail, DetectorOutputRecord.state)
                 .where(
+                    DetectorOutputRecord.org_id == principal.org_id,
                     DetectorOutputRecord.structure_id == detail.structure_id,
                     DetectorOutputRecord.time >= t0,
                     DetectorOutputRecord.time <= t1,
@@ -479,10 +523,18 @@ async def get_alert_detail(
 async def acknowledge_alert(
     alert_id: int,
     body: Optional[AcknowledgeRequest] = None,
-    actor: str = Depends(get_current_actor),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.acknowledge"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Dict[str, Any]:
-    resolved_actor = (body.actor if body and body.actor else None) or actor
+    existing = (
+        await session.execute(select(Alert).where(Alert.id == alert_id, Alert.org_id == principal.org_id))
+    ).scalar_one_or_none()
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Resource not found")
+    if principal.role == ROLE_MAINTENANCE and existing.alert_class != "MAINTENANCE":
+        raise HTTPException(status_code=403, detail="Role 'maintenance' can only acknowledge MAINTENANCE alerts")
+
+    resolved_actor = _principal_actor(principal)
     note = body.note if body else None
     svc = AlertService()
     try:
@@ -492,13 +544,12 @@ async def acknowledge_alert(
             target_status="ACKNOWLEDGED",
             actor=resolved_actor,
             note=note,
+            auth_origin="authenticated",
         )
-        await session.commit()
     except LookupError:
-        raise HTTPException(status_code=404, detail=f"Alert #{alert_id} not found.")
+        raise HTTPException(status_code=404, detail="Resource not found")
     except ValueError as err:
-        existing = (await session.execute(select(Alert).where(Alert.id == alert_id))).scalar_one_or_none()
-        if existing and existing.acknowledged:
+        if existing.acknowledged:
             return {"status": "success", "alert_id": alert_id, "acknowledged": True, "lifecycle_status": existing.lifecycle_status}
         raise HTTPException(status_code=400, detail=str(err))
     return {"status": "success", "alert_id": alert_id, "acknowledged": True, "lifecycle_status": alert.lifecycle_status}
@@ -507,17 +558,20 @@ async def acknowledge_alert(
 @router.post("/alerts/bulk-acknowledge", dependencies=[Depends(_rate_limit_mutating)], summary="Bulk Acknowledge Non-Critical Alerts")
 async def bulk_acknowledge_alerts(
     req: BulkAcknowledgeRequest,
-    actor: str = Depends(get_current_actor),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.lifecycle_write"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Dict[str, Any]:
-    """Bulk acknowledge non-CRITICAL alerts only; CRITICAL alerts must be reviewed individually."""
-    rows = (await session.execute(select(Alert).where(Alert.id.in_(req.alert_ids)))).scalars().all()
+    """Bulk acknowledge non-CRITICAL alerts within org; CRITICAL alerts must be reviewed individually."""
+    rows = (
+        await session.execute(select(Alert).where(Alert.org_id == principal.org_id, Alert.id.in_(req.alert_ids)))
+    ).scalars().all()
     if not rows:
-        raise HTTPException(status_code=404, detail="No matching alert IDs found.")
+        raise HTTPException(status_code=404, detail="Resource not found")
     crit_ids = [r.id for r in rows if r.severity == "CRITICAL"]
     if crit_ids:
         raise HTTPException(status_code=400, detail=f"Bulk acknowledge forbidden for CRITICAL alerts: {crit_ids}")
     svc = AlertService()
+    actor = _principal_actor(principal)
     updated = []
     for r in rows:
         if r.lifecycle_status in ("OPEN", "REOPENED"):
@@ -525,11 +579,11 @@ async def bulk_acknowledge_alerts(
                 session,
                 alert_id=r.id,
                 target_status="ACKNOWLEDGED",
-                actor=req.actor or actor,
+                actor=actor,
                 note=req.note or "Bulk acknowledged",
+                auth_origin="authenticated",
             )
             updated.append(r.id)
-    await session.commit()
     return {"status": "success", "acknowledged_ids": updated, "acknowledged_count": len(updated)}
 
 
@@ -537,21 +591,26 @@ async def bulk_acknowledge_alerts(
 async def resolve_alert(
     alert_id: int,
     req: Optional[ResolveRequest] = None,
-    actor: str = Depends(get_current_actor),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.lifecycle_write"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Dict[str, Any]:
+    existing = (
+        await session.execute(select(Alert.id).where(Alert.id == alert_id, Alert.org_id == principal.org_id))
+    ).scalar_one_or_none()
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Resource not found")
     svc = AlertService()
     try:
         alert = await svc.apply_user_transition(
             session,
             alert_id=alert_id,
             target_status="RESOLVED",
-            actor=(req.actor if req and req.actor else None) or actor,
+            actor=_principal_actor(principal),
             note=req.note if req else None,
+            auth_origin="authenticated",
         )
-        await session.commit()
     except LookupError:
-        raise HTTPException(status_code=404, detail=f"Alert #{alert_id} not found.")
+        raise HTTPException(status_code=404, detail="Resource not found")
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
     return {"status": "success", "alert_id": alert_id, "lifecycle_status": alert.lifecycle_status}
@@ -561,23 +620,28 @@ async def resolve_alert(
 async def mark_false_alarm(
     alert_id: int,
     req: FalseAlarmRequest,
-    actor: str = Depends(get_current_actor),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.lifecycle_write"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Dict[str, Any]:
     """Marks alert FALSE_ALARM (terminal) and records immutable feedback for human review only."""
+    existing = (
+        await session.execute(select(Alert.id).where(Alert.id == alert_id, Alert.org_id == principal.org_id))
+    ).scalar_one_or_none()
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Resource not found")
     svc = AlertService()
     try:
         alert = await svc.apply_user_transition(
             session,
             alert_id=alert_id,
             target_status="FALSE_ALARM",
-            actor=req.actor or actor,
+            actor=_principal_actor(principal),
             false_alarm_reason=req.reason_code.value if hasattr(req.reason_code, "value") else str(req.reason_code),
             note=req.note,
+            auth_origin="authenticated",
         )
-        await session.commit()
     except LookupError:
-        raise HTTPException(status_code=404, detail=f"Alert #{alert_id} not found.")
+        raise HTTPException(status_code=404, detail="Resource not found")
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
     return {"status": "success", "alert_id": alert_id, "lifecycle_status": alert.lifecycle_status}
@@ -587,22 +651,27 @@ async def mark_false_alarm(
 async def reopen_alert(
     alert_id: int,
     req: Optional[ReopenRequest] = None,
-    actor: str = Depends(get_current_actor),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.lifecycle_write"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Dict[str, Any]:
+    existing = (
+        await session.execute(select(Alert.id).where(Alert.id == alert_id, Alert.org_id == principal.org_id))
+    ).scalar_one_or_none()
+    if existing is None:
+        raise HTTPException(status_code=404, detail="Resource not found")
     svc = AlertService()
     try:
         alert = await svc.apply_user_transition(
             session,
             alert_id=alert_id,
             target_status="REOPENED",
-            actor=(req.actor if req and req.actor else None) or actor,
+            actor=_principal_actor(principal),
             reason=req.reason if req else None,
             note=req.note if req else None,
+            auth_origin="authenticated",
         )
-        await session.commit()
     except LookupError:
-        raise HTTPException(status_code=404, detail=f"Alert #{alert_id} not found.")
+        raise HTTPException(status_code=404, detail="Resource not found")
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
     return {"status": "success", "alert_id": alert_id, "lifecycle_status": alert.lifecycle_status}
@@ -614,13 +683,14 @@ async def reopen_alert(
 @router.get("/structures/{structure_id}/notification-rules", summary="List Structure Notification Rules")
 async def list_notification_rules(
     structure_id: str,
-    org_id: str = Depends(get_current_org),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.config_read"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> List[Dict[str, Any]]:
+    await _ensure_structure_in_org(session, structure_id, principal.org_id)
     rows = (
         await session.execute(
             select(NotificationRule).where(
-                NotificationRule.org_id == org_id,
+                NotificationRule.org_id == principal.org_id,
                 NotificationRule.structure_id == structure_id,
             ).order_by(NotificationRule.id.asc())
         )
@@ -653,9 +723,16 @@ async def list_notification_rules(
 async def upsert_notification_rule(
     structure_id: str,
     req: NotificationRuleIn,
-    org_id: str = Depends(get_current_org),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.config_write"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Dict[str, Any]:
+    await _ensure_structure_in_org(session, structure_id, principal.org_id)
+    org_id = principal.org_id
+    effective_min_sev = (
+        req.min_severity.value
+        if req.min_severity is not None
+        else (AlertSeverity.CRITICAL.value if req.alert_class == AlertClass.STRUCTURAL else AlertSeverity.INFO.value)
+    )
     existing = (
         await session.execute(
             select(NotificationRule).where(
@@ -666,7 +743,7 @@ async def upsert_notification_rule(
         )
     ).scalar_one_or_none()
     if existing:
-        existing.min_severity = req.min_severity.value
+        existing.min_severity = effective_min_sev
         existing.recipient_contact_ids = list(req.recipient_contact_ids)
         existing.escalation_contact_ids = list(req.escalation_contact_ids)
         existing.channel_config_ids = list(req.channel_config_ids)
@@ -685,7 +762,7 @@ async def upsert_notification_rule(
             org_id=org_id,
             structure_id=structure_id,
             alert_class=req.alert_class.value,
-            min_severity=req.min_severity.value,
+            min_severity=effective_min_sev,
             recipient_contact_ids=list(req.recipient_contact_ids),
             escalation_contact_ids=list(req.escalation_contact_ids),
             channel_config_ids=list(req.channel_config_ids),
@@ -700,20 +777,21 @@ async def upsert_notification_rule(
             enabled=req.enabled,
         )
         session.add(row)
-    await session.commit()
+    await session.flush()
     return {"status": "saved", "id": row.id, "structure_id": structure_id, "alert_class": row.alert_class}
 
 
 @router.get("/structures/{structure_id}/maintenance-windows", summary="List Maintenance Windows")
 async def list_maintenance_windows(
     structure_id: str,
-    org_id: str = Depends(get_current_org),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.config_read"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> List[Dict[str, Any]]:
+    await _ensure_structure_in_org(session, structure_id, principal.org_id)
     rows = (
         await session.execute(
             select(MaintenanceWindow).where(
-                MaintenanceWindow.org_id == org_id,
+                MaintenanceWindow.org_id == principal.org_id,
                 MaintenanceWindow.structure_id == structure_id,
             ).order_by(desc(MaintenanceWindow.start_time))
         )
@@ -739,10 +817,12 @@ async def list_maintenance_windows(
 async def create_maintenance_window(
     structure_id: str,
     req: MaintenanceWindowIn,
-    actor: str = Depends(get_current_actor),
-    org_id: str = Depends(get_current_org),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.config_write"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Dict[str, Any]:
+    await _ensure_structure_in_org(session, structure_id, principal.org_id)
+    actor = _principal_actor(principal)
+    org_id = principal.org_id
     st = req.start_time.replace(tzinfo=datetime.timezone.utc) if req.start_time.tzinfo is None else req.start_time.astimezone(datetime.timezone.utc)
     et = req.end_time.replace(tzinfo=datetime.timezone.utc) if req.end_time.tzinfo is None else req.end_time.astimezone(datetime.timezone.utc)
     if et <= st:
@@ -763,7 +843,7 @@ async def create_maintenance_window(
         created_by=actor,
     )
     session.add(win)
-    await session.commit()
+    await session.flush()
     return {"status": "created", "id": win.id, "suppress_structural": win.suppress_structural}
 
 
@@ -771,22 +851,23 @@ async def create_maintenance_window(
 async def delete_maintenance_window(
     structure_id: str,
     window_id: int,
-    org_id: str = Depends(get_current_org),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.config_write"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Dict[str, Any]:
+    await _ensure_structure_in_org(session, structure_id, principal.org_id)
     win = (
         await session.execute(
             select(MaintenanceWindow).where(
                 MaintenanceWindow.id == window_id,
                 MaintenanceWindow.structure_id == structure_id,
-                MaintenanceWindow.org_id == org_id,
+                MaintenanceWindow.org_id == principal.org_id,
             )
         )
     ).scalar_one_or_none()
     if win is None:
-        raise HTTPException(status_code=404, detail=f"Maintenance window #{window_id} not found")
+        raise HTTPException(status_code=404, detail="Resource not found")
     await session.delete(win)
-    await session.commit()
+    await session.flush()
     return {"status": "deleted", "id": window_id}
 
 
@@ -795,11 +876,11 @@ async def delete_maintenance_window(
 
 @router.get("/contacts", summary="List Contacts")
 async def list_contacts(
-    org_id: str = Depends(get_current_org),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.config_read"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> List[Dict[str, Any]]:
     rows = (
-        await session.execute(select(Contact).where(Contact.org_id == org_id).order_by(Contact.id.asc()))
+        await session.execute(select(Contact).where(Contact.org_id == principal.org_id).order_by(Contact.id.asc()))
     ).scalars().all()
     return [
         {
@@ -819,9 +900,10 @@ async def list_contacts(
 @router.post("/contacts", dependencies=[Depends(_rate_limit_mutating)], summary="Create Notification Contact")
 async def create_contact(
     req: ContactIn,
-    org_id: str = Depends(get_current_org),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.config_write"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Dict[str, Any]:
+    org_id = principal.org_id
     raw_token, token_hash = generate_unsubscribe_token()
     c = Contact(
         org_id=org_id,
@@ -834,7 +916,7 @@ async def create_contact(
         oncall_schedule=req.oncall_schedule,
     )
     session.add(c)
-    await session.commit()
+    await session.flush()
     return {
         "id": c.id,
         "name": c.name,
@@ -849,25 +931,31 @@ async def create_contact(
 async def unsubscribe_contact(
     token: str = Query(..., min_length=16),
     alert_class: str = Query("ADVISORY", pattern="^(ADVISORY|MAINTENANCE)$"),
-    session: AsyncSession = Depends(get_session),
+    _pub: Any = require_policy("contacts.unsubscribe"),
 ) -> Dict[str, Any]:
     token_hash = hash_unsubscribe_token(token)
-    c = (await session.execute(select(Contact).where(Contact.unsubscribe_token_hash == token_hash))).scalar_one_or_none()
-    if c is None:
-        raise HTTPException(status_code=404, detail="Invalid or expired unsubscribe token")
-    opted = sorted(set(c.opted_out_classes or []) | {alert_class})
-    c.opted_out_classes = opted
-    await session.commit()
-    return {"status": "unsubscribed", "contact_id": c.id, "opted_out_classes": opted}
+    from sqlalchemy import text as sa_text
+    sm = get_app_session_maker()
+    async with sm() as session:
+        async with session.begin():
+            row = (
+                await session.execute(
+                    sa_text("SELECT resolve_unsubscribe_contact(:th, :cls) AS cid"),
+                    {"th": token_hash, "cls": alert_class},
+                )
+            ).mappings().first()
+            if row is None or row["cid"] is None:
+                raise HTTPException(status_code=404, detail="Invalid or expired unsubscribe token")
+            return {"status": "unsubscribed", "contact_id": int(row["cid"]), "opted_out_class": alert_class}
 
 
 @router.get("/channels", summary="List Channel Configs (Secrets Masked)")
 async def list_channels(
-    org_id: str = Depends(get_current_org),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("channels.admin"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> List[Dict[str, Any]]:
     rows = (
-        await session.execute(select(ChannelConfig).where(ChannelConfig.org_id == org_id).order_by(ChannelConfig.id.asc()))
+        await session.execute(select(ChannelConfig).where(ChannelConfig.org_id == principal.org_id).order_by(ChannelConfig.id.asc()))
     ).scalars().all()
     return [
         {
@@ -888,9 +976,10 @@ async def list_channels(
 @router.post("/channels", dependencies=[Depends(_rate_limit_mutating)], summary="Register Channel Config (Write-Only Secret)")
 async def create_channel(
     req: ChannelConfigIn,
-    org_id: str = Depends(get_current_org),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("channels.admin"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Dict[str, Any]:
+    org_id = principal.org_id
     secret_ref: Optional[str] = None
     if req.secret_env_var:
         secret_ref = f"env:{req.secret_env_var.strip()}"
@@ -918,7 +1007,18 @@ async def create_channel(
         enabled=req.enabled,
     )
     session.add(ch)
-    await session.commit()
+    await session.flush()
+    await record_security_event(
+        session,
+        org_id=org_id,
+        actor_user_id=principal.user_id,
+        event_type="CHANNEL_CONFIG_CREATED",
+        target_type="CHANNEL",
+        target_id=str(ch.id),
+        ip_address=principal.ip_address,
+        user_agent=principal.user_agent,
+        details={"channel_type": ch.channel_type, "is_test_sink": ch.is_test_sink},
+    )
     return {
         "id": ch.id,
         "name": ch.name,
@@ -930,7 +1030,8 @@ async def create_channel(
 @router.post("/contacts/test-send", dependencies=[Depends(_rate_limit_test_send)], summary="Send Labelled TEST Notification (Never Logged As Alert)")
 async def send_test_notification(
     req: TestSendRequest,
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("channels.admin"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Dict[str, Any]:
     """Send an explicit [TEST] notification cleanly without writing an Alert row."""
     now = datetime.datetime.now(datetime.timezone.utc)
@@ -962,9 +1063,13 @@ async def send_test_notification(
     secret_val: Optional[str] = None
 
     if req.channel_config_id is not None:
-        ch = (await session.execute(select(ChannelConfig).where(ChannelConfig.id == req.channel_config_id))).scalar_one_or_none()
+        ch = (
+            await session.execute(
+                select(ChannelConfig).where(ChannelConfig.org_id == principal.org_id, ChannelConfig.id == req.channel_config_id)
+            )
+        ).scalar_one_or_none()
         if ch is None:
-            raise HTTPException(status_code=404, detail="ChannelConfig not found")
+            raise HTTPException(status_code=404, detail="Resource not found")
         ch_type = ch.channel_type
         is_test_sink = ch.is_test_sink or ch_type in ("MAILPIT", "MOCK")
         if ch.secret_ref:
@@ -975,9 +1080,12 @@ async def send_test_notification(
             target_url = ch.endpoint_or_host
 
     if req.contact_id is not None and not target_email:
-        contact = (await session.execute(select(Contact).where(Contact.id == req.contact_id))).scalar_one_or_none()
-        if contact:
-            target_email = contact.email
+        contact = (
+            await session.execute(select(Contact).where(Contact.org_id == principal.org_id, Contact.id == req.contact_id))
+        ).scalar_one_or_none()
+        if contact is None:
+            raise HTTPException(status_code=404, detail="Resource not found")
+        target_email = contact.email
 
     res: DeliveryResult
     if ch_type in ("EMAIL", "MAILPIT"):
@@ -1021,10 +1129,13 @@ async def list_notifications(
     alert_id: Optional[int] = Query(None),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
-    org_id: str = Depends(get_current_org),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.config_read"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Dict[str, Any]:
+    org_id = principal.org_id
     conds = [NotificationJob.org_id == org_id]
+    if principal.role == ROLE_MAINTENANCE:
+        conds.append(NotificationJob.alert_id.in_(select(Alert.id).where(Alert.org_id == org_id, Alert.alert_class == "MAINTENANCE")))
     if status:
         conds.append(NotificationJob.status == status)
     if alert_id is not None:
@@ -1081,7 +1192,9 @@ async def list_notifications(
 
 
 @router.get("/notifications/webhook-schema", response_model=WebhookNotificationPayload, summary="Outbound Signed Webhook Payload Schema")
-async def get_webhook_payload_schema() -> WebhookNotificationPayload:
+async def get_webhook_payload_schema(
+    _principal: AuthPrincipal = require_policy("alerts.config_read"),
+) -> WebhookNotificationPayload:
     """Returns canonical Stage 7 signed webhook payload schema documented in OpenAPI."""
     return WebhookNotificationPayload(
         event_type="alert.created",
@@ -1095,13 +1208,15 @@ async def get_feedback_summary(
     structure_id: Optional[str] = Query(None),
     detector_id: Optional[str] = Query(None),
     format: str = Query("json", pattern="^(json|csv)$"),
-    session: AsyncSession = Depends(get_session),
+    principal: AuthPrincipal = require_policy("alerts.feedback_read"),
+    session: AsyncSession = Depends(get_scoped_session),
 ) -> Any:
     """Summarize operator FALSE_ALARM labels by reason code & detector; read-only human review only."""
-    fb_conds = []
-    al_conds = [Alert.migrated.is_(False)]
-    rec_conds = []
+    fb_conds = [FalseAlarmFeedback.org_id == principal.org_id]
+    al_conds = [Alert.org_id == principal.org_id, Alert.migrated.is_(False)]
+    rec_conds = [Recording.org_id == principal.org_id]
     if structure_id:
+        await _ensure_structure_in_org(session, structure_id, principal.org_id)
         fb_conds.append(FalseAlarmFeedback.structure_id == structure_id)
         al_conds.append(Alert.structure_id == structure_id)
         rec_conds.append(Recording.structure_id == structure_id)
@@ -1118,6 +1233,17 @@ async def get_feedback_summary(
         by_reason[r.reason_code] += 1
 
     if format == "csv":
+        await record_security_event(
+            session,
+            org_id=principal.org_id,
+            actor_user_id=principal.user_id,
+            actor_api_key_id=principal.api_key_id,
+            event_type="FEEDBACK_CSV_EXPORT",
+            target_type="FEEDBACK",
+            target_id=structure_id or "*",
+            ip_address=principal.ip_address,
+            user_agent=principal.user_agent,
+        )
         lines = ["id,alert_id,structure_id,detector_id,detector_version_id,reason_code,actor,score,temperature_c,created_at"]
         for r in fb_rows:
             lines.append(

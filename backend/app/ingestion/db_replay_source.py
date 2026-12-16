@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import RawChunk
-from app.db.session import get_async_session_maker
+from app.db.session import bind_tenant_context, get_app_session_maker, get_async_session_maker
 from app.ingestion.base import EventType, Frame, IngestionSource, IngestionStreamItem, LifecycleEvent
 
 logger = logging.getLogger("SHM.DbReplaySource")
@@ -40,6 +40,7 @@ class DatabaseReplaySource(IngestionSource):
         source_namespace: str = "live",
         replay_namespace: Optional[str] = None,
         session_maker: Optional[async_sessionmaker[AsyncSession]] = None,
+        org_id: str = "default_org",
     ) -> None:
         super().__init__(name="db_replay", structure_id=structure_id, source_id=f"db_replay_{structure_id}")
         self.t_from = t_from
@@ -47,7 +48,8 @@ class DatabaseReplaySource(IngestionSource):
         self.speed = float(speed)
         self.source_namespace = source_namespace
         self.replay_namespace = replay_namespace or f"replay_{uuid.uuid4().hex[:8]}"
-        self._session_maker = session_maker or get_async_session_maker()
+        self.org_id = org_id
+        self._session_maker = session_maker or get_app_session_maker()
 
     async def stop(self) -> None:
         self._is_running = False
@@ -57,8 +59,10 @@ class DatabaseReplaySource(IngestionSource):
     async def stream(self) -> AsyncIterator[IngestionStreamItem]:
         self._is_running = True
         async with self._session_maker() as session:
+            await bind_tenant_context(session, getattr(self, "org_id", "default_org"))
             stmt = (
                 select(RawChunk)
+                .where(RawChunk.org_id == getattr(self, "org_id", "default_org"))
                 .where(RawChunk.structure_id == self.structure_id)
                 .where(RawChunk.run_namespace == self.source_namespace)
                 .where(RawChunk.time >= self.t_from)

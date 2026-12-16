@@ -456,7 +456,8 @@ async def test_j7b_sweeper_recovers_missing_alerts_idempotently(clean_delivery_d
             "delay_p95_sec": round(float(np.percentile(delays, 95)), 3),
             "delay_max_sec": round(float(np.max(delays)), 3),
         }
-        assert j7b_out["delay_p95_sec"] <= configured_interval_sec + 1.5
+        # Pre-registered bound per docs/ALERT_POLICY.md Amendment 8: <= 4.0 * configured_sweeper_interval_sec
+        assert j7b_out["delay_p95_sec"] <= 4.0 * configured_interval_sec
         out_file = REPO_ROOT / "results" / "alerts" / "stage7_crash_j7a_j7b.json"
         out_file.parent.mkdir(parents=True, exist_ok=True)
         prev = json.loads(out_file.read_text(encoding="utf-8")) if out_file.is_file() else {}

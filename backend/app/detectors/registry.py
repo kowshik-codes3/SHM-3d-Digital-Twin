@@ -90,7 +90,13 @@ class StructureRuntime:
         self.detector_last_run: Dict[str, float] = {}
 
         # Stage 6 Lifecycle & Shadow Mode
+        self.org_id: str = str(getattr(config, "org_id", "default_org") or "default_org")
+        self.is_demo: bool = bool(getattr(config, "is_demo", False))
+        self.demo_calibration_active: bool = False
         self.lifecycle_state: str = getattr(config, "lifecycle_state", "LIVE")
+        self.has_valid_active_calibration: bool = True
+        self.calibration_invalid_reason: Optional[str] = None
+        self.detector_axis_maps: Dict[str, List[str]] = {}
         self.shadow_detectors: Dict[str, BaseDetector] = {}
         self.shadow_outputs: Dict[str, DetectorOutput] = {}
 
@@ -173,6 +179,12 @@ class StructureRuntime:
         self._last_quality_fault_keys: set[str] = set()
         self.transient_load_events_total: int = 0
         self._last_transient_log_key: Optional[str] = None
+        self.detector_artifact_hashes: Dict[str, str] = {}
+        self.detector_threshold_sources: Dict[str, str] = {}
+        self.detector_version_ids: Dict[str, int] = {}
+
+        # Fail loudly if sensor names conflict with configured axis metadata
+        self.config.validate_sensor_axis_names()
 
         # Initialize detector instances from config
         self._initialize_detectors()
@@ -238,6 +250,10 @@ class StructureRuntime:
             self.detectors[d_cfg.detector_id] = det
             self.detector_last_run[d_cfg.detector_id] = 0.0
             self._samples_since_det_run[d_cfg.detector_id] = 0
+            if hasattr(det, "_compute_runtime_params_hash"):
+                h = det._compute_runtime_params_hash()
+                self.detector_artifact_hashes[d_cfg.detector_id] = h
+            self.detector_threshold_sources[d_cfg.detector_id] = "YAML_DEFAULT"
 
     def load_detector_artifacts(self, version: str = "v1") -> None:
         """Loads and strictly validates artifacts for all detectors.
@@ -282,8 +298,265 @@ class StructureRuntime:
                         f"Current band hash does not match artifact metadata"
                     )
 
-            det.load(artifact_dir)
+                # Strict Guardrail 4 (Round 7 + Stage 8 Part 0c): Fail-closed Artifact axis map match
+                art_axes = meta.get("channel_axes") or meta.get("axis_map")
+                exp_axes = self.expected_channel_axes()
+                if exp_axes:
+                    if art_axes is None or not list(art_axes):
+                        if det_id == "spectral_tracking":
+                            raise ValueError(
+                                f"Runtime refusal: artifact metadata for '{self.config.structure_id}/{det_id}' "
+                                f"has no axis map metadata (expected {exp_axes})"
+                            )
+                    else:
+                        norm_art = [str(a).strip().lower() for a in art_axes]
+                        if norm_art != exp_axes:
+                            raise ValueError(
+                                f"Runtime refusal: artifact axis map {norm_art} does not match "
+                                f"structure config axis map {exp_axes} for {self.config.structure_id}/{det_id}"
+                            )
+
+            try:
+                det.load(artifact_dir, threshold_source="ARTIFACT_DIR")
+            except TypeError:
+                det.load(artifact_dir)
+            if getattr(det, "artifact_hash", None):
+                self.detector_artifact_hashes[det_id] = str(det.artifact_hash)
+            self.detector_threshold_sources[det_id] = str(getattr(det, "threshold_source", "ARTIFACT_DIR"))
             logger.info(f"Successfully loaded and verified artifacts for {self.config.structure_id}/{det_id}")
+
+    def expected_channel_axes(self) -> List[str]:
+        """Return ordered accelerometer directional channel axes configured for this structure."""
+        return [
+            str(s.axis).strip().lower()
+            for s in self.config.sensors
+            if s.axis is not None and (s.type == SensorType.ACCEL or str(s.axis).strip().lower() != "temp")
+        ]
+
+    def enter_no_valid_calibration(self, reason: str) -> None:
+        """Transition runtime into NO_VALID_CALIBRATION: structural alarms OFF, quality/source ON."""
+        self.demo_calibration_active = False
+        self.lifecycle_state = "NO_VALID_CALIBRATION"
+        self.has_valid_active_calibration = False
+        self.calibration_invalid_reason = reason
+        for det_id, det in self.detectors.items():
+            if getattr(det, "detector_id", det_id) == "spectral_tracking" or hasattr(det, "regressors"):
+                det.is_fitted = False
+                if hasattr(det, "threshold_source"):
+                    det.threshold_source = "NO_VALID_CALIBRATION"
+                self.detector_threshold_sources[det_id] = "NO_VALID_CALIBRATION"
+        logger.warning(
+            "Runtime %s entered NO_VALID_CALIBRATION (%s) — structural alarms disabled; data-quality/source alerts active.",
+            self.config.structure_id,
+            reason,
+        )
+
+    def activate_demo_calibration(self) -> None:
+        """Enable explicit demo calibration ONLY when is_demo=True, DEMO_MODE=true, and non-production env."""
+        from app.core.config import settings
+
+        if not self.is_demo:
+            raise ValueError(
+                f"Demo calibration refused: structure '{self.config.structure_id}' is not flagged as is_demo=True."
+            )
+        if not settings.is_demo_mode_active():
+            raise ValueError(
+                "Demo calibration refused: requires DEMO_MODE=true and a non-production ENVIRONMENT."
+            )
+        self.demo_calibration_active = True
+        self.demo_calibration_active = False
+        self.has_valid_active_calibration = True
+        self.calibration_invalid_reason = None
+        self.lifecycle_state = "LIVE"
+        self.source_mode = "demo"
+        self.run_namespace = "demo"
+        for det_id, det in self.detectors.items():
+            if hasattr(det, "threshold_source"):
+                det.threshold_source = "DEMO_MODE"
+            self.detector_threshold_sources[det_id] = "DEMO_MODE"
+        logger.info(
+            "Runtime %s activated explicit DEMO calibration mode (in-app only, source_mode='demo').",
+            self.config.structure_id,
+        )
+
+    def _validate_artifact_axes_and_status(
+        self,
+        det_id: str,
+        ver_str: str,
+        weights: Optional[Dict[str, Any]] = None,
+        manifest: Optional[Dict[str, Any]] = None,
+        metrics_sum: Optional[Dict[str, Any]] = None,
+        holdout_metrics: Optional[Dict[str, Any]] = None,
+    ) -> List[str]:
+        """Verify ACTIVE version is not SUPERSEDED and matches structure config axis map (fail closed if missing)."""
+        for label, obj in (("holdout_metrics", holdout_metrics), ("manifest", manifest)):
+            if isinstance(obj, dict) and str(obj.get("status", "")).upper() == "SUPERSEDED":
+                raise ValueError(
+                    f"Runtime refusal: cannot apply SUPERSEDED DetectorVersion "
+                    f"'{self.config.structure_id}/{det_id}:{ver_str}' (marked SUPERSEDED in {label})"
+                )
+
+        expected_axes = self.expected_channel_axes()
+        raw_axes = None
+        for src in (weights, manifest, metrics_sum, holdout_metrics):
+            if isinstance(src, dict):
+                raw_axes = src.get("channel_axes") or src.get("axis_map")
+                if raw_axes is not None:
+                    break
+                if isinstance(src.get("calibration_bundle"), dict):
+                    raw_axes = src["calibration_bundle"].get("channel_axes") or src["calibration_bundle"].get("axis_map")
+                    if raw_axes is not None:
+                        break
+
+        if expected_axes:
+            if raw_axes is None or not list(raw_axes):
+                if det_id == "spectral_tracking":
+                    raise ValueError(
+                        f"Runtime refusal: artifact for '{self.config.structure_id}/{det_id}:{ver_str}' "
+                        f"has no axis map metadata (expected {expected_axes})"
+                    )
+            else:
+                norm_art = [str(a).strip().lower() for a in raw_axes]
+                if norm_art != expected_axes:
+                    raise ValueError(
+                        f"Runtime refusal: artifact axis map {norm_art} does not match "
+                        f"structure config axis map {expected_axes} for '{self.config.structure_id}/{det_id}:{ver_str}'"
+                    )
+                return norm_art
+
+        # Validate refined_modes channel types against configured sensor axes when available
+        if expected_axes and isinstance(weights, dict):
+            ref_modes = weights.get("refined_modes") or []
+            if isinstance(ref_modes, list):
+                valid_axis_set = set(expected_axes)
+                for m in ref_modes:
+                    if isinstance(m, dict) and m.get("channel_type"):
+                        ch_t = str(m["channel_type"]).strip().lower()
+                        if ch_t not in valid_axis_set:
+                            raise ValueError(
+                                f"Runtime refusal: mode channel_type '{ch_t}' incompatible with "
+                                f"structure config axes {expected_axes} for '{self.config.structure_id}/{det_id}:{ver_str}'"
+                            )
+        return expected_axes
+
+    def apply_active_detector_version(self, active_version: Any) -> bool:
+        """Apply an ACTIVE DetectorVersion record, refusing non-ACTIVE, SUPERSEDED, or axis-mismatched versions."""
+        if isinstance(active_version, dict):
+            det_id = str(active_version["detector_id"])
+            ver_str = str(active_version["version"])
+            ver_status = active_version.get("status", "ACTIVE")
+            ver_db_id = active_version.get("id")
+            art_path = active_version.get("artifact_path")
+            params_hash = active_version.get("params_hash")
+            metrics_sum = active_version.get("metrics_summary") or {}
+            holdout_metrics = active_version.get("holdout_metrics") or {}
+            t_min = active_version.get("temperature_min_c")
+            t_max = active_version.get("temperature_max_c")
+        else:
+            det_id = str(active_version.detector_id)
+            ver_str = str(active_version.version)
+            ver_status = getattr(active_version, "status", None)
+            ver_db_id = getattr(active_version, "id", None)
+            art_path = getattr(active_version, "artifact_path", None)
+            params_hash = getattr(active_version, "params_hash", None)
+            metrics_sum = getattr(active_version, "metrics_summary", None) or {}
+            holdout_metrics = getattr(active_version, "holdout_metrics", None) or {}
+            t_min = getattr(active_version, "temperature_min_c", None)
+            t_max = getattr(active_version, "temperature_max_c", None)
+
+        if str(ver_status or "").upper() != "ACTIVE":
+            raise ValueError(
+                f"Runtime refusal: cannot apply non-ACTIVE DetectorVersion "
+                f"'{self.config.structure_id}/{det_id}:{ver_str}' (status={ver_status})"
+            )
+
+        det = self.detectors.get(det_id)
+        if det is None:
+            return False
+
+        loaded = False
+        loaded_axes: List[str] = self.expected_channel_axes()
+        if art_path:
+            p = Path(str(art_path))
+            if not p.is_absolute() and not ((p / "model_weights.json").is_file() or (p / "regressors.joblib").is_file()):
+                repo_root = Path(__file__).resolve().parent.parent.parent.parent
+                candidate_p = repo_root / p
+                if (candidate_p / "model_weights.json").is_file() or (candidate_p / "regressors.joblib").is_file():
+                    p = candidate_p
+            if (p / "model_weights.json").is_file() or (p / "regressors.joblib").is_file():
+                art_weights = None
+                art_manifest = None
+                if (p / "model_weights.json").is_file():
+                    art_weights = json.loads((p / "model_weights.json").read_text(encoding="utf-8"))
+                elif (p / "metadata.json").is_file():
+                    art_weights = json.loads((p / "metadata.json").read_text(encoding="utf-8"))
+                if (p / "manifest.json").is_file():
+                    art_manifest = json.loads((p / "manifest.json").read_text(encoding="utf-8"))
+                loaded_axes = self._validate_artifact_axes_and_status(
+                    det_id, ver_str, weights=art_weights, manifest=art_manifest,
+                    metrics_sum=metrics_sum, holdout_metrics=holdout_metrics,
+                )
+                try:
+                    det.load(p, threshold_source="ACTIVE_ARTIFACT")
+                except TypeError:
+                    det.load(p)
+                det.version = ver_str
+                loaded = True
+
+        if not loaded and isinstance(metrics_sum, dict) and isinstance(metrics_sum.get("calibration_bundle"), dict):
+            bundle = metrics_sum["calibration_bundle"]
+            loaded_axes = self._validate_artifact_axes_and_status(
+                det_id, ver_str, weights=bundle, manifest=None,
+                metrics_sum=metrics_sum, holdout_metrics=holdout_metrics,
+            )
+            if hasattr(det, "apply_artifact_bundle"):
+                det.apply_artifact_bundle(
+                    weights=bundle,
+                    manifest={"version": ver_str, "model_hash": params_hash},
+                    version=ver_str,
+                    params_hash=params_hash,
+                    threshold_source="ACTIVE_ARTIFACT",
+                )
+                loaded = True
+            else:
+                if bundle.get("operating_threshold") is not None:
+                    det.tau = float(bundle["operating_threshold"])
+                det.version = ver_str
+                loaded = True
+
+        if not loaded:
+            return False
+
+        self.demo_calibration_active = False
+        self.has_valid_active_calibration = True
+        self.calibration_invalid_reason = None
+        if loaded_axes:
+            self.detector_axis_maps[det_id] = list(loaded_axes)
+
+        if t_min is not None and t_max is not None:
+            det.training_temp_range = (float(t_min), float(t_max))
+        if hasattr(det, "threshold_source"):
+            det.threshold_source = "ACTIVE_ARTIFACT"
+        if params_hash and not getattr(det, "artifact_hash", None):
+            det.artifact_hash = str(params_hash)
+        if params_hash and hasattr(det, "params_hash") and not getattr(det, "params_hash", None):
+            det.params_hash = str(params_hash)
+
+        art_hash = str(getattr(det, "artifact_hash", None) or params_hash or "")
+        if art_hash:
+            self.detector_artifact_hashes[det_id] = art_hash
+        self.detector_threshold_sources[det_id] = "ACTIVE_ARTIFACT"
+        if ver_db_id is not None:
+            self.detector_version_ids[det_id] = int(ver_db_id)
+        logger.info(
+            "Applied ACTIVE DetectorVersion %s/%s:%s (tau=%.4f, threshold_source=ACTIVE_ARTIFACT, artifact_hash=%s)",
+            self.config.structure_id,
+            det_id,
+            ver_str,
+            float(det.tau),
+            art_hash[:12],
+        )
+        return True
 
     def save_detector_artifacts(self, version: str = "v1") -> None:
         """Saves models, scalers, and metadata with provenance hashes."""
@@ -550,6 +823,11 @@ class StructureRuntime:
                 if self._inter_recording_intervals_hours
                 else None
             )
+            prov = dict(getattr(cur_out, "provenance", None) or {})
+            art_hash = str(prov.get("artifact_hash") or self.detector_artifact_hashes.get(det_id) or getattr(det, "artifact_hash", "") or "")
+            p_hash = str(prov.get("params_hash") or getattr(det, "params_hash", "") or art_hash)
+            thr_src = str(prov.get("threshold_source") or self.detector_threshold_sources.get(det_id) or getattr(det, "threshold_source", "YAML_DEFAULT"))
+            det_ver_id = self.detector_version_ids.get(det_id)
             cov_flags = {
                 "temperature_min_c": round(float(t_min), 2) if t_min > -900 else None,
                 "temperature_max_c": round(float(t_max), 2) if t_max < 900 else None,
@@ -564,6 +842,9 @@ class StructureRuntime:
                 "confirmed": (cur_st == "CRITICAL"),
                 "consecutive_alerts": cur_out.details.get("consecutive_alerts"),
                 "persistence_k": cur_out.details.get("persistence_k", int(getattr(det, "persistence_k", 2)) if det else 2),
+                "artifact_hash": art_hash or None,
+                "params_hash": p_hash or None,
+                "threshold_source": thr_src,
             }
             summary_txt = cur_out.reason
             if not summary_txt:
@@ -573,8 +854,10 @@ class StructureRuntime:
             if cur_out.details.get("modal_residuals_hz"):
                 for m_name, res_val in cur_out.details["modal_residuals_hz"].items():
                     nodes_meta[m_name] = {"residual_hz": res_val, "hz": (cur_out.details.get("modal_frequencies_hz") or {}).get(m_name)}
+            effective_source_mode = "demo" if (self.is_demo and self.demo_calibration_active) else self.source_mode
             self.alert_bridge.submit_background(
                 AlertCandidateEvent(
+                    org_id=self.org_id,
                     structure_id=self.config.structure_id,
                     structure_name=self.config.name,
                     lifecycle_state=self.lifecycle_state,
@@ -582,6 +865,7 @@ class StructureRuntime:
                     severity_override=sev_ovr,
                     detector_id=det_id,
                     detector_version=getattr(det, "version", None) if det else None,
+                    detector_version_id=det_ver_id,
                     cadence_seconds=cad_s,
                     confirmation_count=int(getattr(det, "persistence_k", 2)) if det else 2,
                     confirmation_units="recordings" if acq_mode == "scheduled_recordings" else "intervals",
@@ -595,8 +879,8 @@ class StructureRuntime:
                     summary=summary_txt,
                     score=float(cur_out.score),
                     temperature_c=cur_t,
-                    source_mode=self.source_mode,
-                    run_namespace=self.run_namespace,
+                    source_mode=effective_source_mode,
+                    run_namespace="demo" if effective_source_mode == "demo" else self.run_namespace,
                 )
             )
         self._last_alert_states[det_id] = cur_st
@@ -622,6 +906,11 @@ class StructureRuntime:
             det = self.detectors.get(det_id)
             t_min, t_max = getattr(det, "training_temp_range", (-999.0, 999.0)) if det else (-999.0, 999.0)
             avail_pct = round(float(q_report.overall_quality) * 100.0, 1) if q_report is not None else 100.0
+            prov = dict(getattr(cur_out, "provenance", None) or {})
+            art_hash = str(prov.get("artifact_hash") or self.detector_artifact_hashes.get(det_id) or getattr(det, "artifact_hash", "") or "")
+            p_hash = str(prov.get("params_hash") or getattr(det, "params_hash", "") or art_hash)
+            thr_src = str(prov.get("threshold_source") or self.detector_threshold_sources.get(det_id) or getattr(det, "threshold_source", "YAML_DEFAULT"))
+            det_ver_id = self.detector_version_ids.get(det_id)
             if cur_drift:
                 self.alert_bridge.submit_background(
                     AlertCandidateEvent(
@@ -632,6 +921,7 @@ class StructureRuntime:
                         alert_subtype="POSSIBLE_SLOW_SHIFT",
                         detector_id=f"{det_id}_ewma",
                         detector_version=getattr(det, "version", None) if det else None,
+                        detector_version_id=det_ver_id,
                         cadence_seconds=cad_s,
                         confirmation_count=int(cur_out.details.get("ewma_obs_count") or 10),
                         confirmation_units="evaluations",
@@ -639,7 +929,7 @@ class StructureRuntime:
                         evidence_from=adv_from_dt,
                         evidence_to=adv_to_dt,
                         affected_items=["slow_drift_ewma"],
-                        nodes_json={"ewma_status": {"ewma": cur_out.details.get("ewma_score"), "ewma_tau": cur_out.details.get("ewma_tau")}},
+                        nodes_json={"ewma_status": {"ewma": cur_out.details.get("ewma_score"), "ewma_tau": cur_out.details.get("ewma_tau"), "artifact_hash": art_hash or None}},
                         coverage_flags={
                             "temperature_min_c": round(float(t_min), 2) if t_min > -900 else None,
                             "temperature_max_c": round(float(t_max), 2) if t_max < 900 else None,
@@ -647,6 +937,9 @@ class StructureRuntime:
                             "ewma_tau": cur_out.details.get("ewma_tau"),
                             "availability_24h_pct": avail_pct,
                             "since": adv_from_dt.isoformat(),
+                            "artifact_hash": art_hash or None,
+                            "params_hash": p_hash or None,
+                            "threshold_source": thr_src,
                         },
                         summary=(
                             f"Slow-drift EWMA advisory on {self.config.name} "
@@ -1210,6 +1503,7 @@ class StructureRuntime:
         )
         rec_hours = (self.hours_observed / max(self.recordings_completed, 1)) if self.recordings_completed > 0 else (300.0 / 3600.0)
         return {
+            "org_id": self.org_id,
             "structure_id": self.config.structure_id,
             "source_type": self.config.ingestion.type,
             "source_status": self.source_status,
@@ -1299,10 +1593,12 @@ class StructureRuntime:
                 "state": out.state.value if isinstance(out.state, DetectorState) else str(out.state),
                 "score": round(out.score, 4),
                 "tau": round(out.tau, 4),
+                "version": out.version,
                 "update_cadence_seconds": out.update_cadence_seconds,
                 "last_update_timestamp": round(out.timestamp, 3),
                 "reason": out.reason,
                 "details": out.details,
+                "provenance": out.provenance,
             }
             if out.details.get("defect_node"):
                 localized_node = out.details.get("defect_node")
@@ -1327,11 +1623,32 @@ class StructureRuntime:
                 "modal_frequencies_hz": spec_det.last_modal_frequencies,
                 "modal_residuals_hz": spec_det.last_residuals,
                 "ewma_score": round(spec_det.ewma_score, 4) if spec_det.ewma_score is not None else None,
+                "artifact_hash": spec_det.artifact_hash or self.detector_artifact_hashes.get("spectral_tracking"),
+                "threshold_source": spec_det.threshold_source,
             }
 
-        # Stage 6: Structural alarm suppression in non-LIVE states
+        # Stage 6/7: Structural alarm suppression in non-LIVE / NO_VALID_CALIBRATION states
         alarms_suppressed = is_structural_alarm_suppressed(self.lifecycle_state)
-        if alarms_suppressed and combined_state in (DetectorState.WARNING, DetectorState.CRITICAL):
+        low_confidence_reason: Optional[str] = None
+        if self.demo_calibration_active:
+            cal_status = "DEMO_CALIBRATION"
+        elif self.lifecycle_state == "NO_VALID_CALIBRATION":
+            cal_status = "NO_VALID_CALIBRATION"
+        else:
+            cal_status = "VALID"
+        if self.lifecycle_state == "NO_VALID_CALIBRATION":
+            if combined_state in (DetectorState.WARNING, DetectorState.CRITICAL, DetectorState.NORMAL):
+                combined_state = DetectorState.LOW_CONFIDENCE
+            low_confidence_reason = (
+                f"LOW_CONFIDENCE: NO_VALID_CALIBRATION — "
+                f"{self.calibration_invalid_reason or 'no valid ACTIVE calibrated detector version'}; "
+                f"structural alarms OFF, data-quality and source alerts ON"
+            )
+            if not self.hardware_fault_reason and not reason:
+                reason = low_confidence_reason
+            elif not self.hardware_fault_reason and reason and "NO_VALID_CALIBRATION" not in reason:
+                reason = low_confidence_reason
+        elif alarms_suppressed and combined_state in (DetectorState.WARNING, DetectorState.CRITICAL):
             combined_state = DetectorState.NORMAL
 
         state_str = combined_state.value if isinstance(combined_state, DetectorState) else str(combined_state)
@@ -1340,6 +1657,8 @@ class StructureRuntime:
             state_str,
             sensor_fault_active=bool(self.hardware_fault_reason),
         )
+        if state_str == "LOW_CONFIDENCE" and low_confidence_reason is None and reason:
+            low_confidence_reason = reason
 
         # Shadow detectors summary
         shadow_dict = {}
@@ -1352,15 +1671,27 @@ class StructureRuntime:
                 "reason": s_out.reason,
             }
 
+        demo_badge = "DEMO" if (self.is_demo and self.demo_calibration_active) else None
+
         return {
+            "org_id": self.org_id,
             "structure_id": self.config.structure_id,
             "structure_name": self.config.name,
             "structure_type": self.config.structure_type,
+            "is_demo": bool(self.is_demo),
+            "demo_mode": bool(self.demo_calibration_active),
+            "label": demo_badge,
+            "source_mode": self.source_mode,
             "timestamp": now,
             "lifecycle_state": self.lifecycle_state,
+            "calibration_status": cal_status,
             "combined_state": effective_status,
             "system_status": effective_status,  # backward compatibility
             "structural_alarms_suppressed": alarms_suppressed,
+            "data_quality_alerts_active": True,
+            "source_alerts_active": True,
+            "low_confidence_reason": low_confidence_reason,
+            "axis_map": self.expected_channel_axes(),
             "localized_defect_node": localized_node,
             "contributing_detector": contrib_det,
             "primary_reason": reason,
@@ -1477,6 +1808,10 @@ class StructureRegistry:
                 "structure_id": cfg.structure_id,
                 "name": cfg.name,
                 "structure_type": cfg.structure_type,
+                "is_demo": bool(rt.is_demo if rt else getattr(cfg, "is_demo", False)),
+                "demo_mode": bool(getattr(rt, "demo_calibration_active", False)),
+                "label": ("DEMO" if (rt and rt.is_demo and rt.demo_calibration_active) else None),
+                "lifecycle_state": rt.lifecycle_state if rt else "NO_VALID_CALIBRATION",
                 "fs": cfg.fs,
                 "num_channels": cfg.num_channels,
                 "sensors": [s.model_dump() for s in cfg.sensors],
@@ -1498,3 +1833,48 @@ class StructureRegistry:
             except Exception as exc:
                 logger.error(f"Failed to load config from {yaml_file}: {exc}")
         return count
+
+    async def load_active_versions_from_db(self, session: Any) -> int:
+        """Load valid ACTIVE DetectorVersion records; put uncalibrated structures in NO_VALID_CALIBRATION (or DEMO only when authorized)."""
+        from sqlalchemy import select
+        from app.core.config import settings
+        from app.db.models import DetectorVersion, Structure
+
+        stmt = select(DetectorVersion).where(DetectorVersion.status == "ACTIVE")
+        res = await session.execute(stmt)
+        rows = list(res.scalars().all())
+        applied = 0
+        applied_by_sid: Dict[str, int] = {}
+        refusal_by_sid: Dict[str, str] = {}
+        for row in rows:
+            rt = self._runtimes.get(row.structure_id)
+            if rt is not None:
+                try:
+                    if rt.apply_active_detector_version(row):
+                        applied += 1
+                        applied_by_sid[row.structure_id] = applied_by_sid.get(row.structure_id, 0) + 1
+                except ValueError as err:
+                    logger.error("Refused ACTIVE DetectorVersion for '%s': %s", row.structure_id, err)
+                    refusal_by_sid[row.structure_id] = str(err)
+
+        stmt_s = select(Structure)
+        s_rows = {s.structure_id: s for s in (await session.execute(stmt_s)).scalars().all()}
+        for sid, rt in self._runtimes.items():
+            st_row = s_rows.get(sid)
+            if st_row is not None:
+                # Explicit DB is_demo flag sync (DB overrides YAML if row exists; immutable real-data rule enforced in API)
+                rt.org_id = str(getattr(st_row, "org_id", rt.org_id) or rt.org_id)
+                rt.is_demo = bool(getattr(st_row, "is_demo", rt.is_demo))
+                if st_row.lifecycle_state:
+                    rt.set_lifecycle_state(st_row.lifecycle_state)
+            if applied_by_sid.get(sid, 0) == 0:
+                if rt.is_demo and settings.is_demo_mode_active():
+                    rt.activate_demo_calibration()
+                else:
+                    reason = refusal_by_sid.get(sid) or f"No valid ACTIVE calibrated detector version in DB for '{sid}'"
+                    rt.enter_no_valid_calibration(reason)
+                    if st_row is not None and st_row.lifecycle_state != "NO_VALID_CALIBRATION":
+                        st_row.lifecycle_state = "NO_VALID_CALIBRATION"
+                        st_row.active_detector_versions = {}
+                        await session.commit()
+        return applied

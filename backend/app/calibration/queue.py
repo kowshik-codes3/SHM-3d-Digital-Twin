@@ -213,8 +213,15 @@ class CalibrationJobManager:
                     f"Leakage guard violation: {len(overlap)} hold-out item(s) present in fitting partition: {overlap}"
                 )
 
-            # Contamination Guard: active DRIFTING advisory or open alerts during baseline
-            if not job.config_snapshot.get("bypass_contamination_guard", False):
+            # Contamination Guard: active DRIFTING advisory or open alerts during baseline (bypass strictly refused outside tests)
+            if job.config_snapshot.get("bypass_contamination_guard", False):
+                from app.core.config import settings
+                env_name = str(getattr(settings, "ENVIRONMENT", "production")).strip().lower()
+                if env_name not in ("test", "testing"):
+                    raise ValueError(
+                        f"Security violation: bypass_contamination_guard is strictly rejected in '{env_name}' environment."
+                    )
+            else:
                 from app.learning.monitor import LearningPhaseMonitor
                 monitor = LearningPhaseMonitor(session)
                 suff_report = await monitor.evaluate_structure(job.structure_id)

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { API_BASE_URL } from '../config';
+import { apiFetch, canUser } from '../api/client';
 
 const RANGE_OPTIONS = [
   { key: '1h', label: '1 Hour', hours: 1, agg: 'raw' },
@@ -16,7 +16,8 @@ const RANGE_OPTIONS = [
   },
 ];
 
-export default function HistoryView({ structureId }) {
+export default function HistoryView({ structureId, user = null }) {
+  const canStructural = canUser(user, 'structural_history');
   const [rangeKey, setRangeKey] = useState('24h');
   const [loading, setLoading] = useState(false);
   const [frequencies, setFrequencies] = useState([]);
@@ -41,9 +42,9 @@ export default function HistoryView({ structureId }) {
 
     try {
       const [freqRes, resRes, evRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/v1/structures/${structureId}/frequencies?${qs}&agg=${rangeCfg.agg}`),
-        fetch(`${API_BASE_URL}/api/v1/structures/${structureId}/residuals?${qs}&agg=${rangeCfg.agg}`),
-        fetch(`${API_BASE_URL}/api/v1/structures/${structureId}/events?${qs}`),
+        canStructural ? apiFetch(`/api/v1/structures/${structureId}/frequencies?${qs}&agg=${rangeCfg.agg}`) : Promise.resolve({ ok: false }),
+        canStructural ? apiFetch(`/api/v1/structures/${structureId}/residuals?${qs}&agg=${rangeCfg.agg}`) : Promise.resolve({ ok: false }),
+        apiFetch(`/api/v1/structures/${structureId}/events?${qs}`),
       ]);
 
       if (freqRes.ok) {
@@ -64,7 +65,7 @@ export default function HistoryView({ structureId }) {
     } finally {
       setLoading(false);
     }
-  }, [structureId, rangeCfg]);
+  }, [structureId, rangeCfg, canStructural]);
 
   useEffect(() => {
     fetchHistory();

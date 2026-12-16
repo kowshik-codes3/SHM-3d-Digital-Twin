@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.alerts.policy import AlertCandidateEvent
 from app.core.config import settings
 from app.db.models import Alert, AlertHistory, NotificationJob
-from app.db.session import get_async_session_maker
+from app.db.session import bind_tenant_context, get_app_session_maker, get_async_session_maker
 
 logger = logging.getLogger("SHM.AlertRepository")
 
@@ -126,7 +126,7 @@ class AlertRepository:
     """Async repository gateway for PostgreSQL `alerts` + Stage 7 lifecycle queries."""
 
     def __init__(self, session_maker: Optional[async_sessionmaker[AsyncSession]] = None) -> None:
-        self._session_maker = session_maker or get_async_session_maker()
+        self._session_maker = session_maker or get_app_session_maker()
         self._service: Optional[Any] = None
 
     @property
@@ -178,14 +178,29 @@ class AlertRepository:
             updated_at=dt_ts,
         )
         async with self._session_maker() as session:
+            await bind_tenant_context(session, org_id)
             session.add(row)
             await session.commit()
             await session.refresh(row)
             return int(row.id)
 
-    async def acknowledge_alert(self, alert_id: int, actor: str = "operator", note: Optional[str] = None) -> bool:
+    async def acknowledge_alert(
+        self,
+        alert_id: int,
+        actor: str = "operator",
+        note: Optional[str] = None,
+        org_id: Optional[str] = "default_org",
+        auth_origin: str = "authenticated",
+    ) -> bool:
         """Mark an alert ACKNOWLEDGED via Stage 7 state machine (recording audit history)."""
         async with self._session_maker() as session:
+            if org_id:
+                await bind_tenant_context(session, org_id)
+                row_check = (
+                    await session.execute(select(Alert.id).where(Alert.id == alert_id, Alert.org_id == org_id))
+                ).scalar_one_or_none()
+                if row_check is None:
+                    return False
             try:
                 await self.service.apply_user_transition(
                     session,
@@ -193,6 +208,7 @@ class AlertRepository:
                     target_status="ACKNOWLEDGED",
                     actor=actor,
                     note=note,
+                    auth_origin=auth_origin,
                 )
                 await session.commit()
                 return True
@@ -200,7 +216,10 @@ class AlertRepository:
                 return False
             except ValueError:
                 # Preserve legacy idempotent behavior if already acknowledged
-                row = (await session.execute(select(Alert).where(Alert.id == alert_id))).scalar_one_or_none()
+                stmt_chk = select(Alert).where(Alert.id == alert_id)
+                if org_id:
+                    stmt_chk = stmt_chk.where(Alert.org_id == org_id)
+                row = (await session.execute(stmt_chk)).scalar_one_or_none()
                 if row is not None and row.acknowledged:
                     return True
                 raise
@@ -218,15 +237,18 @@ class AlertRepository:
         from_ts: Optional[datetime.datetime] = None,
         to_ts: Optional[datetime.datetime] = None,
         q: Optional[str] = None,
-        org_id: Optional[str] = None,
+        org_id: Optional[str] = "default_org",
         include_demo: Optional[bool] = None,
         source_mode: Optional[str] = None,
         include_reset_demo: bool = False,
+        allowed_classes: Optional[List[str]] = None,
     ) -> Tuple[List[AlertRecord], int]:
         """Fetch paginated alert list. Legacy callers default to alert_class='STRUCTURAL' and hide demo outside DEMO_MODE."""
         conditions = []
         if org_id:
             conditions.append(Alert.org_id == org_id)
+        if allowed_classes is not None:
+            conditions.append(Alert.alert_class.in_([c.upper().strip() for c in allowed_classes]))
         if source_mode:
             conditions.append(Alert.source_mode == source_mode.lower().strip())
         else:
@@ -281,17 +303,31 @@ class AlertRepository:
         select_stmt = select_stmt.order_by(desc(Alert.timestamp), desc(Alert.id)).limit(limit).offset(offset)
 
         async with self._session_maker() as session:
+            if org_id:
+                await bind_tenant_context(session, org_id)
             total = int((await session.execute(count_stmt)).scalar() or 0)
             rows = (await session.execute(select_stmt)).scalars().all()
 
         return [_row_to_record(r) for r in rows], total
 
-    async def get_alert(self, alert_id: int) -> Optional[AlertDetail]:
-        """Fetch full alert detail including history, coverage, and outbox delivery status."""
+    async def get_alert(
+        self,
+        alert_id: int,
+        org_id: Optional[str] = "default_org",
+        allowed_classes: Optional[List[str]] = None,
+    ) -> Optional[AlertDetail]:
+        """Fetch full alert detail within tenant scope. Raises PermissionError if outside allowed_classes."""
         async with self._session_maker() as session:
-            row = (await session.execute(select(Alert).where(Alert.id == alert_id))).scalar_one_or_none()
+            if org_id:
+                await bind_tenant_context(session, org_id)
+            stmt_a = select(Alert).where(Alert.id == alert_id)
+            if org_id:
+                stmt_a = stmt_a.where(Alert.org_id == org_id)
+            row = (await session.execute(stmt_a)).scalar_one_or_none()
             if row is None:
                 return None
+            if allowed_classes is not None and row.alert_class not in {c.upper().strip() for c in allowed_classes}:
+                raise PermissionError(f"Role cannot access alert class '{row.alert_class}'")
             hist_rows = (
                 await session.execute(
                     select(AlertHistory).where(AlertHistory.alert_id == alert_id).order_by(AlertHistory.created_at.asc(), AlertHistory.id.asc())
@@ -346,6 +382,8 @@ class AlertRepository:
         include_demo: Optional[bool] = None,
         source_mode: Optional[str] = None,
         include_reset_demo: bool = False,
+        org_id: Optional[str] = "default_org",
+        allowed_classes: Optional[List[str]] = None,
     ) -> List[AlertStats]:
         """Return summary counts per structure (defaults to alert_class='STRUCTURAL' for legacy parity)."""
         stmt = select(
@@ -357,6 +395,10 @@ class AlertRepository:
             func.count(Alert.id).filter(Alert.acknowledged.is_(False)).label("unacknowledged"),
         ).group_by(Alert.structure_id)
 
+        if org_id:
+            stmt = stmt.where(Alert.org_id == org_id)
+        if allowed_classes is not None:
+            stmt = stmt.where(Alert.alert_class.in_([c.upper().strip() for c in allowed_classes]))
         if structure_id:
             stmt = stmt.where(Alert.structure_id == structure_id)
         if alert_class and alert_class.upper().strip() != "ALL":
@@ -371,6 +413,8 @@ class AlertRepository:
             stmt = stmt.where(Alert.run_namespace != "demo_reset")
 
         async with self._session_maker() as session:
+            if org_id:
+                await bind_tenant_context(session, org_id)
             rows = (await session.execute(stmt)).all()
 
         return [

@@ -6,7 +6,7 @@
  */
 
 import React, { useState } from 'react';
-import { API_BASE_URL } from '../config';
+import { apiFetch, canUser } from '../api/client';
 
 const TYPE_ICONS = {
   bridge: 'merge_type',
@@ -18,11 +18,14 @@ const TYPE_ICONS = {
 
 export default function FleetGrid({
   structures = [],
+  user = null,
   onSelectStructure,
   onNavigate,
   onOpenAddModal,
   onRefresh
 }) {
+  const isAdmin = canUser(user, 'admin');
+  const canOperate = canUser(user, 'operate');
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
@@ -47,7 +50,7 @@ export default function FleetGrid({
     setActionLoading(structureId);
     const endpoint = isRunning ? 'stop' : 'start';
     try {
-      await fetch(`${API_BASE_URL}/api/v1/structures/${structureId}/${endpoint}`, { method: 'POST' });
+      await apiFetch(`/api/v1/structures/${structureId}/${endpoint}`, { method: 'POST' });
       onRefresh && onRefresh();
     } catch (e) {
       console.error(e);
@@ -66,7 +69,7 @@ export default function FleetGrid({
     }
     setActionLoading(structureId);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/structures/${structureId}`, { method: 'DELETE' });
+      const res = await apiFetch(`/api/v1/structures/${structureId}`, { method: 'DELETE' });
       if (res.ok) {
         onRefresh && onRefresh();
       }
@@ -93,13 +96,15 @@ export default function FleetGrid({
           </p>
         </div>
 
-        <button
-          onClick={onOpenAddModal}
-          className="btn-primary"
-        >
-          <span className="material-symbols-outlined text-[18px]">add_circle</span>
-          <span>+ Add Structure</span>
-        </button>
+        {isAdmin && (
+          <button
+            onClick={onOpenAddModal}
+            className="btn-primary"
+          >
+            <span className="material-symbols-outlined text-[18px]">add_circle</span>
+            <span>+ Add Structure</span>
+          </button>
+        )}
       </div>
 
       {/* ── Top KPI Summary Bar ── */}

@@ -1,0 +1,14 @@
+{
+  "artifact_schema_version": "1.0",
+  "structure_id": "kw51",
+  "detector_id": "spectral_tracking",
+  "version": "v_ci_fixture",
+  "model_hash": "9797794fbc8db3eef922345372509f87e0a19ed62325484c63b7cf156793ac6d",
+  "axis_map": [
+    "az",
+    "ay",
+    "az",
+    "az"
+  ],
+  "operating_threshold": 99.5
+}

@@ -23,8 +23,10 @@ from app.ingestion.simulator_source import SimulatorSource
 REPO_ROOT = BACKEND_DIR.parent
 RAW_MAT_PATH = REPO_ROOT / "data" / "kw51" / "ambient_201906" / "ambient_20190601_000000.mat"
 CACHE_H5_PATH = REPO_ROOT / "data" / "kw51" / "cache_50hz" / "ambient_201906_50hz.h5"
+RESAMPLER_CI_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "resampler_ci_fixture_825hz.npz"
 
 
+@pytest.mark.real_data
 def test_kw51_raw_mat_vs_cached_50hz_parity_j6():
     """J.6: EdgeResampler reproduces cached 50 Hz HDF5 samples from raw 825.8 Hz .mat."""
     if not RAW_MAT_PATH.is_file() or not CACHE_H5_PATH.is_file():
@@ -76,6 +78,40 @@ def test_kw51_raw_mat_vs_cached_50hz_parity_j6():
     assert n_cmp >= 14900
     max_abs_diff = float(np.max(np.abs(frame_out.samples[:n_cmp] - cached[:n_cmp])))
     assert max_abs_diff < 1e-4, f"KW51 resampling parity drift too high: max_abs_diff={max_abs_diff}"
+
+
+def test_ci_fixture_raw_resampling_to_50hz_parity():
+    """J.6 (CI Fixture): EdgeResampler reproduces committed 50 Hz reference from 825.8 Hz raw fixture."""
+    assert RESAMPLER_CI_FIXTURE.is_file(), f"Committed CI fixture missing: {RESAMPLER_CI_FIXTURE}"
+    with np.load(RESAMPLER_CI_FIXTURE) as fx:
+        raw = fx["raw_825hz"]
+        expected = fx["expected_50hz"]
+        native_fs = float(fx["native_fs"][0])
+        sids = [str(c) for c in fx["channels"]]
+
+    resampler = EdgeResampler(
+        native_fs=native_fs,
+        target_fs=50.0,
+        filter_type="butter",
+        order=8,
+        cutoff_hz=20.0,
+        mode="block_zero_phase",
+        temp_channel_indices=[4],
+    )
+    frame_in = Frame(
+        structure_id="kw51",
+        sensor_ids=sids,
+        t0=1559347200_000_000_000,
+        fs=native_fs,
+        samples=raw.astype(np.float32),
+        seq=0,
+        source_id="ci_raw",
+    )
+    out_frames = [x for x in resampler.process_frame(frame_in) if isinstance(x, Frame)]
+    assert len(out_frames) == 1
+    assert out_frames[0].samples.shape == expected.shape
+    max_abs_diff = float(np.max(np.abs(out_frames[0].samples - expected)))
+    assert max_abs_diff < 1e-5, f"CI fixture resampling parity drift too high: {max_abs_diff}"
 
 
 def test_chebyshev_anti_alias_filter_and_streaming_mode():

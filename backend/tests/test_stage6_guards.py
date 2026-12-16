@@ -693,3 +693,294 @@ def test_transient_load_state_separates_from_sensor_fault():
     flat[:, 4] = 10.0
     out_flat = det.update(flat)
     assert out_flat.state == DetectorState.SENSOR_FAULT
+
+
+def test_axis_map_mismatch_fails_loudly_and_hdf5_derivation():
+    """HDF5 channel metadata dynamically derives [az,ay,az,az,temp] and fails loudly on mismatch."""
+    from app.evaluation.detectors.spectral_tracker_s1 import SpectralTracker_S1
+    from app.detectors.spectral_tracking import SpectralTrackingDetector
+    from app.schemas.structure_config import (
+        derive_axes_from_channel_names,
+        validate_channel_axis_alignment,
+    )
+
+    h5_channels = ["aBD11Az", "aBD17Ay", "aBD17Az", "aBD23Az", "tVL"]
+    axes = derive_axes_from_channel_names(h5_channels)
+    assert axes == ["az", "ay", "az", "az", "temp"]
+    validate_channel_axis_alignment(h5_channels, axes)
+
+    # Negative control 1: swapped axis on explicit channel name fails loudly
+    with pytest.raises(ValueError, match="Channel/axis mismatch"):
+        validate_channel_axis_alignment(h5_channels, ["ay", "az", "ay", "az", "temp"])
+
+    # Negative control 2: SpectralTracker_S1 rejects conflicting channel_names vs channel_axes
+    with pytest.raises(ValueError, match="Channel/axis mismatch"):
+        SpectralTracker_S1(channel_names=h5_channels, channel_axes=["ay", "az", "ay", "az", "temp"])
+
+    # Negative control 3: SpectralTrackingDetector & StructureConfig reject axis mismatch
+    with pytest.raises(ValueError, match="Channel/axis mismatch"):
+        SpectralTrackingDetector(
+            detector_id="spectral_tracking",
+            sensor_ids=h5_channels,
+            channel_axes=["ay", "az", "ay", "az", "temp"],
+        )
+
+    # Negative control 4: KW51 config rejects HDF5 channels matching old wrong [aBD17Ay, aBD17Az, aBD23Ay, aBD23Az, tVL]
+    kw51_yaml = Path(__file__).resolve().parents[2] / "configs" / "kw51.yaml"
+    kw51_cfg = StructureConfig.from_yaml(kw51_yaml)
+    assert kw51_cfg.validate_hdf5_channels(h5_channels) == ["az", "ay", "az", "az", "temp"]
+    with pytest.raises(ValueError, match="HDF5 channel metadata mismatch"):
+        kw51_cfg.validate_hdf5_channels(["aBD17Ay", "aBD17Az", "aBD23Ay", "aBD23Az", "tVL"])
+
+
+@pytest.mark.asyncio
+async def test_active_artifact_governs_over_yaml_and_propagates_hash(tmp_path, test_session_maker, test_engine):
+    """ACTIVE DetectorVersion strictly overrides YAML threshold defaults and forwards artifact_hash into DetectorOutput & Alerts."""
+    from sqlalchemy import text, update
+    from app.alerts.policy import AlertCandidateEvent
+    from app.alerts.service import AlertService
+    from app.db.models import Alert, AuditLog as _AuditLog
+    from app.detectors.registry import StructureRegistry
+
+    cfg = StructureConfig.from_yaml(Path(__file__).resolve().parents[2] / "configs" / "kw51.yaml")
+    for d in cfg.detectors:
+        if d.detector_id == "spectral_tracking":
+            d.params["operating_threshold_tau"] = 99.9
+
+    reg = StructureRegistry(artifacts_base_dir=tmp_path)
+    rt = reg.add(cfg, load_artifacts=False)
+    det_yaml = rt.detectors["spectral_tracking"]
+    assert det_yaml.tau == pytest.approx(99.9)
+    assert rt.detector_threshold_sources["spectral_tracking"] == "YAML_DEFAULT"
+
+    bundle = {
+        "channel_axes": ["az", "ay", "az", "az"],
+        "temperature_models": [
+            {"coef": [0.0, 0.0], "intercept": 0.51},
+            {"coef": [0.0, 0.0], "intercept": 1.23},
+            {"coef": [0.0, 0.0], "intercept": 1.89},
+            {"coef": [0.0, 0.0], "intercept": 2.43},
+        ],
+        "covariance_inv": np.eye(4).tolist(),
+        "operating_threshold": 18.5,
+        "ewma_tau": 7.25,
+        "coverage": {"temp_min_c": 1.5, "temp_max_c": 23.5, "healthy_hours": 100.0},
+    }
+    ver_tag = f"v_test_fixture_{uuid.uuid4().hex[:6]}"
+    art_dir = package_artifact_bundle(
+        base_artifacts_dir=tmp_path / "artifacts",
+        structure_id="kw51",
+        detector_id="spectral_tracking",
+        version=ver_tag,
+        model_payload=bundle,
+        dataset_snapshot_hash="snap_active_test",
+    )
+    loaded_art = load_artifact_bundle(art_dir)
+    expected_hash = loaded_art["manifest"]["model_hash"]
+
+    async with test_session_maker() as session:
+        res_s = await session.execute(select(Structure).where(Structure.structure_id == "kw51"))
+        s_row = res_s.scalar_one_or_none()
+        prev_lifecycle_state = None
+        if s_row is None:
+            s_row = Structure(
+                structure_id="kw51",
+                org_id="default_org",
+                name="KW51 Railway Arch Bridge",
+                structure_type="bridge",
+                lifecycle_state="LIVE",
+            )
+            session.add(s_row)
+            await session.commit()
+        else:
+            prev_lifecycle_state = s_row.lifecycle_state
+            if s_row.lifecycle_state != "LIVE":
+                s_row.lifecycle_state = "LIVE"
+                await session.commit()
+
+        await session.execute(
+            update(DetectorVersion)
+            .where(DetectorVersion.structure_id == "kw51", DetectorVersion.detector_id == "spectral_tracking", DetectorVersion.status == "ACTIVE")
+            .values(status="RETIRED")
+        )
+        now_prom = datetime.datetime.now(datetime.timezone.utc)
+        dv = DetectorVersion(
+            org_id="default_org",
+            structure_id="kw51",
+            detector_id="spectral_tracking",
+            version=ver_tag,
+            artifact_path=str(art_dir),
+            params_hash=expected_hash,
+            git_hash="HEAD",
+            temperature_min_c=1.5,
+            temperature_max_c=23.5,
+            metrics_summary={"calibration_bundle": bundle},
+            holdout_metrics={"recommendation": "RECOMMEND_PROMOTION", "gates": {}},
+            status="CANDIDATE",
+        )
+        session.add(dv)
+        session.add(
+            _AuditLog(
+                org_id="default_org",
+                user_id="test_fixture",
+                action="MODEL_PROMOTION",
+                target_type="DETECTOR_VERSION",
+                target_id=f"spectral_tracking:{ver_tag}",
+                details={"structure_id": "kw51", "detector_id": "spectral_tracking", "version": ver_tag},
+                created_at=now_prom,
+            )
+        )
+        await session.flush()
+        await session.execute(
+            text("SELECT promote_detector_version_secure('default_org', 'kw51', 'spectral_tracking', :ver, 'test_fixture', 'Stage 6 guard test fixture')"),
+            {"ver": ver_tag},
+        )
+        await session.commit()
+        session.expire_all()
+
+        applied = await reg.load_active_versions_from_db(session)
+        assert applied >= 1
+
+        det_active = rt.detectors["spectral_tracking"]
+        assert det_active.tau == pytest.approx(18.5)
+        assert det_active.ewma_tau == pytest.approx(7.25)
+        assert det_active.version == ver_tag
+        assert det_active.threshold_source == "ACTIVE_ARTIFACT"
+        assert det_active.artifact_hash == expected_hash
+        assert rt.detector_artifact_hashes["spectral_tracking"] == expected_hash
+
+        det_active.buffer_size = 250
+        det_active.nperseg = 250
+        t_vec = np.arange(250) / 50.0
+        sig = np.zeros((250, 5), dtype=np.float32)
+        sig[:, 0] = 0.05 * np.sin(2 * np.pi * 1.0 * t_vec)
+        sig[:, 1] = 0.05 * np.sin(2 * np.pi * 1.23 * t_vec)
+        sig[:, 2] = 0.05 * np.sin(2 * np.pi * 0.51 * t_vec)
+        sig[:, 3] = 0.05 * np.sin(2 * np.pi * 1.89 * t_vec)
+        sig[:, 4] = 10.0
+        out = det_active.update(sig)
+        assert out.provenance["artifact_hash"] == expected_hash
+        assert out.provenance["threshold_source"] == "ACTIVE_ARTIFACT"
+        assert out.provenance["version"] == ver_tag
+
+        svc = AlertService()
+        ev = AlertCandidateEvent(
+            structure_id="kw51",
+            structure_name="KW51 Railway Arch Bridge",
+            lifecycle_state="LIVE",
+            detector_state="CRITICAL",
+            detector_id="spectral_tracking",
+            detector_version=ver_tag,
+            detector_version_id=dv.id,
+            coverage_flags={"artifact_hash": expected_hash, "threshold_source": "ACTIVE_ARTIFACT"},
+            summary="Test active provenance alert",
+            source_mode="replay",
+            run_namespace="test_prov",
+        )
+        alert = await svc.ingest_event(session, ev)
+        await session.commit()
+        assert alert is not None
+        res_al = await session.execute(select(Alert).where(Alert.id == alert.id))
+        al_db = res_al.scalar_one()
+        assert al_db.coverage_flags.get("artifact_hash") == expected_hash
+        assert al_db.coverage_flags.get("threshold_source") == "ACTIVE_ARTIFACT"
+
+        dv.status = "RETIRED"
+        if prev_lifecycle_state is not None and s_row.lifecycle_state != prev_lifecycle_state:
+            s_row.lifecycle_state = prev_lifecycle_state
+        await session.commit()
+
+
+@pytest.mark.asyncio
+async def test_gate_7a_and_gate_7b_enforcement_and_negative_controls(test_session_maker, test_engine):
+    """Gate 7A (Empirical MDS) and Gate 7B (Changed-State Sensitivity) reject failing candidates on promotion."""
+    candidate_bundle = {
+        "temperature_models": [{"coef": [0.0], "intercept": 0.5 + 0.5 * m} for m in range(4)],
+        "covariance_inv": (np.eye(4) * 250000.0).tolist(),
+        "operating_threshold": 15.0,
+        "refined_modes": [{"mode_id": m + 1, "nominal_frequency": 0.5 + 0.5 * m} for m in range(4)],
+        "diagnostics": {"per_mode": {f"mode_{m + 1}": {"residual_std_hz": 0.002} for m in range(4)}},
+        "coverage": {"t_min_c": 0.0, "t_max_c": 30.0, "span_c": 22.0, "hinge_fitted": False},
+    }
+    holdout_data = {
+        "temperatures": np.linspace(5.0, 20.0, 250),
+        "frequencies": np.tile([0.5, 1.0, 1.5, 2.0], (250, 1)),
+    }
+
+    b_pass = {
+        **candidate_bundle,
+        "sensitivity_report": {
+            "mds_inst_pct": 2.0,
+            "mds_ewma_pct": 0.5,
+            "changed_val_auc": 0.92,
+            "changed_val_ewma_recall": 0.85,
+        },
+    }
+    ev_pass = evaluate_holdout_and_parity(b_pass, holdout_data)
+    assert ev_pass["gates"]["gate_7a_empirical_mds"]["status"] == "PASS"
+    assert ev_pass["gates"]["gate_7b_changed_state_sensitivity"]["status"] == "PASS"
+    assert ev_pass["recommendation"] != "REJECT"
+
+    b_fail_7a = {
+        **candidate_bundle,
+        "sensitivity_report": {
+            "mds_inst_pct": 4.0,
+            "mds_ewma_pct": 1.25,
+            "changed_val_auc": 0.92,
+            "changed_val_ewma_recall": 0.85,
+        },
+    }
+    ev_fail_7a = evaluate_holdout_and_parity(b_fail_7a, holdout_data)
+    assert ev_fail_7a["gates"]["gate_7a_empirical_mds"]["status"] == "FAIL"
+    assert ev_fail_7a["gates"]["gate_7b_changed_state_sensitivity"]["status"] == "PASS"
+    assert ev_fail_7a["recommendation"] == "REJECT"
+
+    b_fail_7b = {
+        **candidate_bundle,
+        "sensitivity_report": {
+            "mds_inst_pct": 2.0,
+            "mds_ewma_pct": 0.50,
+            "changed_val_auc": 0.62,
+            "changed_val_ewma_recall": 0.45,
+        },
+    }
+    ev_fail_7b = evaluate_holdout_and_parity(b_fail_7b, holdout_data)
+    assert ev_fail_7b["gates"]["gate_7a_empirical_mds"]["status"] == "PASS"
+    assert ev_fail_7b["gates"]["gate_7b_changed_state_sensitivity"]["status"] == "FAIL"
+    assert ev_fail_7b["recommendation"] == "REJECT"
+
+    async with test_session_maker() as session:
+        await _ensure_bridge(session)
+        for label, ev_obj, pattern in [
+            ("7a", ev_fail_7a, "Gate 7A Empirical MDS"),
+            ("7b", ev_fail_7b, "Gate 7B Changed-State Sensitivity"),
+        ]:
+            spoofed_holdout = copy.deepcopy(ev_obj)
+            spoofed_holdout["recommendation"] = "RECOMMEND_PROMOTION"
+            ver = f"v_g{label}_{uuid.uuid4().hex[:6]}"
+            dv = DetectorVersion(
+                org_id="default_org",
+                structure_id="kw51_test_bridge",
+                detector_id="spectral_tracking",
+                version=ver,
+                artifact_path="/tmp/test",
+                params_hash=f"hash_{ver}",
+                git_hash="HEAD",
+                holdout_metrics=spoofed_holdout,
+                status="CANDIDATE",
+            )
+            session.add(dv)
+            await session.commit()
+            with pytest.raises(ValueError, match=pattern):
+                await promote_detector_version(
+                    session=session,
+                    structure_id="kw51_test_bridge",
+                    detector_id="spectral_tracking",
+                    version=ver,
+                    request=PromotionRequest(
+                        user_id="qa_reviewer",
+                        justification="Testing Gate 7A/7B promotion guard",
+                        confirmed_holdout_reviewed=True,
+                        shadow_mode_verified=True,
+                    ),
+                )

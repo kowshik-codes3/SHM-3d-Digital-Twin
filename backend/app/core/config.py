@@ -3,8 +3,18 @@
 from dataclasses import dataclass, field
 import os
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+NON_PRODUCTION_ENVS = frozenset({"development", "dev", "staging", "test", "testing"})
+
+
+def is_production_env(env: Optional[str] = None) -> bool:
+    """Resolve runtime mode fail-closed: unknown or unrecognized ENVIRONMENT treats app as production."""
+    raw = settings.ENVIRONMENT if env is None else env
+    val = str(raw or "").strip().lower()
+    return val not in NON_PRODUCTION_ENVS
 
 
 class AppSettings(BaseSettings):
@@ -15,7 +25,7 @@ class AppSettings(BaseSettings):
         extra="ignore",
     )
 
-    # Runtime Environment ('production' by default; pytest sets 'test')
+    # Runtime Environment ('production' by default; unknown values fail closed to production)
     ENVIRONMENT: str = "production"
 
     # Server Network
@@ -31,6 +41,14 @@ class AppSettings(BaseSettings):
     DEVICE: str = "cpu"
     INGESTION_TYPE: str = "simulator"
     DEMO_MODE: bool = True
+
+    def is_production_env(self) -> bool:
+        """Unknown or unrecognized ENVIRONMENT fails closed to production."""
+        return str(self.ENVIRONMENT or "").strip().lower() not in NON_PRODUCTION_ENVS
+
+    def is_demo_mode_active(self) -> bool:
+        """Demo mode is active ONLY when DEMO_MODE=true AND ENVIRONMENT is explicitly non-production."""
+        return bool(self.DEMO_MODE) and (not self.is_production_env())
 
     # MQTT Broker & Security (credentials read from env only)
     MQTT_HOST: str = "localhost"
@@ -77,6 +95,9 @@ class AppSettings(BaseSettings):
     # Database & Persistence (PostgreSQL + TimescaleDB)
     DATABASE_URL: str = "postgresql+asyncpg://shm_admin:shm_secret_pass@127.0.0.1:5433/shm_digital_twin"
     DATABASE_URL_TEST: str = "postgresql+asyncpg://shm_admin:shm_secret_pass@127.0.0.1:5433/shm_digital_twin_test"
+    DATABASE_APP_USER: str = "shm_app"
+    DATABASE_APP_PASSWORD: str = "shm_app_pass"
+    DATABASE_USE_APP_ROLE: bool = True
     DATABASE_POOL_SIZE: int = 10
     DATABASE_MAX_OVERFLOW: int = 10
     DATABASE_POOL_TIMEOUT: float = 30.0
@@ -88,15 +109,31 @@ class AppSettings(BaseSettings):
     ARTIFACTS_DIR: str = "artifacts"
     REPORTS_DIR: str = "reports"
 
-    # API Prefix & CORS
+    # API Prefix & Strict CORS Allow-List
     API_V1_STR: str = "/api/v1"
     CORS_ORIGINS: List[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:3000",
         "http://127.0.0.1:3000",
-        "*",
     ]
+    MAX_REQUEST_BODY_BYTES: int = 25 * 1024 * 1024  # 25 MiB (covers CAD uploads cleanly)
+
+    # Stage 8: Authentication, JWT, Refresh Cookies, Lockout, WS Tickets & MFA
+    SHM_JWT_KEYS: str = ""  # JSON map {"kid-1": "secret..."} or empty -> dev fallback outside prod
+    JWT_ISSUER: str = "structureiq-api"
+    JWT_AUDIENCE: str = "structureiq-dashboard"
+    JWT_ACCESS_TTL_SECONDS: int = 900
+    JWT_REFRESH_TTL_SECONDS: int = 604800
+    LOGIN_LOCKOUT_THRESHOLD: int = 5
+    LOGIN_LOCKOUT_WINDOW_SECONDS: int = 900
+    LOGIN_LOCKOUT_SECONDS: int = 900
+    INVITE_TTL_HOURS: int = 48
+    PASSWORD_RESET_TTL_MINUTES: int = 60
+    WS_TICKET_TTL_SECONDS: int = 30
+    WS_MAX_CONNECTIONS_PER_USER: int = 5
+    DEFAULT_ORG_ID: str = "default_org"
+    LEGACY_LIFECYCLE_REMOVAL_VERSION: str = "v2.0.0"
 
     # Stage 7: Alert Lifecycle, Outbox Worker, Email & Webhooks (secrets via env only)
     PUBLIC_BASE_URL: str = ""
@@ -126,7 +163,7 @@ class AppSettings(BaseSettings):
         url = (self.PUBLIC_BASE_URL or os.environ.get("PUBLIC_BASE_URL", "")).strip().rstrip("/")
         if url:
             return url
-        if self.ENVIRONMENT.lower() == "production":
+        if self.is_production_env():
             raise RuntimeError("PUBLIC_BASE_URL is required when ENVIRONMENT=production.")
         return f"http://127.0.0.1:{self.FRONTEND_PORT}"
 

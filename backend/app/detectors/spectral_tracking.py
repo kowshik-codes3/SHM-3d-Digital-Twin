@@ -15,6 +15,7 @@ Implements the frozen parameters from FROZEN_S1.md and strict scientific guardra
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import time
@@ -26,7 +27,7 @@ import scipy.signal as signal
 from sklearn.linear_model import HuberRegressor, LinearRegression
 
 from app.detectors.base import BaseDetector, DetectorOutput, DetectorState, get_git_hash
-from app.schemas.structure_config import ModeConfig
+from app.schemas.structure_config import ModeConfig, validate_channel_axis_alignment
 
 
 class SpectralTrackingDetector(BaseDetector):
@@ -71,10 +72,15 @@ class SpectralTrackingDetector(BaseDetector):
         self.temp_channel_index: int = temp_channel_index
         self.channel_axes: Optional[List[str]] = channel_axes
         self.sensor_ids: Optional[List[str]] = sensor_ids
+        if self.sensor_ids is not None and self.channel_axes is not None:
+            validate_channel_axis_alignment(self.sensor_ids, self.channel_axes)
         self.min_channels: int = int(p.get("min_channels", min_channels))
         self.required_channels: List[str] = list(p.get("required_channels", required_channels or []))
         self._last_usable_mask: Optional[List[bool]] = None
         self._last_temperature_ok: bool = True
+        self.artifact_hash: Optional[str] = None
+        self.params_hash: Optional[str] = None
+        self.threshold_source: str = "YAML_DEFAULT"
 
         # Modes definition
         if modes:
@@ -105,6 +111,34 @@ class SpectralTrackingDetector(BaseDetector):
         self.last_modal_frequencies: Optional[List[float]] = None
         self.last_residuals: Optional[List[float]] = None
         self.last_temperature: Optional[float] = None
+
+    def _compute_runtime_params_hash(self) -> str:
+        payload = {
+            "detector_id": self.detector_id,
+            "version": self.version,
+            "tau": float(self.tau),
+            "ewma_tau": float(self.ewma_tau) if self.ewma_tau is not None else None,
+            "modes": [
+                {"name": m["name"], "band": list(m["band"]), "channel_type": m["channel_type"]}
+                for m in self.modes_cfg
+            ],
+            "channel_axes": list(self.channel_axes) if self.channel_axes else None,
+        }
+        return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+
+    def _provenance(self, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        p_hash = self.params_hash or self._compute_runtime_params_hash()
+        out = {
+            "scope": self.SCOPE_STATEMENT,
+            "artifact_hash": self.artifact_hash or p_hash,
+            "params_hash": p_hash,
+            "threshold_source": self.threshold_source,
+            "version": self.version,
+            "git_hash": get_git_hash(),
+        }
+        if extra:
+            out.update(extra)
+        return out
 
     def _prepare_temp_features(self, temps: np.ndarray) -> np.ndarray:
         """Constructs temperature basis features."""
@@ -359,7 +393,7 @@ class SpectralTrackingDetector(BaseDetector):
                 update_cadence_seconds=self.update_cadence_seconds,
                 details={"temperature_ok": False},
                 reason="TEMPERATURE_UNAVAILABLE: Temperature sensor fault/offline; refusing uncompensated evaluation",
-                provenance={"scope": self.SCOPE_STATEMENT},
+                provenance=self._provenance(),
             )
 
         active_mask = usable_mask if usable_mask is not None else self._last_usable_mask
@@ -380,7 +414,7 @@ class SpectralTrackingDetector(BaseDetector):
                     update_cadence_seconds=self.update_cadence_seconds,
                     details={"usable_channels": usable_vib_count, "min_channels": self.min_channels},
                     reason=f"INSUFFICIENT_USABLE_CHANNELS: {usable_vib_count}/{self.min_channels} usable vibration sensors",
-                    provenance={"scope": self.SCOPE_STATEMENT},
+                    provenance=self._provenance(),
                 )
             if self.required_channels and self.sensor_ids:
                 missing_req = [
@@ -401,7 +435,7 @@ class SpectralTrackingDetector(BaseDetector):
                         update_cadence_seconds=self.update_cadence_seconds,
                         details={"missing_required_channels": missing_req},
                         reason=f"REQUIRED_CHANNELS_UNAVAILABLE: {missing_req}",
-                        provenance={"scope": self.SCOPE_STATEMENT},
+                        provenance=self._provenance(),
                     )
 
         # 1. Guardrail: Insufficient buffer length -> LOW_CONFIDENCE
@@ -418,7 +452,7 @@ class SpectralTrackingDetector(BaseDetector):
                 update_cadence_seconds=self.update_cadence_seconds,
                 details={"buffered_samples": cur_n, "required_samples": req_n},
                 reason=f"INSUFFICIENT_WINDOW: {cur_n}/{req_n} samples (warming up)",
-                provenance={"scope": self.SCOPE_STATEMENT},
+                provenance=self._provenance(),
             )
 
         # 2. Guardrail: Temperature extrapolation -> LOW_CONFIDENCE (NEVER CRITICAL)
@@ -443,7 +477,7 @@ class SpectralTrackingDetector(BaseDetector):
                     f"calibrated healthy training range [{t_min:.1f}, {t_max:.1f}]°C. "
                     f"Refusing extrapolation to prevent false alarms."
                 ),
-                provenance={"scope": self.SCOPE_STATEMENT},
+                provenance=self._provenance(),
             )
 
         # 3. Extract frequencies (excluding bad/offline channels via usable_mask)
@@ -463,7 +497,7 @@ class SpectralTrackingDetector(BaseDetector):
                 update_cadence_seconds=self.update_cadence_seconds,
                 details={"status_code": status},
                 reason=f"TRANSIENT_LOAD: {reason_detail or 'High-crest traffic/train transit load'}",
-                provenance={"scope": self.SCOPE_STATEMENT},
+                provenance=self._provenance(),
             )
 
         if status.startswith("SENSOR_FAULT"):
@@ -477,7 +511,7 @@ class SpectralTrackingDetector(BaseDetector):
                 update_cadence_seconds=self.update_cadence_seconds,
                 details={"status_code": status},
                 reason=f"HARDWARE_FAULT: {reason_detail or status}",
-                provenance={"scope": self.SCOPE_STATEMENT},
+                provenance=self._provenance(),
             )
 
         # 5. Guardrail: Missing modal peak or insufficient usable channels -> LOW_CONFIDENCE
@@ -492,7 +526,7 @@ class SpectralTrackingDetector(BaseDetector):
                 update_cadence_seconds=self.update_cadence_seconds,
                 details={"status_code": status},
                 reason=f"MODAL_PEAK_UNRESOLVED: {reason_detail}" if status == "MISSING_PEAK" else (reason_detail or status),
-                provenance={"scope": self.SCOPE_STATEMENT},
+                provenance=self._provenance(),
             )
 
         # 5b. Guardrail: Detector baseline not yet fitted -> LOW_CONFIDENCE (no matmul on None)
@@ -512,7 +546,7 @@ class SpectralTrackingDetector(BaseDetector):
                     "modal_frequencies_hz": self.last_modal_frequencies,
                 },
                 reason="DETECTOR_NOT_FITTED: Spectral regression baseline not calibrated",
-                provenance={"scope": self.SCOPE_STATEMENT},
+                provenance=self._provenance(),
             )
 
         # 6. Model Evaluation (Temperature within valid range)
@@ -587,7 +621,7 @@ class SpectralTrackingDetector(BaseDetector):
             update_cadence_seconds=self.update_cadence_seconds,
             details=details,
             reason=reason,
-            provenance={"scope": self.SCOPE_STATEMENT},
+            provenance=self._provenance(),
         )
 
     def save(self, path: Union[str, Path]) -> None:
@@ -596,6 +630,7 @@ class SpectralTrackingDetector(BaseDetector):
         joblib.dump(self.regressors, p / "regressors.joblib")
         if self.cov is not None and self.inv_cov is not None:
             np.savez(p / "covariance.npz", cov=self.cov, inv_cov=self.inv_cov)
+        self.artifact_hash = self.artifact_hash or self._compute_runtime_params_hash()
         meta = self.metadata()
         with open(p / "metadata.json", "w", encoding="utf-8") as f:
             json.dump(meta, f, indent=2)
@@ -603,13 +638,84 @@ class SpectralTrackingDetector(BaseDetector):
     def metadata(self) -> Dict[str, Any]:
         meta = super().metadata()
         meta["ewma_tau"] = self.ewma_tau
+        meta["channel_axes"] = list(self.channel_axes) if self.channel_axes else None
+        meta["artifact_hash"] = self.artifact_hash or self._compute_runtime_params_hash()
+        meta["threshold_source"] = self.threshold_source
         return meta
 
-    def load(self, path: Union[str, Path]) -> None:
+    def apply_artifact_bundle(
+        self,
+        weights: Dict[str, Any],
+        manifest: Optional[Dict[str, Any]] = None,
+        version: Optional[str] = None,
+        params_hash: Optional[str] = None,
+        threshold_source: str = "ACTIVE_ARTIFACT",
+    ) -> None:
+        """Apply Stage 6 artifact bundle payload directly, strictly overriding YAML defaults."""
+        temp_models = weights.get("temperature_models") or []
+        if not temp_models or "covariance_inv" not in weights:
+            raise ValueError("Invalid calibration bundle: missing temperature_models or covariance_inv")
+        regressors: List[LinearRegression] = []
+        for tm in temp_models:
+            reg = LinearRegression()
+            reg.coef_ = np.asarray(tm["coef"], dtype=np.float64)
+            reg.intercept_ = float(tm["intercept"])
+            regressors.append(reg)
+        self.regressors = regressors
+        if regressors and len(regressors[0].coef_) == 1:
+            self.temp_model_type = "linear"
+        elif regressors and len(regressors[0].coef_) >= 2:
+            self.temp_model_type = "piecewise_freezing"
+        self.inv_cov = np.asarray(weights["covariance_inv"], dtype=np.float64)
+        if "covariance" in weights:
+            self.cov = np.asarray(weights["covariance"], dtype=np.float64)
+        if weights.get("operating_threshold") is not None:
+            self.tau = float(weights["operating_threshold"])
+        elif manifest and manifest.get("operating_threshold") is not None:
+            self.tau = float(manifest["operating_threshold"])
+        if weights.get("ewma_tau") is not None:
+            self.ewma_tau = float(weights["ewma_tau"])
+        cov = weights.get("coverage") or (manifest.get("coverage") if manifest else {}) or {}
+        t_min_v = cov.get("temp_min_c", cov.get("t_min_c"))
+        t_max_v = cov.get("temp_max_c", cov.get("t_max_c"))
+        if t_min_v is not None and t_max_v is not None:
+            self.training_temp_range = (float(t_min_v), float(t_max_v))
+        if cov.get("healthy_hours") is not None:
+            self.healthy_hours_trained = float(cov["healthy_hours"])
+        if version is not None:
+            self.version = str(version)
+        elif manifest and manifest.get("version"):
+            self.version = str(manifest["version"])
+        self.params_hash = params_hash or (manifest.get("model_hash") if manifest else None)
+        if manifest and manifest.get("model_hash"):
+            self.artifact_hash = str(manifest["model_hash"])
+        else:
+            serialized = json.dumps(weights, sort_keys=True).encode("utf-8")
+            self.artifact_hash = hashlib.sha256(serialized).hexdigest()
+        self.threshold_source = threshold_source
+        self.is_fitted = True
+
+    def load(self, path: Union[str, Path], threshold_source: str = "ARTIFACT_DIR") -> None:
         p = Path(path)
+        manifest_file = p / "manifest.json"
+        weights_file = p / "model_weights.json"
+        if weights_file.is_file():
+            manifest: Optional[Dict[str, Any]] = None
+            if manifest_file.is_file():
+                with open(manifest_file, "r", encoding="utf-8") as mf:
+                    manifest = json.load(mf)
+            with open(weights_file, "r", encoding="utf-8") as wf:
+                weights = json.load(wf)
+            self.apply_artifact_bundle(
+                weights=weights,
+                manifest=manifest,
+                threshold_source=threshold_source,
+            )
+            return
+
         reg_file = p / "regressors.joblib"
         if not reg_file.is_file():
-            raise FileNotFoundError(f"Regressors file not found at {reg_file}")
+            raise FileNotFoundError(f"Regressors or model_weights file not found at {p}")
         self.regressors = joblib.load(reg_file)
 
         cov_file = p / "covariance.npz"
@@ -618,14 +724,21 @@ class SpectralTrackingDetector(BaseDetector):
             self.cov = data["cov"]
             self.inv_cov = data["inv_cov"]
 
+        meta: Dict[str, Any] = {}
         meta_file = p / "metadata.json"
         if meta_file.is_file():
             with open(meta_file, "r", encoding="utf-8") as f:
                 meta = json.load(f)
-            self.tau = meta.get("tau", self.tau)
+            if meta.get("tau") is not None:
+                self.tau = float(meta["tau"])
             if meta.get("ewma_tau") is not None:
                 self.ewma_tau = float(meta["ewma_tau"])
+            if meta.get("version"):
+                self.version = str(meta["version"])
             self.training_temp_range = tuple(meta.get("training_temp_range", (-999.0, 999.0)))
             self.healthy_hours_trained = meta.get("healthy_hours_trained", 0.0)
 
+        self.artifact_hash = str(meta.get("artifact_hash") or meta.get("model_hash") or self._compute_runtime_params_hash())
+        self.params_hash = meta.get("params_hash") or self.artifact_hash
+        self.threshold_source = threshold_source
         self.is_fitted = True

@@ -50,6 +50,8 @@ tools/bin/
 .env.development.local
 .env.test.local
 .env.production.local
+mosquitto/pwfile
+backups/
 
 # Operating System & IDE
 .DS_Store

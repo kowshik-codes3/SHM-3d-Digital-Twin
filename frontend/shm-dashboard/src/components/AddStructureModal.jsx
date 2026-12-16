@@ -10,7 +10,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Check, Cpu, HardHat, Layers, Plus, Radio, Trash2, X, Zap
 } from 'lucide-react';
-import { API_BASE_URL } from '../config';
+import { apiFetch } from '../api/client';
 
 const STRUCTURE_TYPES = [
   { value: 'BRIDGE', label: 'Suspension / Girder Bridge', icon: '🌉' },
@@ -129,7 +129,7 @@ export default function AddStructureModal({ isOpen, onClose, onCreated }) {
     };
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/structures`, {
+      const res = await apiFetch('/api/v1/structures', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

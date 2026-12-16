@@ -62,15 +62,17 @@ def test_structure_registry_isolated_processing():
 
 
 def test_multi_structure_rest_endpoints():
-    """Test REST API catalog endpoints."""
+    """Test REST API catalog endpoints (authenticated post-Stage 8)."""
+    from tests.conftest import login_suite_admin_sync
     with TestClient(app) as client:
-        # Health check
+        # Health check (minimal public surface post-Stage 8)
         res = client.get("/health")
         assert res.status_code == 200
         data = res.json()
         assert data["status"] == "online"
-        assert data["structures_count"] >= 1
+        assert "database" in data
 
+        login_suite_admin_sync(client)
         # List structures
         res = client.get("/api/v1/structures")
         assert res.status_code == 200
@@ -87,8 +89,10 @@ def test_multi_structure_rest_endpoints():
 
 
 def test_simulate_fault_multi_structure():
-    """Test fault injection on specific structure."""
+    """Test fault injection on specific structure (requires org_admin + DEMO_MODE post-Stage 8)."""
+    from tests.conftest import login_suite_admin_sync
     with TestClient(app) as client:
+        login_suite_admin_sync(client)
         # Valid fault
         res = client.post(
             "/api/v1/structures/bridge_demo_01/simulate-fault",

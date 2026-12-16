@@ -425,8 +425,9 @@ async def test_ewma_and_drift_monitor_advisory_to_daily_digest_mailpit(clean_r2_
     async with test_session_maker() as s:
         runs = await run_daily_digests(s, now_utc=datetime.datetime(2026, 12, 7, 7, 5, tzinfo=datetime.timezone.utc))
         await s.commit()
-        assert len(runs) == 1
-        assert runs[0].advisory_count >= 2
+        default_runs = [r for r in runs if r.org_id == "default_org"]
+        assert len(default_runs) == 1
+        assert default_runs[0].advisory_count >= 2
 
     worker = NotificationWorker(test_session_maker, email_channel=SMTPEmailChannel(smtp_host="127.0.0.1", smtp_port=1025, use_tls=False))
     drain = await worker.process_once(run_timers=False, batch_limit=20)
@@ -563,8 +564,10 @@ async def test_demo_alerts_hidden_outside_demo_mode_reset_and_golden_intact(clea
             await svc.ingest_event(s, _ev(sid="bridge_demo_01", st="CRITICAL", det="demo_det", items=["S1"], source_mode="demo"))
             await s.commit()
 
+        from tests.conftest import login_suite_admin_async
         transport = ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            await login_suite_admin_async(client)
             # Outside demo mode -> demo alert MUST be hidden by default; 567 golden live rows preserved
             monkeypatch.setattr(settings, "DEMO_MODE", False)
             res_non_demo = (await client.get("/api/v1/alerts?limit=200")).json()

@@ -1,0 +1,109 @@
+{
+  "detector_id": "spectral_tracking",
+  "axis_map": [
+    "az",
+    "ay",
+    "az",
+    "az"
+  ],
+  "refined_modes": [
+    {
+      "mode_id": 1,
+      "band": [
+        0.46,
+        0.56
+      ],
+      "axis": "az",
+      "mean_hz": 0.51
+    },
+    {
+      "mode_id": 2,
+      "band": [
+        1.18,
+        1.28
+      ],
+      "axis": "ay",
+      "mean_hz": 1.23
+    },
+    {
+      "mode_id": 3,
+      "band": [
+        1.8,
+        1.95
+      ],
+      "axis": "az",
+      "mean_hz": 1.88
+    },
+    {
+      "mode_id": 4,
+      "band": [
+        2.35,
+        2.5
+      ],
+      "axis": "az",
+      "mean_hz": 2.42
+    }
+  ],
+  "temperature_models": [
+    {
+      "coef": [
+        0.0,
+        0.0
+      ],
+      "intercept": 0.51
+    },
+    {
+      "coef": [
+        0.0,
+        0.0
+      ],
+      "intercept": 1.23
+    },
+    {
+      "coef": [
+        0.0,
+        0.0
+      ],
+      "intercept": 1.88
+    },
+    {
+      "coef": [
+        0.0,
+        0.0
+      ],
+      "intercept": 2.42
+    }
+  ],
+  "covariance_inv": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "operating_threshold": 99.5,
+  "ewma_tau": 12.5,
+  "temperature_min_c": 1.5,
+  "temperature_max_c": 23.5,
+  "target_far": 0.01,
+  "val_far": 0.008
+}

@@ -8,7 +8,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { API_BASE_URL } from '../config';
+import { apiFetch, canUser } from '../api/client';
 
 const CLASS_TABS = [
   { id: 'ALL', label: 'All Classes' },
@@ -36,11 +36,15 @@ export default function AlertsInbox({
   alerts: propAlerts = [],
   alertStats = { total: 0, critical: 0, warning: 0, unacknowledged: 0 },
   structures = [],
+  user = null,
   onAcknowledgeAlert,
   onOpenAlertDetail,
   onRefresh,
 }) {
-  const [classTab, setClassTab] = useState('ALL');
+  const isMaintenance = user?.role === 'maintenance';
+  const canBulkAck = canUser(user, 'acknowledge_all');
+  const canAdmin = canUser(user, 'admin');
+  const [classTab, setClassTab] = useState(isMaintenance ? 'MAINTENANCE' : 'ALL');
   const [lifecycleFilter, setLifecycleFilter] = useState('ALL');
   const [severityFilter, setSeverityFilter] = useState('ALL');
   const [structureFilter, setStructureFilter] = useState('ALL');
@@ -66,7 +70,7 @@ export default function AlertsInbox({
       if (structureFilter !== 'ALL') params.set('structure_id', structureFilter);
       if (searchQuery.trim()) params.set('q', searchQuery.trim());
 
-      const res = await fetch(`${API_BASE_URL}/api/v1/alerts?${params.toString()}`);
+      const res = await apiFetch(`/api/v1/alerts?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
         setServerAlerts(data.alerts || []);
@@ -109,10 +113,10 @@ export default function AlertsInbox({
     if (selectedIds.length === 0 || hasSelectedCritical) return;
     setBulkMessage(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/alerts/bulk-acknowledge`, {
+      const res = await apiFetch('/api/v1/alerts/bulk-acknowledge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ alert_ids: selectedIds, actor: 'operator', note: 'Bulk acknowledge from inbox' }),
+        body: JSON.stringify({ alert_ids: selectedIds, note: 'Bulk acknowledge from inbox' }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -143,7 +147,7 @@ export default function AlertsInbox({
         </div>
 
         <div className="flex items-center gap-2">
-          {selectedIds.length > 0 && (
+          {canBulkAck && selectedIds.length > 0 && (
             <button
               onClick={handleBulkAcknowledge}
               disabled={hasSelectedCritical}
@@ -163,12 +167,12 @@ export default function AlertsInbox({
             </button>
           )}
 
-          {demoMode && (
+          {demoMode && canAdmin && (
             <button
               onClick={async () => {
                 setBulkMessage(null);
                 try {
-                  const res = await fetch(`${API_BASE_URL}/api/v1/demo/reset`, { method: 'POST' });
+                  const res = await apiFetch('/api/v1/demo/reset', { method: 'POST' });
                   const data = await res.json();
                   if (res.ok) {
                     setBulkMessage({ type: 'ok', text: `Demo reset: cleared ${data.demo_alerts_cleared || 0} demo alerts.` });

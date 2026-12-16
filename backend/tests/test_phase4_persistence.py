@@ -211,9 +211,11 @@ async def test_rest_stats(api_client, repo):
 
 
 def test_fastapi_http_endpoints(clean_test_db):
-    """Verify live HTTP endpoints using FastAPI TestClient with full lifespan."""
+    """Verify live HTTP endpoints using FastAPI TestClient with full lifespan (authenticated post-Stage 8)."""
     from app.main import app
+    from tests.conftest import login_suite_admin_sync
     with TestClient(app) as client:
+        login_suite_admin_sync(client)
         # 1. Health check
         resp = client.get("/health")
         assert resp.status_code == 200

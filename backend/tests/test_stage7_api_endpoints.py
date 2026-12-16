@@ -117,10 +117,12 @@ async def test_j15_j16_api_filters_bulk_ack_security_test_send_rate_limit_and_op
         )
         await session.commit()
 
+    from tests.conftest import login_suite_admin_async
     transport = ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
-        # 1. OpenAPI schema check (Stage 7 routes + WebhookNotificationPayload)
+        # 1. OpenAPI schema check (public docs outside prod) & authenticate as org_admin
         oa = (await client.get("/openapi.json")).json()
+        await login_suite_admin_async(client)
         assert "/api/v1/alerts/{alert_id}/false-alarm" in oa["paths"]
         assert "/api/v1/contacts/test-send" in oa["paths"]
         assert "WebhookNotificationPayload" in oa.get("components", {}).get("schemas", {})

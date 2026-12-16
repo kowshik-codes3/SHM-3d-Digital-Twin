@@ -23,12 +23,18 @@ import HistoryView from './components/HistoryView';
 import LifecycleView from './components/LifecycleView';
 import SensorPlacementEditor from './components/SensorPlacementEditor';
 import AddStructureModal from './components/AddStructureModal';
+import AuthViews from './components/AuthViews';
+import SecurityAccountView from './components/SecurityAccountView';
+import { apiFetch, canUser, setApiClientConfig } from './api/client';
 import { useTelemetryStream } from './hooks/useTelemetryStream';
-import { API_BASE_URL } from './config';
 import './index.css';
 
 export default function App() {
-  const [activeView, setActiveView] = useState('twin'); // 'twin' | 'fleet' | 'alerts' | 'settings'
+  const [authStatus, setAuthStatus] = useState('loading'); // 'loading' | 'authenticated' | 'unauthenticated'
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authzBanner, setAuthzBanner] = useState(null);
+
+  const [activeView, setActiveView] = useState('twin'); // 'twin' | 'fleet' | 'alerts' | 'history' | 'lifecycle' | 'settings' | 'security'
   const [activeStructureId, setActiveStructureId] = useState('kw51_lifecycle');
   const [structures, setStructures] = useState([]);
   const [alerts, setAlerts] = useState([]);
@@ -40,13 +46,75 @@ export default function App() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isSensorEditorOpen, setIsSensorEditorOpen] = useState(false);
 
-  // Real-time WebSocket Telemetry Stream isolated by activeStructureId
-  const { isConnected, payload, nodeHistory } = useTelemetryStream(activeStructureId);
+  const loadSessionUser = useCallback(async () => {
+    try {
+      const res = await apiFetch('/auth/me');
+      if (res.ok) {
+        const data = await res.json();
+        setCurrentUser(data);
+        setAuthStatus('authenticated');
+        return true;
+      }
+      setCurrentUser(null);
+      setAuthStatus('unauthenticated');
+      return false;
+    } catch {
+      setCurrentUser(null);
+      setAuthStatus('unauthenticated');
+      return false;
+    }
+  }, []);
+
+  useEffect(() => {
+    setApiClientConfig({
+      orgId: currentUser?.org_id || null,
+      onUnauthorized: () => {
+        setCurrentUser(null);
+        setAuthStatus('unauthenticated');
+      },
+      onForbidden: (msg) => {
+        setAuthzBanner(msg);
+        setTimeout(() => setAuthzBanner(null), 5000);
+      },
+    });
+  }, [currentUser?.org_id]);
+
+  useEffect(() => {
+    loadSessionUser();
+  }, [loadSessionUser]);
+
+  const handleLogout = async () => {
+    try {
+      await apiFetch('/auth/logout', { method: 'POST' }, { skipAuthRefresh: true });
+    } catch {}
+    setCurrentUser(null);
+    setStructures([]);
+    setAlerts([]);
+    setAuthStatus('unauthenticated');
+  };
+
+  const handleSwitchOrg = async (orgId) => {
+    const res = await apiFetch('/auth/switch-org', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ org_id: orgId }),
+    });
+    if (res.ok) {
+      await loadSessionUser();
+    }
+  };
+
+  // Real-time WebSocket Telemetry Stream isolated by activeStructureId & single-use ws_ticket
+  const { isConnected, payload, nodeHistory } = useTelemetryStream(activeStructureId, {
+    enabled: authStatus === 'authenticated',
+    role: currentUser?.role || 'viewer',
+  });
 
   // ── Fetch Structures from Backend ──
   const fetchStructures = useCallback(async () => {
+    if (authStatus !== 'authenticated') return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/structures`);
+      const res = await apiFetch('/api/v1/structures');
       if (res.ok) {
         const data = await res.json();
         const rawList = Array.isArray(data) ? data : (data.structures || []);
@@ -63,19 +131,24 @@ export default function App() {
           return s;
         });
         setStructures(merged);
+        if (merged.length > 0 && !merged.some(s => s.structure_id === activeStructureId)) {
+          setActiveStructureId(merged[0].structure_id);
+        }
       }
     } catch (err) {
       console.warn('Backend /structures fetch notice:', err.message);
     }
-  }, []);
+  }, [authStatus, activeStructureId]);
 
   // ── Fetch Alerts Audit Log, Stats, and Notification Delivery Health ──
   const fetchAlerts = useCallback(async () => {
+    if (authStatus !== 'authenticated') return;
     try {
+      const classQuery = currentUser?.role === 'maintenance' ? 'MAINTENANCE' : 'ALL';
       const [aRes, stRes, hRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/v1/alerts?class=ALL&limit=50`),
-        fetch(`${API_BASE_URL}/api/v1/alerts/stats`),
-        fetch(`${API_BASE_URL}/health`),
+        apiFetch(`/api/v1/alerts?class=${classQuery}&limit=50`),
+        apiFetch(`/api/v1/alerts/stats?class=${classQuery}`),
+        apiFetch('/health'),
       ]);
       if (aRes.ok) {
         const data = await aRes.json();
@@ -103,9 +176,10 @@ export default function App() {
     } catch (err) {
       console.warn('Backend /alerts fetch notice:', err.message);
     }
-  }, []);
+  }, [authStatus, currentUser?.role]);
 
   useEffect(() => {
+    if (authStatus !== 'authenticated') return;
     fetchStructures();
     fetchAlerts();
     const sInt = setInterval(fetchStructures, 5000);
@@ -114,12 +188,12 @@ export default function App() {
       clearInterval(sInt);
       clearInterval(aInt);
     };
-  }, [fetchStructures, fetchAlerts]);
+  }, [authStatus, fetchStructures, fetchAlerts]);
 
   // Acknowledge alert handler
   const handleAcknowledgeAlert = async (alertId) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/alerts/${alertId}/acknowledge`, {
+      const res = await apiFetch(`/api/v1/alerts/${alertId}/acknowledge`, {
         method: 'POST',
       });
       if (res.ok) {
@@ -130,9 +204,33 @@ export default function App() {
     }
   };
 
-  const systemStatus = payload?.system_status ?? 'NORMAL';
-  const unackAlertCount = alertStats.unacknowledged || alerts.filter(a => !a.acknowledged).length;
+  if (authStatus === 'loading') {
+    return (
+      <div className="h-screen w-screen bg-background text-on-surface flex items-center justify-center text-xs font-mono">
+        Verifying StructureIQ session...
+      </div>
+    );
+  }
+
+  if (authStatus !== 'authenticated') {
+    return (
+      <AuthViews
+        onAuthenticated={async () => {
+          const ok = await loadSessionUser();
+          if (ok) {
+            setActiveView('twin');
+          }
+        }}
+      />
+    );
+  }
+
   const currentStructure = structures.find(s => s.structure_id === activeStructureId);
+  const systemStatus = payload?.system_status ?? currentStructure?.system_status ?? 'NORMAL';
+  const lifecycleState = payload?.lifecycle_state ?? currentStructure?.lifecycle_state ?? 'LIVE';
+  const lowConfidenceReason = payload?.low_confidence_reason ?? currentStructure?.low_confidence_reason ?? null;
+  const demoLabel = payload?.label || currentStructure?.label || null;
+  const unackAlertCount = alertStats.unacknowledged || alerts.filter(a => !a.acknowledged).length;
 
   return (
     <AppShell
@@ -142,6 +240,13 @@ export default function App() {
       activeStructureId={activeStructureId}
       onSelectStructure={setActiveStructureId}
       systemStatus={systemStatus}
+      lifecycleState={lifecycleState}
+      lowConfidenceReason={lowConfidenceReason}
+      demoLabel={demoLabel}
+      user={currentUser}
+      onSwitchOrg={handleSwitchOrg}
+      onLogout={handleLogout}
+      authzBanner={authzBanner}
       isConnected={isConnected}
       alertCount={unackAlertCount}
       notificationHealth={notificationHealth}
@@ -155,6 +260,9 @@ export default function App() {
           isConnected={isConnected}
           structures={structures}
           activeStructureId={activeStructureId}
+          lifecycleState={lifecycleState}
+          lowConfidenceReason={lowConfidenceReason}
+          user={currentUser}
           onOpenSensorEditor={() => setIsSensorEditorOpen(true)}
           onOpenAddModal={() => setIsAddModalOpen(true)}
         />
@@ -164,6 +272,7 @@ export default function App() {
       {activeView === 'fleet' && (
         <FleetGrid
           structures={structures}
+          user={currentUser}
           onSelectStructure={(id) => {
             setActiveStructureId(id);
             setActiveView('twin');
@@ -180,6 +289,7 @@ export default function App() {
           alerts={alerts}
           alertStats={alertStats}
           structures={structures}
+          user={currentUser}
           onAcknowledgeAlert={handleAcknowledgeAlert}
           onOpenAlertDetail={setSelectedAlertForDetail}
           onRefresh={fetchAlerts}
@@ -188,48 +298,60 @@ export default function App() {
 
       {/* ── View 4: Settings & Notification Policy ── */}
       {activeView === 'settings' && (
-        <SettingsPage structures={structures} activeStructureId={activeStructureId} />
+        <SettingsPage structures={structures} activeStructureId={activeStructureId} user={currentUser} />
       )}
 
       {/* ── View 5: Historical Telemetry & Thermal Compensation ── */}
       {activeView === 'history' && (
-        <HistoryView structureId={activeStructureId} />
+        <HistoryView structureId={activeStructureId} user={currentUser} />
       )}
 
       {/* ── View 6: Structure Lifecycle & Calibration Console ── */}
-      {activeView === 'lifecycle' && (
+      {activeView === 'lifecycle' && canUser(currentUser, 'lifecycle_view') && (
         <LifecycleView
           activeStructureId={activeStructureId}
           structures={structures}
+          user={currentUser}
           onRefreshStructures={fetchStructures}
         />
       )}
 
+      {/* ── View 7: Stage 8 Security, IAM, API Keys & Audit Console ── */}
+      {activeView === 'security' && (
+        <SecurityAccountView
+          user={currentUser}
+          structures={structures}
+          onUserChanged={loadSessionUser}
+          onLoggedOut={handleLogout}
+          onStructuresChanged={fetchStructures}
+        />
+      )}
+
       {/* ── Modal: Add Structure Commissioning Wizard ── */}
-      <AddStructureModal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        onCreated={(newStructureId) => {
-          setActiveStructureId(newStructureId);
-          setActiveView('twin');
-          fetchStructures();
-        }}
-      />
+      {canUser(currentUser, 'admin') && (
+        <AddStructureModal
+          isOpen={isAddModalOpen}
+          onClose={() => setIsAddModalOpen(false)}
+          onCreated={(newStructureId) => {
+            setActiveStructureId(newStructureId);
+            setActiveView('twin');
+            fetchStructures();
+          }}
+        />
+      )}
 
       {/* ── Modal / Drawer: Sensor Placement 3D Editor ── */}
-      {isSensorEditorOpen && (
+      {isSensorEditorOpen && canUser(currentUser, 'operate') && (
         <SensorPlacementEditor
           structure={currentStructure}
           onClose={() => setIsSensorEditorOpen(false)}
           onSave={async (updatedSensors) => {
-            // Save to localStorage for instant client-side persistence
             try {
               localStorage.setItem(`structureiq_sensors_${activeStructureId}`, JSON.stringify(updatedSensors));
             } catch (e) {
               console.warn('localStorage save warning:', e);
             }
 
-            // Optimistic update so 3D digital twin renders new positions instantly
             setStructures(prev => {
               const found = prev.some(s => s.structure_id === activeStructureId);
               if (found) {
@@ -248,7 +370,7 @@ export default function App() {
             });
 
             try {
-              await fetch(`${API_BASE_URL}/api/v1/structures/${activeStructureId}/sensors`, {
+              await apiFetch(`/api/v1/structures/${activeStructureId}/sensors`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(updatedSensors),
@@ -265,6 +387,7 @@ export default function App() {
       {selectedAlertForDetail && (
         <AlertDetailModal
           alert={selectedAlertForDetail}
+          user={currentUser}
           onClose={() => setSelectedAlertForDetail(null)}
           onAcknowledge={handleAcknowledgeAlert}
           onUpdated={fetchAlerts}

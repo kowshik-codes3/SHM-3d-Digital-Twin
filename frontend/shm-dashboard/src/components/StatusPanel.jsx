@@ -10,7 +10,7 @@ import {
   Activity, AlertTriangle, CheckCircle2, ChevronDown, Cpu, Layers,
   Play, Pause, Plus, Radio, RotateCcw, ShieldAlert, Wifi, WifiOff, Zap
 } from 'lucide-react';
-import { API_BASE_URL } from '../config';
+import { apiFetch } from '../api/client';
 
 export function StatusBadge({ status, reason }) {
   const styles = {
@@ -358,14 +358,13 @@ export function RightControlPanel({ structureId = 'kw51', structure, onRefreshSt
   const handleFault = async (faultType, severity) => {
     setActionLoading(true);
     try {
-      await fetch(`${API_BASE_URL}/api/v1/structures/${structureId}/simulate-fault`, {
+      await apiFetch(`/api/v1/structures/${structureId}/simulate-fault`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ node_id: targetNode, fault_type: faultType, severity }),
       });
     } catch (e) {
-      // fallback to legacy route
-      await fetch(`${API_BASE_URL}/api/v1/simulate-fault`, {
+      await apiFetch('/api/v1/simulate-fault', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ node_id: targetNode, fault_type: faultType, severity }),
@@ -378,9 +377,9 @@ export function RightControlPanel({ structureId = 'kw51', structure, onRefreshSt
   const handleReset = async () => {
     setActionLoading(true);
     try {
-      await fetch(`${API_BASE_URL}/api/v1/structures/${structureId}/reset-faults`, { method: 'POST' });
+      await apiFetch(`/api/v1/structures/${structureId}/reset-faults`, { method: 'POST' });
     } catch {
-      await fetch(`${API_BASE_URL}/api/v1/reset-faults`, { method: 'POST' }).catch(() => {});
+      await apiFetch('/api/v1/reset-faults', { method: 'POST' }).catch(() => {});
     } finally {
       setActionLoading(false);
     }
@@ -390,7 +389,7 @@ export function RightControlPanel({ structureId = 'kw51', structure, onRefreshSt
     setActionLoading(true);
     const endpoint = ingestionRunning ? 'stop' : 'start';
     try {
-      await fetch(`${API_BASE_URL}/api/v1/structures/${structureId}/${endpoint}`, { method: 'POST' });
+      await apiFetch(`/api/v1/structures/${structureId}/${endpoint}`, { method: 'POST' });
       setIngestionRunning(!ingestionRunning);
       if (onRefreshStructures) onRefreshStructures();
     } catch (err) {

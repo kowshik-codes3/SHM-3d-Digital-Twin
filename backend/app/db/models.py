@@ -38,6 +38,9 @@ class Org(Base):
     timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC", server_default="UTC")
     digest_hour_local: Mapped[int] = mapped_column(Integer, nullable=False, default=7, server_default="7")
     digest_minute_local: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    require_admin_mfa: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    retention_raw_days: Mapped[int] = mapped_column(Integer, nullable=False, default=30, server_default="30")
+    updated_by: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -216,7 +219,7 @@ class StructureConfigSnapshot(Base):
 # ── Stage 5 Relational Tables ──────────────────────────────────────────────────
 
 class User(Base):
-    """Minimal tenant user record (full auth deferred to Stage 8)."""
+    """Authenticated platform user account (Stage 8 multi-org via org_memberships)."""
     __tablename__ = "users"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -230,8 +233,23 @@ class User(Base):
     )
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    role: Mapped[str] = mapped_column(String(32), nullable=False, default="OPERATOR", server_default="OPERATOR")
+    role: Mapped[str] = mapped_column(String(32), nullable=False, default="viewer", server_default="viewer")
+    password_hash: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    mfa_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    mfa_secret_enc: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    failed_login_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    locked_until: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    password_changed_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_login_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
 
 
 class Structure(Base):
@@ -248,6 +266,7 @@ class Structure(Base):
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     structure_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     location: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     lifecycle_state: Mapped[str] = mapped_column(
         String(32),
@@ -277,7 +296,7 @@ class Structure(Base):
     __table_args__ = (
         CheckConstraint(
             "lifecycle_state IN ('SETUP', 'LEARNING', 'LEARNING_STALLED', 'READY_TO_CALIBRATE', "
-            "'CALIBRATING', 'REVIEW', 'LIVE', 'RECALIBRATING', 'PAUSED', 'RETIRED')",
+            "'CALIBRATING', 'REVIEW', 'LIVE', 'RECALIBRATING', 'PAUSED', 'RETIRED', 'NO_VALID_CALIBRATION')",
             name="ck_structures_lifecycle_state",
         ),
         Index("idx_structures_org_struct", "org_id", "structure_id"),
@@ -358,6 +377,10 @@ class DetectorVersion(Base):
 
     __table_args__ = (
         CheckConstraint("status IN ('CANDIDATE', 'ACTIVE', 'RETIRED', 'ROLLED_BACK')", name="ck_detector_versions_status"),
+        CheckConstraint(
+            "status <> 'ACTIVE' OR (promoted_by IS NOT NULL AND length(btrim(promoted_by)) > 0 AND promoted_at IS NOT NULL)",
+            name="ck_detector_versions_active_has_promotion",
+        ),
         UniqueConstraint("structure_id", "detector_id", "version", name="uq_detector_version"),
         Index("idx_detector_versions_org_struct", "org_id", "structure_id"),
     )
@@ -525,6 +548,7 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(64), nullable=False)
     target_type: Mapped[str] = mapped_column(String(64), nullable=False)
     target_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    auth_origin: Mapped[str] = mapped_column(String(24), nullable=False, default="authenticated", server_default="authenticated")
     details: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
@@ -714,6 +738,7 @@ class AlertHistory(Base):
     org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False, default="default_org", server_default="default_org")
     alert_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("alerts.id", ondelete="RESTRICT"), nullable=False, index=True)
     actor: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    auth_origin: Mapped[str] = mapped_column(String(24), nullable=False, default="authenticated", server_default="authenticated")
     from_status: Mapped[Optional[str]] = mapped_column(String(24), nullable=True)
     to_status: Mapped[str] = mapped_column(String(24), nullable=False)
     reason: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
@@ -904,4 +929,155 @@ class FalseAlarmFeedback(Base):
     __table_args__ = (
         CheckConstraint("reason_code IN ('TRAIN_PASSAGE', 'SENSOR_ISSUE', 'WEATHER', 'MAINTENANCE', 'UNKNOWN')", name="ck_false_alarm_feedback_reason"),
         Index("idx_false_alarm_feedback_det", "structure_id", "detector_id", "detector_version_id"),
+    )
+
+
+# ── Stage 8 Identity, RBAC, Sessions, API Keys & Security Audit Tables ────────
+
+
+class OrgMembership(Base):
+    """Per-organization user role assignment."""
+    __tablename__ = "org_memberships"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    role: Mapped[str] = mapped_column(String(24), nullable=False)
+    created_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("role IN ('org_admin', 'engineer', 'maintenance', 'viewer')", name="ck_org_memberships_role"),
+        UniqueConstraint("org_id", "user_id", name="uq_org_memberships_org_user"),
+        Index("idx_org_memberships_user", "user_id"),
+    )
+
+
+class RefreshToken(Base):
+    """Hashed rotating refresh tokens & active user session records."""
+    __tablename__ = "refresh_tokens"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    family_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    active_org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    csrf_token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    issued_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    expires_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_reason: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    replaced_by_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    ip_address: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    user_agent: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+
+    __table_args__ = (
+        Index("idx_refresh_tokens_org_user", "active_org_id", "user_id", "revoked_at"),
+    )
+
+
+class AuthActionToken(Base):
+    """Single-use hashed invitation & password-reset tokens delivered via Stage 7 outbox."""
+    __tablename__ = "auth_action_tokens"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    token_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False)
+    user_id: Mapped[Optional[str]] = mapped_column(String(64), ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    invited_role: Mapped[Optional[str]] = mapped_column(String(24), nullable=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    expires_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("token_type IN ('INVITE', 'PASSWORD_RESET')", name="ck_auth_action_tokens_type"),
+        CheckConstraint(
+            "invited_role IS NULL OR invited_role IN ('org_admin', 'engineer', 'maintenance', 'viewer')",
+            name="ck_auth_action_tokens_role",
+        ),
+        Index("idx_auth_action_tokens_org_email", "org_id", "email"),
+    )
+
+
+class UserRecoveryCode(Base):
+    """Single-use hashed TOTP MFA recovery backup codes."""
+    __tablename__ = "user_recovery_codes"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    used_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class WsTicket(Base):
+    """Short-lived single-use WebSocket handshake ticket bound to user, org, role, and structure."""
+    __tablename__ = "ws_tickets"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    ticket_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    user_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False)
+    structure_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    role: Mapped[str] = mapped_column(String(24), nullable=False)
+    session_id: Mapped[Optional[str]] = mapped_column(String(64), ForeignKey("refresh_tokens.id", ondelete="CASCADE"), nullable=True)
+    expires_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("role IN ('org_admin', 'engineer', 'maintenance', 'viewer')", name="ck_ws_tickets_role"),
+        Index("idx_ws_tickets_org_user", "org_id", "user_id"),
+    )
+
+
+class ApiKey(Base):
+    """Scoped hashed API key for sensor gateways and read integrations."""
+    __tablename__ = "api_keys"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    org_id: Mapped[str] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=False)
+    structure_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    key_prefix: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
+    key_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    scopes: Mapped[List[str]] = mapped_column(ARRAY(Text), nullable=False, default=lambda: ["ingest"], server_default="{ingest}")
+    ip_allowlist: Mapped[List[str]] = mapped_column(ARRAY(Text), nullable=False, default=list, server_default="{}")
+    created_by_user_id: Mapped[Optional[str]] = mapped_column(String(64), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    expires_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_reason: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    rotated_from_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    last_used_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_ip: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        Index("idx_api_keys_org_struct", "org_id", "structure_id"),
+    )
+
+
+class SecurityAuditLog(Base):
+    """Immutable append-only security event log (trigger-enforced against UPDATE/DELETE)."""
+    __tablename__ = "security_audit_log"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False, start=1), primary_key=True)
+    org_id: Mapped[Optional[str]] = mapped_column(String(64), ForeignKey("orgs.id", ondelete="RESTRICT"), nullable=True)
+    actor_user_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    actor_api_key_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    target_type: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    target_id: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    ip_address: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    user_agent: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    outcome: Mapped[str] = mapped_column(String(16), nullable=False, default="SUCCESS", server_default="SUCCESS")
+    details: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("outcome IN ('SUCCESS', 'FAILURE', 'DENIED')", name="ck_security_audit_outcome"),
+        Index("idx_security_audit_org_created", "org_id", desc("created_at"), desc("id")),
     )

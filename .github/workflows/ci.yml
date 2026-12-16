@@ -2,52 +2,364 @@ name: StructureIQ CI Pipeline
 
 on:
   push:
-    branches: [ master, main ]
+    branches: [main]
   pull_request:
-    branches: [ master, main ]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  backend-tests-and-benchmarks:
-    name: Backend PyTest, Benchmark & E2E
+  backend-tests:
+    name: Backend Tests, Stage 8 Guards & Coverage
     runs-on: ubuntu-latest
+    env:
+      ENVIRONMENT: ${{ secrets.CI_ENVIRONMENT || 'test' }}
+      DEMO_MODE: ${{ secrets.CI_DEMO_MODE || 'true' }}
+      PGHOST: 127.0.0.1
+      PGPORT: "5433"
+      POSTGRES_USER: shm_admin
+      POSTGRES_PASSWORD: ${{ secrets.CI_DB_ADMIN_PASSWORD || 'ci_ephemeral_admin_pass' }}
+      DATABASE_APP_USER: shm_app
+      DATABASE_APP_PASSWORD: ${{ secrets.CI_DB_APP_PASSWORD || 'ci_ephemeral_app_pass' }}
+      DATABASE_USE_APP_ROLE: "true"
+      PUBLIC_BASE_URL: "http://127.0.0.1:5173"
+      SMTP_HOST: "127.0.0.1"
+      SMTP_PORT: "1025"
+      SMTP_USE_TLS: "false"
+      MQTT_HOST: "127.0.0.1"
+      MQTT_PORT: "1883"
+      SKIP_PRE_MIGRATION_BACKUP: "1"
+
+    services:
+      timescaledb:
+        image: timescale/timescaledb:2.14.2-pg16
+        env:
+          POSTGRES_DB: shm_digital_twin
+          POSTGRES_USER: shm_admin
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_ADMIN_PASSWORD || 'ci_ephemeral_admin_pass' }}
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U shm_admin -d shm_digital_twin"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+
+      mailpit:
+        image: axllent/mailpit:v1.21
+        ports:
+          - 1025:1025
+          - 8025:8025
+        options: >-
+          --health-cmd "wget -q --spider http://127.0.0.1:8025/api/v1/info || exit 1"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
           cache: "pip"
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Install Python dependencies (pinned dev + runtime stack)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
+
+      - name: Generate ephemeral CI key material & test credentials (in memory only)
+        run: |
+          python - <<'PY'
+          import json, os, secrets
+          from cryptography.fernet import Fernet
+          env_file = os.environ["GITHUB_ENV"]
+          jwt_val = os.environ.get("SECRET_JWT_OVERRIDE") or json.dumps({"k1": secrets.token_urlsafe(32)})
+          fernet_val = os.environ.get("SECRET_FERNET_OVERRIDE") or Fernet.generate_key().decode("ascii")
+          mqtt_pwd = secrets.token_urlsafe(24)
+          adm_pwd = os.environ["POSTGRES_PASSWORD"]
+          app_pwd = os.environ["DATABASE_APP_PASSWORD"]
+          db_url = f"postgresql+asyncpg://shm_admin:{adm_pwd}@127.0.0.1:5433/shm_digital_twin"
+          db_test_url = f"postgresql+asyncpg://shm_admin:{adm_pwd}@127.0.0.1:5433/shm_digital_twin_test"
+          for secret in (jwt_val, fernet_val, mqtt_pwd):
+              print(f"::add-mask::{secret}")
+          with open(env_file, "a", encoding="utf-8") as fh:
+              fh.write(f"SHM_JWT_KEYS={jwt_val}\n")
+              fh.write(f"SHM_SECRETS_KEYS={fernet_val}\n")
+              fh.write(f"TEST_MQTT_KW51_PASSWORD={mqtt_pwd}\n")
+              fh.write(f"TEST_MQTT_BACKEND_PASSWORD={secrets.token_urlsafe(24)}\n")
+              fh.write(f"DATABASE_URL={db_url}\n")
+              fh.write(f"DATABASE_URL_TEST={db_test_url}\n")
+          PY
+        env:
+          SECRET_JWT_OVERRIDE: ${{ secrets.SHM_JWT_KEYS }}
+          SECRET_FERNET_OVERRIDE: ${{ secrets.SHM_SECRETS_KEYS }}
+
+      - name: Start Mosquitto broker service with Stage 8 topic-ACL config
+        run: |
+          mkdir -p /tmp/mosquitto_cfg
+          cp mosquitto/mosquitto.conf /tmp/mosquitto_cfg/mosquitto.conf
+          cp mosquitto/acl_file /tmp/mosquitto_cfg/acl_file
+          docker run --rm --entrypoint sh -v /tmp/mosquitto_cfg:/mosquitto/config eclipse-mosquitto:2.0 -c \
+            "mosquitto_passwd -b -c /mosquitto/config/pwfile gw_kw51 '$TEST_MQTT_KW51_PASSWORD' && \
+             mosquitto_passwd -b /mosquitto/config/pwfile shm_backend '$TEST_MQTT_BACKEND_PASSWORD' && \
+             chown 1883:1883 /mosquitto/config/pwfile && chmod 0600 /mosquitto/config/pwfile"
+          docker run -d --name shm-mosquitto-ci -p 127.0.0.1:1883:1883 -v /tmp/mosquitto_cfg:/mosquitto/config:ro eclipse-mosquitto:2.0
+          python - <<'PY'
+          import socket, time
+          for _ in range(30):
+              try:
+                  with socket.create_connection(("127.0.0.1", 1883), timeout=1):
+                      print("Mosquitto port 1883 ready")
+                      raise SystemExit(0)
+              except OSError:
+                  time.sleep(0.5)
+          raise SystemExit("Mosquitto did not become ready on 1883")
+          PY
+
+      - name: Provision CI DB roles (shm_admin & shm_app NOSUPERUSER NOBYPASSRLS) & run Alembic upgrade as shm_admin
+        run: |
+          python scripts/ci_setup_db_roles.py
+          DATABASE_URL="${DATABASE_URL_TEST}" DATABASE_URL_SYNC="${DATABASE_URL_TEST/postgresql+asyncpg:/postgresql+psycopg2:}" \
+            python -m alembic upgrade head
+
+      - name: Enforce Stage 8 Critical Gates (Route Policy, Isolation/RLS Negative Control, Two-Step Bypass, Unset ENV)
+        run: |
+          python -m pytest \
+            backend/tests/test_stage8_auth_and_rbac.py::test_route_registry_authz_matrix_parity \
+            backend/tests/test_stage8_auth_and_rbac.py::test_part0_demo_prod_fail_closed_and_rollback_guards \
+            backend/tests/test_stage8_isolation_rls_and_keys.py::test_tenant_isolation_idor_pooled_rls_and_negative_control \
+            backend/tests/test_stage8_isolation_rls_and_keys.py::test_db_role_hardening_and_missing_axis_fail_closed \
+            backend/tests/test_stage8_isolation_rls_and_keys.py::test_timescaledb_security_barrier_views_and_cagg_isolation \
+            backend/tests/test_stage8_isolation_rls_and_keys.py::test_api_keys_and_mosquitto_acl_isolation \
+            -v -rs
+
+      - name: Run full CI backend suite with branch coverage (excluding timing_sensitive and real_data)
+        run: |
+          mkdir -p results
+          python -m pytest backend/tests \
+            -m "not timing_sensitive and not real_data" \
+            -v -rs \
+            --junitxml=results/ci_backend_junit.xml \
+            --cov=backend/app --cov-branch --cov-report=term-missing:skip-covered --cov-report=xml:results/ci_coverage.xml
+
+      - name: Publish backend test summary (run, passed, skipped with reasons, failed)
+        if: always()
+        env:
+          CI_REPORT_MARKERS: "real_data,timing_sensitive"
+        run: |
+          python scripts/ci_test_summary.py results/ci_backend_junit.xml \
+            "Backend PyTest + Branch Coverage" \
+            "timing_sensitive tests run in dedicated timing-sensitive-tests job; real_data KW51/Z24 archive tests run locally or via manual-real-data workflow."
+
+      - name: Stop Mosquitto CI container
+        if: always()
+        run: docker rm -f shm-mosquitto-ci || true
+
+      - name: Upload JUnit & Coverage artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-backend-reports
+          path: |
+            results/ci_backend_junit.xml
+            results/ci_coverage.xml
+
+  timing-sensitive-tests:
+    name: Timing-Sensitive Crash & Sweeper Tests (No Coverage Overhead)
+    runs-on: ubuntu-latest
+    env:
+      ENVIRONMENT: ${{ secrets.CI_ENVIRONMENT || 'test' }}
+      DEMO_MODE: ${{ secrets.CI_DEMO_MODE || 'true' }}
+      PGHOST: 127.0.0.1
+      PGPORT: "5433"
+      POSTGRES_USER: shm_admin
+      POSTGRES_PASSWORD: ${{ secrets.CI_DB_ADMIN_PASSWORD || 'ci_ephemeral_admin_pass' }}
+      DATABASE_APP_USER: shm_app
+      DATABASE_APP_PASSWORD: ${{ secrets.CI_DB_APP_PASSWORD || 'ci_ephemeral_app_pass' }}
+      DATABASE_USE_APP_ROLE: "true"
+      PUBLIC_BASE_URL: "http://127.0.0.1:5173"
+      SMTP_HOST: "127.0.0.1"
+      SMTP_PORT: "1025"
+      SMTP_USE_TLS: "false"
+      SKIP_PRE_MIGRATION_BACKUP: "1"
+
+    services:
+      timescaledb:
+        image: timescale/timescaledb:2.14.2-pg16
+        env:
+          POSTGRES_DB: shm_digital_twin
+          POSTGRES_USER: shm_admin
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_ADMIN_PASSWORD || 'ci_ephemeral_admin_pass' }}
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U shm_admin -d shm_digital_twin"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+
+      mailpit:
+        image: axllent/mailpit:v1.21
+        ports:
+          - 1025:1025
+          - 8025:8025
+        options: >-
+          --health-cmd "wget -q --spider http://127.0.0.1:8025/api/v1/info || exit 1"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
 
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
+
+      - name: Generate ephemeral CI key material & DB env
+        run: |
+          python - <<'PY'
+          import json, os, secrets
+          from cryptography.fernet import Fernet
+          env_file = os.environ["GITHUB_ENV"]
+          jwt_val = json.dumps({"k1": secrets.token_urlsafe(32)})
+          fernet_val = Fernet.generate_key().decode("ascii")
+          adm_pwd = os.environ["POSTGRES_PASSWORD"]
+          for s in (jwt_val, fernet_val):
+              print(f"::add-mask::{s}")
+          with open(env_file, "a", encoding="utf-8") as fh:
+              fh.write(f"SHM_JWT_KEYS={jwt_val}\n")
+              fh.write(f"SHM_SECRETS_KEYS={fernet_val}\n")
+              fh.write(f"DATABASE_URL=postgresql+asyncpg://shm_admin:{adm_pwd}@127.0.0.1:5433/shm_digital_twin\n")
+              fh.write(f"DATABASE_URL_TEST=postgresql+asyncpg://shm_admin:{adm_pwd}@127.0.0.1:5433/shm_digital_twin_test\n")
+          PY
+
+      - name: Provision DB roles & run Alembic upgrade as shm_admin
+        run: |
+          python scripts/ci_setup_db_roles.py
+          DATABASE_URL="${DATABASE_URL_TEST}" DATABASE_URL_SYNC="${DATABASE_URL_TEST/postgresql+asyncpg:/postgresql+psycopg2:}" \
+            python -m alembic upgrade head
+
+      - name: Run timing_sensitive suite with documented SLA bounds
+        run: |
+          mkdir -p results
+          python -m pytest backend/tests \
+            -m "timing_sensitive" \
+            -v -rs -s \
+            --junitxml=results/ci_timing_junit.xml
+
+      - name: Publish timing-sensitive test summary & bounds
+        if: always()
+        run: |
+          python scripts/ci_test_summary.py results/ci_timing_junit.xml \
+            "Timing-Sensitive Suite (j7a SIGKILL Crash Recovery & j7b Sweeper Delay)" \
+            "Documented Bounds: j7a subprocess claim wait <=15.0s, stale_lease=0.4s, max_inflight>=2, lost=0 across 240 jobs; j7b sweeper delay_p95 <= 4.0 * 1.0s = 4.0s (ALERT_POLICY.md Amendment 8)."
+
+  migration-up-down-up:
+    name: Alembic Migration Up / Down / Up Integrity
+    runs-on: ubuntu-latest
+    env:
+      ENVIRONMENT: test
+      PGHOST: 127.0.0.1
+      PGPORT: "5433"
+      POSTGRES_USER: shm_admin
+      POSTGRES_PASSWORD: ${{ secrets.CI_DB_ADMIN_PASSWORD || 'ci_ephemeral_admin_pass' }}
+      DATABASE_APP_USER: shm_app
+      DATABASE_APP_PASSWORD: ${{ secrets.CI_DB_APP_PASSWORD || 'ci_ephemeral_app_pass' }}
+      SKIP_PRE_MIGRATION_BACKUP: "1"
+
+    services:
+      timescaledb:
+        image: timescale/timescaledb:2.14.2-pg16
+        env:
+          POSTGRES_DB: shm_digital_twin
+          POSTGRES_USER: shm_admin
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_ADMIN_PASSWORD || 'ci_ephemeral_admin_pass' }}
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U shm_admin -d shm_digital_twin"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Install Alembic & DB dependencies
+        run: |
+          python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
 
-      - name: Run Unit & Regression Tests
+      - name: Verify Alembic upgrade head -> downgrade base -> upgrade head & verify RLS/views
         run: |
-          pytest backend/tests -v
+          python scripts/ci_setup_db_roles.py
+          export DATABASE_URL="postgresql+asyncpg://shm_admin:${POSTGRES_PASSWORD}@127.0.0.1:5433/shm_digital_twin_test"
+          export DATABASE_URL_SYNC="postgresql+psycopg2://shm_admin:${POSTGRES_PASSWORD}@127.0.0.1:5433/shm_digital_twin_test"
+          python -m alembic upgrade head
+          python -m alembic downgrade base
+          python -m alembic upgrade head
+          python - <<'PY'
+          import os, psycopg2
+          conn = psycopg2.connect(host="127.0.0.1", port=5433, dbname="shm_digital_twin_test", user="shm_admin", password=os.environ["POSTGRES_PASSWORD"])
+          with conn.cursor() as cur:
+              cur.execute("SELECT count(*) FROM pg_tables WHERE schemaname='public' AND rowsecurity=true")
+              rls_cnt = cur.fetchone()[0]
+              cur.execute("SELECT count(*) FROM pg_views WHERE schemaname='public' AND viewname LIKE '%_tenant_v'")
+              view_cnt = cur.fetchone()[0]
+              cur.execute("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname='shm_app'")
+              sup, byp = cur.fetchone()
+              print(f"Post up->down->up verified: rls_tables={rls_cnt}, tenant_views={view_cnt}, shm_app=(super={sup}, bypassrls={byp})")
+              assert rls_cnt >= 23, f"Expected >=23 RLS tables, got {rls_cnt}"
+              assert view_cnt >= 15, f"Expected >=15 Timescale tenant views, got {view_cnt}"
+              assert sup is False and byp is False
+          conn.close()
+          PY
 
-      - name: Run Performance & Latency Benchmark
-        run: |
-          python scripts/run_benchmark.py
-
-      - name: Run Full-Stack E2E Integration Suite
-        run: |
-          python scripts/run_e2e.py
-
-  frontend-build:
+  frontend-build-and-lint:
     name: Frontend Lint & Production Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version: "20"
           cache: "npm"
           cache-dependency-path: "frontend/shm-dashboard/package-lock.json"
 
@@ -55,10 +367,85 @@ jobs:
         working-directory: frontend/shm-dashboard
         run: npm ci
 
-      - name: Run Linter
+      - name: Run Linter (strict zero-error gate)
         working-directory: frontend/shm-dashboard
-        run: npm run lint || true
+        run: npm run lint
 
       - name: Build Production WebGL Bundle
         working-directory: frontend/shm-dashboard
         run: npm run build
+
+  security-scans:
+    name: Security Scans (Secrets, Bandit, pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Install audit tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
+
+      - name: Run secrets scan, Bandit SAST & pip-audit SCA gate
+        run: python scripts/ci_security_gate.py
+
+  notify-on-failure:
+    name: Notify Maintainer on Main Failure
+    needs:
+      - backend-tests
+      - timing-sensitive-tests
+      - migration-up-down-up
+      - frontend-build-and-lint
+      - security-scans
+    if: failure() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open/comment GitHub Issue assigned to repo owner (triggers email notification)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          token = os.environ["GH_TOKEN"]
+          repo = os.environ["REPO"]
+          owner = os.environ["OWNER"]
+          run_url = os.environ["RUN_URL"]
+          sha = os.environ["SHA"][:7]
+          payload = json.dumps({
+              "title": f"[CI Failure] main ({sha}) failed StructureIQ CI Pipeline",
+              "body": f"Workflow failure on `main` commit `{sha}`.\n\nInspect failed job logs here: {run_url}",
+              "assignees": [owner],
+              "labels": ["ci-failure"],
+          }).encode("utf-8")
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/issues",
+              data=payload,
+              method="POST",
+              headers={
+                  "Authorization": f"Bearer {token}",
+                  "Accept": "application/vnd.github+json",
+                  "Content-Type": "application/json",
+              },
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=10) as resp:
+                  print("Opened CI failure issue:", resp.status)
+          except Exception as exc:
+              print("Failure notification issue creation failed:", exc)
+          PY

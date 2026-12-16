@@ -22,6 +22,7 @@ from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import DetectorVersion, Event, RawChunk, SpectralEstimate, Structure
+from app.db.session import bind_tenant_context
 
 logger = logging.getLogger("SHM.DriftMonitor")
 
@@ -40,13 +41,18 @@ class DriftMonitor:
         active_bundle: Optional[Dict[str, Any]] = None,
         source_mode: str = "live",
         run_namespace: str = "live",
+        org_id: str = "default_org",
     ) -> Dict[str, Any]:
         """Run full Section G operational drift assessment for a structure."""
         now = datetime.datetime.now(datetime.timezone.utc)
         since_time = now - datetime.timedelta(hours=lookback_hours)
+        await bind_tenant_context(self.session, org_id)
 
         # 1. Fetch active structure and active detector version
-        stmt_struct = select(Structure).where(Structure.structure_id == structure_id)
+        stmt_struct = select(Structure).where(
+            Structure.org_id == org_id,
+            Structure.structure_id == structure_id,
+        )
         res_struct = await self.session.execute(stmt_struct)
         struct = res_struct.scalar_one_or_none()
 
@@ -58,6 +64,7 @@ class DriftMonitor:
             active_version = None
             if active_version_name:
                 stmt_v = select(DetectorVersion).where(
+                    DetectorVersion.org_id == org_id,
                     DetectorVersion.structure_id == structure_id,
                     DetectorVersion.detector_id == "spectral_tracking",
                     DetectorVersion.version == active_version_name,
@@ -85,6 +92,7 @@ class DriftMonitor:
                     SpectralEstimate.mode_name,
                 )
                 .where(
+                    SpectralEstimate.org_id == org_id,
                     SpectralEstimate.structure_id == structure_id,
                     SpectralEstimate.time >= since_time,
                 )
@@ -138,6 +146,7 @@ class DriftMonitor:
 
         # Check Open-Alert Guard for Recalibration
         stmt_alerts = select(func.count(Event.event_id)).where(
+            Event.org_id == org_id,
             Event.structure_id == structure_id,
             Event.status == "OPEN",
             Event.severity.in_(["WARNING", "CRITICAL"]),
@@ -180,6 +189,7 @@ class DriftMonitor:
                 await alert_svc.ingest_event(
                     self.session,
                     AlertCandidateEvent(
+                        org_id=struct.org_id,
                         structure_id=structure_id,
                         structure_name=getattr(struct, "name", structure_id),
                         lifecycle_state=getattr(struct, "lifecycle_state", "LIVE"),

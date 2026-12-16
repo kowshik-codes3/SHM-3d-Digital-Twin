@@ -1,6 +1,7 @@
 structure_id: kw51
 name: KW51 Railway Arch Bridge
 structure_type: bridge
+is_demo: false
 fs: 50.0
 native_fs: 825.8064516129032
 detector_fs: 50.0

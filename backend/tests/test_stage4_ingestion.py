@@ -30,12 +30,14 @@ from app.schemas.structure_config import StructureConfig
 REPO_ROOT = BACKEND_DIR.parent
 KW51_CONFIG_PATH = REPO_ROOT / "configs" / "kw51.yaml"
 KW51_CACHE_H5 = REPO_ROOT / "data" / "kw51" / "cache_50hz" / "ambient_201810_50hz.h5"
+KW51_CI_FIXTURE_H5 = Path(__file__).resolve().parent / "fixtures" / "kw51_ci_sample_50hz.h5"
 
 
 def _make_kw51_cfg() -> StructureConfig:
     return StructureConfig.from_yaml(KW51_CONFIG_PATH)
 
 
+@pytest.mark.real_data
 @pytest.mark.asyncio
 async def test_j1_kw51_replay_matches_offline_spectral_scores():
     """J.1: Streaming 1 KW51 recording through ReplaySource + StructureRuntime matches direct offline extraction."""
@@ -87,6 +89,64 @@ async def test_j1_kw51_replay_matches_offline_spectral_scores():
             sensor_ids=channel_ids,
             fs=50.0,
             chunk_samples=50,
+            speed_multiplier="max",
+            loop=False,
+        )
+        await rt.run_ingestion_source(src, use_queue=False)
+        out = rt.latest_outputs["spectral_tracking"]
+        assert out.state != DetectorState.SENSOR_FAULT
+        assert abs(out.score - round(expected_score, 4)) <= 1e-2, f"Live score {out.score} vs offline {expected_score}"
+        np.testing.assert_allclose(s1.last_modal_frequencies, expected_freqs, atol=1e-3)
+    finally:
+        tmp_h5.unlink(missing_ok=True)
+
+
+@pytest.mark.asyncio
+async def test_j1_ci_fixture_replay_matches_offline_spectral_scores():
+    """J.1 (CI Fixture): Streaming committed 50 Hz HDF5 fixture through ReplaySource matches offline extraction."""
+    assert KW51_CI_FIXTURE_H5.is_file(), f"Committed CI fixture missing: {KW51_CI_FIXTURE_H5}"
+    cfg = _make_kw51_cfg()
+    reg = StructureRegistry()
+    rt = reg.add(cfg, load_artifacts=False)
+
+    recs, rec_keys = [], []
+    with h5py.File(KW51_CI_FIXTURE_H5, "r") as hf:
+        grp = hf["recordings"]
+        for k in sorted(grp.keys()):
+            recs.append(grp[k][:])
+            rec_keys.append(k)
+
+    s1 = rt.detectors["spectral_tracking"]
+    assert isinstance(s1, SpectralTrackingDetector)
+    s1.window_sec = 4096.0 / 50.0
+    s1.buffer_size = 4096
+    s1.nperseg = 2048
+    # Fit on indices [0,1,2,5] so calibrated temperature range [10.0, 12.5] encloses unseen rec 4 (12.0 C)
+    fit_recs = [recs[0], recs[1], recs[2], recs[5]]
+    rt.quality_layer.calibrate(fit_recs, fs=50.0)
+    s1.fit(fit_recs, val_recordings=fit_recs)
+
+    test_rec = recs[4]
+    rec_key = rec_keys[4]
+    expected_freqs, expected_temp, expected_status, _ = s1.extract_frequencies(test_rec)
+    assert expected_status == "OK" and expected_freqs is not None
+    expected_score, _ = s1._compute_mahalanobis(expected_freqs, expected_temp)
+
+    rt.config.ingestion.reset_on_recording_boundary = False
+    tmp_h5 = Path(__file__).parent / "_tmp_j1_ci_rec.h5"
+    channel_ids = [s.id for s in cfg.sensors]
+    try:
+        with h5py.File(tmp_h5, "w") as out_f:
+            grp = out_f.create_group("recordings")
+            grp.attrs["channels"] = channel_ids
+            grp.create_dataset(rec_key, data=test_rec)
+
+        src = ReplaySource(
+            file_path=str(tmp_h5),
+            structure_id="kw51",
+            sensor_ids=channel_ids,
+            fs=50.0,
+            chunk_samples=64,
             speed_multiplier="max",
             loop=False,
         )
@@ -225,9 +285,17 @@ def test_spool_write_rotation_and_recovery(tmp_path):
 
 def test_http_frames_auth_idempotency_and_quality_endpoints(monkeypatch):
     """POST /frames enforces X-API-Key, Idempotency-Key dedup, binary/JSON, plus /ingestion & /quality/events."""
-    monkeypatch.setenv("SHM_API_KEY_KW51", "stage4-secret-test-key")
+    from tests.conftest import login_suite_admin_sync
     with TestClient(app) as client:
-        api_key = settings.get_structure_api_key("kw51")
+        # Provision Stage 8 DB-hashed API key for kw51 ingestion, then clear session so gateway uses X-API-Key only
+        login_suite_admin_sync(client)
+        r_key = client.post("/api/v1/api-keys", json={"name": "stage4_gw", "structure_id": "kw51", "scopes": ["ingest"]})
+        assert r_key.status_code == 201, r_key.text
+        api_key = r_key.json()["secret"]
+        client.cookies.clear()
+        client.headers.pop("Authorization", None)
+        client.headers.pop("X-CSRF-Token", None)
+
         frame = Frame(
             structure_id="kw51",
             sensor_ids=["aBD11Az", "aBD17Ay", "aBD17Az", "aBD23Az", "tVL"],
@@ -265,7 +333,8 @@ def test_http_frames_auth_idempotency_and_quality_endpoints(monkeypatch):
         assert r_dup.json()["duplicates_ignored"] == 1
         assert r_dup.json()["frames_accepted"] == 0
 
-        # 4. Ingestion health & quality events endpoints
+        # 4. Ingestion health & quality events endpoints (authenticated post-Stage 8)
+        login_suite_admin_sync(client)
         r_ing = client.get("/api/v1/structures/kw51/ingestion")
         assert r_ing.status_code == 200
         assert r_ing.json()["frames_processed"] >= 1

@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import DigitalTwinCanvas from './DigitalTwinCanvas';
 import TelemetryChart from './TelemetryChart';
-import { API_BASE_URL } from '../config';
+import { apiFetch, canUser } from '../api/client';
 
 const FAULT_PRESETS = [
   { id: 'structural_degradation', label: 'Structural Degradation', desc: 'Injects 65% stiffness loss on MidSpan_Girder', icon: 'crisis_alert', color: '#ef4444' },
@@ -127,13 +127,21 @@ function NodeCard({ channelName, nodeData, sensorMeta }) {
 
 export default function LiveTwin({
   payload, nodeHistory, isConnected, structures,
-  activeStructureId, onOpenSensorEditor, onOpenAddModal
+  activeStructureId, lifecycleState = 'LIVE', lowConfidenceReason = null,
+  user = null,
+  onOpenSensorEditor, onOpenAddModal
 }) {
+  const isAdmin = canUser(user, 'admin');
+  const canOperate = canUser(user, 'operate');
+  const activeStruct = (structures || []).find(s => s.structure_id === activeStructureId);
+  const isDemoStruct = Boolean(activeStruct?.is_demo || payload?.is_demo);
   const [selectedNodeId, setSelectedNodeId] = useState(null);
   const [faultLoading, setFaultLoading] = useState(null);
   const [isRunning, setIsRunning] = useState(true);
 
-  const systemStatus = payload?.system_status ?? 'NORMAL';
+  const systemStatus = payload?.system_status ?? (lifecycleState === 'NO_VALID_CALIBRATION' ? 'LOW_CONFIDENCE' : 'NORMAL');
+  const effLowConfReason = payload?.low_confidence_reason ?? lowConfidenceReason;
+  const effLifecycle = payload?.lifecycle_state ?? lifecycleState;
   const defectNode = payload?.localized_defect_node ?? null;
 
   const channels = payload?.nodes ? Object.keys(payload.nodes) : [];
@@ -148,7 +156,7 @@ export default function LiveTwin({
     const body = targetMap[faultId] || { node_id: channels[0] || 'sensor_0', fault_type: faultId, severity: 0.65 };
 
     try {
-      await fetch(`${API_BASE_URL}/api/v1/structures/${activeStructureId}/simulate-fault`, {
+      await apiFetch(`/api/v1/structures/${activeStructureId}/simulate-fault`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -163,14 +171,14 @@ export default function LiveTwin({
   const handleToggleStream = async () => {
     const endpoint = isRunning ? 'stop' : 'start';
     try {
-      await fetch(`${API_BASE_URL}/api/v1/structures/${activeStructureId}/${endpoint}`, { method: 'POST' });
+      await apiFetch(`/api/v1/structures/${activeStructureId}/${endpoint}`, { method: 'POST' });
       setIsRunning(!isRunning);
     } catch (e) { console.error(e); }
   };
 
   const handleReset = async () => {
     try {
-      await fetch(`${API_BASE_URL}/api/v1/structures/${activeStructureId}/reset-faults`, {
+      await apiFetch(`/api/v1/structures/${activeStructureId}/reset-faults`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       });
@@ -241,6 +249,29 @@ export default function LiveTwin({
 
       {/* ── Center: SVG Digital Twin + Chart ── */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
+
+        {/* NO_VALID_CALIBRATION / LOW_CONFIDENCE Banner */}
+        {(effLifecycle === 'NO_VALID_CALIBRATION' || effLowConfReason) && (
+          <div
+            className="flex items-center justify-between px-4 py-2 flex-shrink-0"
+            style={{ background: 'rgba(14,165,233,0.10)', borderBottom: '1px solid rgba(56,189,248,0.35)' }}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="material-symbols-outlined text-[18px] text-sky-400">info</span>
+              <div className="min-w-0">
+                <div className="font-body-sm text-xs font-semibold text-sky-300">
+                  LOW_CONFIDENCE — {effLifecycle} (Structural Alarms OFF • Data-Quality &amp; Source Monitoring ON)
+                </div>
+                <div className="font-telemetry-sm text-[11px] text-sky-200/90 truncate" title={effLowConfReason || ''}>
+                  {effLowConfReason || 'No valid ACTIVE calibrated detector version; awaiting valid calibrated model promotion.'}
+                </div>
+              </div>
+            </div>
+            <span className="font-label-caps text-[10px] px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">
+              STRUCTURAL OFF • QUALITY ON
+            </span>
+          </div>
+        )}
 
         {/* Critical alert banner */}
         <AnimatePresence>
@@ -343,18 +374,20 @@ export default function LiveTwin({
               {isRunning ? 'ACTIVE' : 'PAUSED'}
             </span>
           </div>
-          <button
-            onClick={handleToggleStream}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded font-body-sm text-body-sm font-semibold transition-all cursor-pointer"
-            style={{
-              background: isRunning ? 'rgba(245,158,11,0.1)' : 'rgba(104,245,184,0.1)',
-              color: isRunning ? '#f59e0b' : '#68f5b8',
-              border: `1px solid ${isRunning ? 'rgba(245,158,11,0.3)' : 'rgba(104,245,184,0.3)'}`,
-            }}
-          >
-            <span className="material-symbols-outlined text-[16px]">{isRunning ? 'pause' : 'play_arrow'}</span>
-            <span>{isRunning ? 'Pause Stream' : 'Resume Stream'}</span>
-          </button>
+          {canOperate && (
+            <button
+              onClick={handleToggleStream}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded font-body-sm text-body-sm font-semibold transition-all cursor-pointer"
+              style={{
+                background: isRunning ? 'rgba(245,158,11,0.1)' : 'rgba(104,245,184,0.1)',
+                color: isRunning ? '#f59e0b' : '#68f5b8',
+                border: `1px solid ${isRunning ? 'rgba(245,158,11,0.3)' : 'rgba(104,245,184,0.3)'}`,
+              }}
+            >
+              <span className="material-symbols-outlined text-[16px]">{isRunning ? 'pause' : 'play_arrow'}</span>
+              <span>{isRunning ? 'Pause Stream' : 'Resume Stream'}</span>
+            </button>
+          )}
         </div>
 
         {/* Data Quality & Ingestion Health Panel */}
@@ -389,49 +422,54 @@ export default function LiveTwin({
           )}
         </div>
 
-        {/* Fault injection */}
-        <div className="px-3 py-3 border-b flex-1" style={{ borderColor: 'var(--outline-variant)' }}>
-          <div className="flex items-center gap-1.5 mb-3">
-            <span className="material-symbols-outlined text-[16px]" style={{ color: '#f59e0b' }}>bolt</span>
-            <span className="font-label-caps text-label-caps uppercase" style={{ color: 'var(--on-surface-variant)' }}>
-              SIMULATE STRESS
-            </span>
-          </div>
+        {/* Fault injection (org_admin on DEMO structures only) */}
+        {isAdmin && isDemoStruct && (
+          <>
+            <div className="px-3 py-3 border-b flex-1" style={{ borderColor: 'var(--outline-variant)' }}>
+              <div className="flex items-center gap-1.5 mb-3">
+                <span className="material-symbols-outlined text-[16px]" style={{ color: '#f59e0b' }}>bolt</span>
+                <span className="font-label-caps text-label-caps uppercase" style={{ color: 'var(--on-surface-variant)' }}>
+                  SIMULATE STRESS (DEMO)
+                </span>
+              </div>
 
-          <div className="flex flex-col gap-2">
-            {FAULT_PRESETS.map(f => (
+              <div className="flex flex-col gap-2">
+                {FAULT_PRESETS.map(f => (
+                  <button
+                    key={f.id}
+                    onClick={() => handleFaultInject(f.id)}
+                    disabled={!!faultLoading}
+                    className="text-left p-2.5 rounded cursor-pointer transition-all"
+                    style={{ background: 'var(--surface-container)', border: `1px solid ${f.color}22` }}
+                  >
+                    <div className="flex items-center gap-1.5 mb-0.5">
+                      <span className="material-symbols-outlined text-[14px]" style={{ color: f.color }}>{f.icon}</span>
+                      <span className="font-body-sm text-body-sm font-semibold" style={{ color: f.color }}>
+                        {f.label}
+                      </span>
+                    </div>
+                    <p className="font-body-sm text-[10px] leading-tight" style={{ color: 'var(--on-surface-variant)' }}>
+                      {f.desc}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Reset */}
+            <div className="p-3">
               <button
-                key={f.id}
-                onClick={() => handleFaultInject(f.id)}
-                disabled={!!faultLoading}
-                className="text-left p-2.5 rounded cursor-pointer transition-all"
-                style={{ background: 'var(--surface-container)', border: `1px solid ${f.color}22` }}
+                onClick={handleReset}
+                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded font-body-sm text-body-sm font-semibold cursor-pointer transition-all"
+                style={{ background: 'var(--surface-container)', color: 'var(--on-surface-variant)', border: '1px solid var(--outline-variant)' }}
               >
-                <div className="flex items-center gap-1.5 mb-0.5">
-                  <span className="material-symbols-outlined text-[14px]" style={{ color: f.color }}>{f.icon}</span>
-                  <span className="font-body-sm text-body-sm font-semibold" style={{ color: f.color }}>
-                    {f.label}
-                  </span>
-                </div>
-                <p className="font-body-sm text-[10px] leading-tight" style={{ color: 'var(--on-surface-variant)' }}>
-                  {f.desc}
-                </p>
+                <span className="material-symbols-outlined text-[16px]">restart_alt</span>
+                <span>Reset to Healthy Baseline</span>
               </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Reset */}
-        <div className="p-3">
-          <button
-            onClick={handleReset}
-            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded font-body-sm text-body-sm font-semibold cursor-pointer transition-all"
-            style={{ background: 'var(--surface-container)', color: 'var(--on-surface-variant)', border: '1px solid var(--outline-variant)' }}
-          >
-            <span className="material-symbols-outlined text-[16px]">restart_alt</span>
-            <span>Reset to Healthy Baseline</span>
-          </button>
-        </div>
+            </div>
+          </>
+        )}
+        {(!isAdmin || !isDemoStruct) && <div className="flex-1" />}
       </div>
     </div>
   );

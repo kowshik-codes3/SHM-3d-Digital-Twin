@@ -6,9 +6,11 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { API_BASE_URL } from '../config';
+import { apiFetch, canUser } from '../api/client';
 
-export default function SettingsPage({ structures = [], activeStructureId = '' }) {
+export default function SettingsPage({ structures = [], activeStructureId = '', user = null }) {
+  const isAdmin = canUser(user, 'admin');
+  const canOperate = canUser(user, 'operate');
   const [selectedStructureId, setSelectedStructureId] = useState(
     activeStructureId || structures[0]?.structure_id || 'bridge_demo_01'
   );
@@ -63,9 +65,9 @@ export default function SettingsPage({ structures = [], activeStructureId = '' }
   const loadAll = useCallback(async () => {
     try {
       const [cRes, chRes, jRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/v1/contacts`),
-        fetch(`${API_BASE_URL}/api/v1/channels`),
-        fetch(`${API_BASE_URL}/api/v1/notifications?limit=25`),
+        apiFetch('/api/v1/contacts'),
+        isAdmin ? apiFetch('/api/v1/channels') : Promise.resolve({ ok: false }),
+        apiFetch('/api/v1/notifications?limit=25'),
       ]);
       if (cRes.ok) {
         const d = await cRes.json();
@@ -81,8 +83,8 @@ export default function SettingsPage({ structures = [], activeStructureId = '' }
       }
       if (selectedStructureId) {
         const [rRes, wRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/api/v1/structures/${selectedStructureId}/notification-rules`),
-          fetch(`${API_BASE_URL}/api/v1/structures/${selectedStructureId}/maintenance-windows`),
+          apiFetch(`/api/v1/structures/${selectedStructureId}/notification-rules`),
+          apiFetch(`/api/v1/structures/${selectedStructureId}/maintenance-windows`),
         ]);
         if (rRes.ok) {
           const d = await rRes.json();
@@ -96,7 +98,7 @@ export default function SettingsPage({ structures = [], activeStructureId = '' }
     } catch (err) {
       console.warn('Settings load warning:', err.message);
     }
-  }, [selectedStructureId]);
+  }, [selectedStructureId, isAdmin]);
 
   useEffect(() => {
     loadAll();
@@ -110,7 +112,7 @@ export default function SettingsPage({ structures = [], activeStructureId = '' }
   const handleCreateContact = async (e) => {
     e.preventDefault();
     if (!contactName.trim()) return;
-    const res = await fetch(`${API_BASE_URL}/api/v1/contacts`, {
+    const res = await apiFetch('/api/v1/contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -132,7 +134,7 @@ export default function SettingsPage({ structures = [], activeStructureId = '' }
   const handleCreateChannel = async (e) => {
     e.preventDefault();
     if (!channelName.trim()) return;
-    const res = await fetch(`${API_BASE_URL}/api/v1/channels`, {
+    const res = await apiFetch('/api/v1/channels', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -155,7 +157,7 @@ export default function SettingsPage({ structures = [], activeStructureId = '' }
   };
 
   const handleTestSend = async (channelConfigId) => {
-    const res = await fetch(`${API_BASE_URL}/api/v1/contacts/test-send`, {
+    const res = await apiFetch('/api/v1/contacts/test-send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -172,7 +174,7 @@ export default function SettingsPage({ structures = [], activeStructureId = '' }
   const handleSaveRule = async (e) => {
     e.preventDefault();
     if (!selectedStructureId) return;
-    const res = await fetch(`${API_BASE_URL}/api/v1/structures/${selectedStructureId}/notification-rules`, {
+    const res = await apiFetch(`/api/v1/structures/${selectedStructureId}/notification-rules`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -198,7 +200,7 @@ export default function SettingsPage({ structures = [], activeStructureId = '' }
   const handleCreateWindow = async (e) => {
     e.preventDefault();
     if (!selectedStructureId || !mwTitle.trim() || !mwReason.trim() || !mwStart || !mwEnd) return;
-    const res = await fetch(`${API_BASE_URL}/api/v1/structures/${selectedStructureId}/maintenance-windows`, {
+    const res = await apiFetch(`/api/v1/structures/${selectedStructureId}/maintenance-windows`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -222,7 +224,7 @@ export default function SettingsPage({ structures = [], activeStructureId = '' }
   };
 
   const handleDeleteWindow = async (windowId) => {
-    const res = await fetch(`${API_BASE_URL}/api/v1/structures/${selectedStructureId}/maintenance-windows/${windowId}`, {
+    const res = await apiFetch(`/api/v1/structures/${selectedStructureId}/maintenance-windows/${windowId}`, {
       method: 'DELETE',
     });
     if (res.ok) {

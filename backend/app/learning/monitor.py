@@ -26,6 +26,7 @@ from app.db.models import (
     Structure,
     UserExclusion,
 )
+from app.db.session import bind_tenant_context
 from app.learning.models import (
     CriterionResult,
     RemainingEstimate,
@@ -43,9 +44,11 @@ class LearningPhaseMonitor:
         self.session = session
         self.config = config or SufficiencyConfig()
 
-    async def evaluate_structure(self, structure_id: str) -> SufficiencyReport:
-        """Run full 7-axis audit for a given structure."""
+    async def evaluate_structure(self, structure_id: str, org_id: Optional[str] = None) -> SufficiencyReport:
+        """Run full 7-axis audit for a given structure within tenant scope."""
         now = datetime.datetime.now(datetime.timezone.utc)
+        if org_id:
+            await bind_tenant_context(self.session, org_id)
 
         # 0. Load active exclusions to omit from baseline evaluation
         exclusions = await self._get_exclusions(structure_id)

@@ -40,6 +40,7 @@ from app.ingestion.spool import StructureSpool
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 KW51_H5_PATH = REPO_ROOT / "data" / "kw51" / "cache_50hz" / "ambient_201901_50hz.h5"
+KW51_CI_FIXTURE_H5 = Path(__file__).resolve().parent / "fixtures" / "kw51_ci_sample_50hz.h5"
 
 
 @pytest.mark.asyncio
@@ -99,6 +100,7 @@ async def test_j11_constraints_enums_org_and_orphans(test_session_maker, test_en
         }])
 
 
+@pytest.mark.real_data
 @pytest.mark.asyncio
 async def test_j4_j5_kw51_parity_and_database_replay_source(test_session_maker, test_engine):
     """J.4 & J.5: KW51 slice -> DB -> DatabaseReplaySource reproduces identical scores and states."""
@@ -182,6 +184,90 @@ async def test_j4_j5_kw51_parity_and_database_replay_source(test_session_maker, 
 
     assert replayed_samples == len(data)
     # Verify extracted modal frequencies, score, and state match between live & DB replay
+    if det_ref.last_modal_frequencies is not None and det_replay.last_modal_frequencies is not None:
+        np.testing.assert_allclose(det_ref.last_modal_frequencies, det_replay.last_modal_frequencies, rtol=1e-5)
+    if out_ref is not None and out_replay is not None:
+        assert out_ref.state == out_replay.state
+        assert abs(float(out_ref.score) - float(out_replay.score)) <= 1e-4
+
+
+@pytest.mark.asyncio
+async def test_j4_j5_ci_fixture_parity_and_database_replay_source(test_session_maker, test_engine, test_async_db_url):
+    """J.4 & J.5 (CI Fixture): Committed HDF5 fixture -> DB -> shm_app DatabaseReplaySource parity."""
+    assert KW51_CI_FIXTURE_H5.is_file(), f"Committed CI fixture missing: {KW51_CI_FIXTURE_H5}"
+    async with test_engine.begin() as conn:
+        await conn.execute(text(
+            "TRUNCATE TABLE raw_chunks, detector_outputs, spectral_estimates, events, structures RESTART IDENTITY CASCADE;"
+        ))
+
+    repo = TimeseriesRepository(session_maker=test_session_maker)
+    await repo.ensure_structure("kw51", "KW51 Bridge", "bridge", "default_org")
+
+    with h5py.File(KW51_CI_FIXTURE_H5, "r") as f:
+        channels = [c.decode("utf-8") if isinstance(c, bytes) else str(c) for c in f.attrs["channels"]]
+        rk = sorted(list(f["recordings"].keys()))[0]
+        data = f["recordings"][rk][:]
+        t0 = datetime.datetime(2019, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc)
+
+    det_ref = SpectralTrackingDetector(detector_id="spectral_v1", version="1.0.0", fs=50.0, params={"window_sec": 4096.0 / 50.0})
+    writer = DatabaseWriter(repo=repo, batch_size=50, flush_interval_sec=0.1, chunk_seconds=10.0)
+    t0_ns = int(t0.timestamp() * 1_000_000_000)
+
+    for seq, idx in enumerate(range(0, len(data), 500)):
+        slice_arr = data[idx : idx + 500]
+        frame = Frame(
+            structure_id="kw51",
+            sensor_ids=channels,
+            t0=t0_ns + int((idx / 50.0) * 1_000_000_000),
+            fs=50.0,
+            samples=slice_arr,
+            seq=seq,
+            source_id="ci_h5",
+        )
+        writer.enqueue_frame(frame, recording_id=rk)
+        det_ref.update(frame.samples)
+
+    writer.flush_partial_chunks("kw51")
+    await writer.flush_once()
+
+    integrity_res = await verify_raw_chunk_checksums(session_maker=test_session_maker, sample_limit=50, structure_id="kw51")
+    assert integrity_res["status"] == "OK"
+    assert integrity_res["corrupted_count"] == 0
+    assert integrity_res["sampled_chunks"] >= 8
+
+    # Exercise runtime reads using non-superuser shm_app role (Stage 8 Q5 security_barrier / tenant checks)
+    from app.db.session import get_app_session_maker
+    app_sm = get_app_session_maker(test_async_db_url)
+    read_repo = ReadRepository(session_maker=app_sm)
+    raw_read = await read_repo.get_raw_chunks(
+        "kw51",
+        t0 - datetime.timedelta(seconds=1),
+        t0 + datetime.timedelta(minutes=3),
+        decimate=1,
+        org_id="default_org",
+    )
+    read_samples = np.concatenate([np.array(c["samples"], dtype=np.float32) for c in raw_read["chunks"]], axis=0)
+    assert read_samples.shape == data.shape
+    np.testing.assert_allclose(read_samples, data, rtol=1e-6, atol=1e-6)
+
+    replay_src = DatabaseReplaySource(
+        structure_id="kw51",
+        t_from=t0 - datetime.timedelta(seconds=1),
+        t_to=t0 + datetime.timedelta(minutes=3),
+        speed=0.0,
+        session_maker=app_sm,
+        org_id="default_org",
+    )
+    det_replay = SpectralTrackingDetector(detector_id="spectral_v1", version="1.0.0", fs=50.0, params={"window_sec": 4096.0 / 50.0})
+    replayed_samples = 0
+    out_ref = det_ref.update(np.zeros((0, len(channels)), dtype=np.float32))
+    out_replay = None
+    async for item in replay_src.stream():
+        if isinstance(item, Frame):
+            replayed_samples += item.n_samples
+            out_replay = det_replay.update(item.samples)
+
+    assert replayed_samples == len(data)
     if det_ref.last_modal_frequencies is not None and det_replay.last_modal_frequencies is not None:
         np.testing.assert_allclose(det_ref.last_modal_frequencies, det_replay.last_modal_frequencies, rtol=1e-5)
     if out_ref is not None and out_replay is not None:
@@ -288,9 +374,11 @@ async def test_j9_retention_drops_raw_keeps_events_and_aggregates(test_session_m
 
 
 def test_section_g_read_api_endpoints(clean_test_db):
-    """Section G: Verify all 8 historical Read API endpoints return valid 200 JSON."""
+    """Section G: Verify all 8 historical Read API endpoints return valid 200 JSON (authenticated post-Stage 8)."""
     from app.main import app
+    from tests.conftest import login_suite_admin_sync
     with TestClient(app) as client:
+        login_suite_admin_sync(client)
         for ep in [
             "/api/v1/structures/kw51/frequencies",
             "/api/v1/structures/kw51/residuals",

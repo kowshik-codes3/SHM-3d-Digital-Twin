@@ -1,0 +1,38 @@
+name: Manual Large-Dataset Verification (KW51 / Z24 Real Data)
+
+on:
+  workflow_dispatch:
+    inputs:
+      marker:
+        description: "Pytest marker expression for large KW51/Z24 data tests"
+        required: true
+        default: "real_data"
+
+permissions:
+  contents: read
+
+jobs:
+  real-data-tests:
+    name: Real KW51/Z24 Archive Tests (Manual / Self-Hosted)
+    runs-on: self-hosted
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Run real_data marked tests against local KW51/Z24 datasets
+        run: |
+          mkdir -p results
+          python -m pytest backend/tests \
+            -m "${{ github.event.inputs.marker }}" \
+            -v -rs \
+            --junitxml=results/ci_realdata_junit.xml
+
+      - name: Publish real-data run summary
+        if: always()
+        run: |
+          python scripts/ci_test_summary.py results/ci_realdata_junit.xml "Manual Large-Dataset Suite (${{ github.event.inputs.marker }})"

@@ -1,6 +1,6 @@
 # StructureIQ — Multi-Structure SHM Digital Twin Platform
 
-[![CI Pipeline](https://github.com/owner/structureiq/actions/workflows/ci.yml/badge.svg)](https://github.com/owner/structureiq/actions/workflows/ci.yml)
+[![CI Pipeline](https://github.com/kowshik-codes3/SHM-3d-Digital-Twin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kowshik-codes3/SHM-3d-Digital-Twin/actions/workflows/ci.yml)
 [![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115.6-009688.svg)](https://fastapi.tiangolo.com/)
 [![React 19](https://img.shields.io/badge/React-19.2.8-61DAFB.svg)](https://react.dev/)
@@ -118,28 +118,34 @@ python scripts/run_e2e.py
 ## 📁 Repository Structure
 
 ```
-├── .github/workflows/     # CI Pipeline (Pytest, Benchmark, E2E, Frontend build)
+├── .github/workflows/     # SHA-pinned CI (PyTest + Coverage, Timing, Alembic up/down/up, Frontend, Security, Failure Notify)
 ├── backend/
 │   ├── app/
 │   │   ├── core/          # Config, registry, connection manager, DSP filters
-│   │   ├── db/            # SQLite schema, alert repository
-│   │   ├── ingestion/     # Adapters (Simulator, HTTP, MQTT, Kafka, Replay)
-│   │   ├── ml/            # LSTM Autoencoder, calibrator, anomaly engine
-│   │   ├── simulation/    # Physics modal harmonic signal generator
-│   │   └── main.py        # FastAPI app, endpoints, WebSocket router
-│   ├── tests/             # Automated test suites (Phases 1 - 5)
-│   └── requirements.txt   # Pinned Python package dependencies
+│   │   ├── db/            # TimescaleDB 2.14.2 + RLS repositories & Alembic migrations
+│   │   ├── ingestion/     # Adapters (Simulator, HTTP, MQTT ACL, Kafka, Replay)
+│   │   ├── ml/            # LSTM Autoencoder, calibrator, spectral tracking engine
+│   │   ├── auth/          # Argon2id, JWT rotation, TOTP MFA, RBAC policy matrix
+│   │   ├── alerts/        # Outbox alert lifecycle, dedup, storm control & channels
+│   │   └── main.py        # FastAPI app, endpoints, WebSocket ticket router
+│   ├── tests/             # Automated test suites + small committed CI fixtures
+│   └── requirements.txt   # Exact-pinned Python dependencies
 ├── frontend/
 │   └── shm-dashboard/     # React 19 + Vite + React Three Fiber + Tailwind v4
 │       ├── src/
-│       │   ├── components/# 3D Canvas, FleetGrid, AlertsInbox, Editors
+│       │   ├── components/# 3D Canvas, FleetGrid, AlertsInbox, Security IAM Console
 │       │   ├── hooks/     # WebSocket telemetry stream hook
 │       │   └── config.js  # Centralized environment connection config
 │       └── package.json   # Frontend npm package dependencies & scripts
-├── docs/                  # Architecture, KW51 dataset, and API documentation
-├── scripts/               # Start scripts, benchmark runner, and E2E test runner
-├── data/                  # SQLite database and real KW51 bridge dataset
-├── artifacts/             # Scalers, neural weights, and threshold JSONs
+├── docs/                  # Architecture, AUTH_POLICY, AUTHZ_MATRIX, SECURITY, ALERT_POLICY
+├── scripts/               # Start scripts, CI DB/security helpers, evaluation runners
+├── data/                  # Local KW51/Z24 archives (untracked; tested via manual workflow)
+├── artifacts/             # Local full model bundles (untracked)
 ├── .env.example           # Environment template
 └── README.md
 ```
+
+### Continuous Integration & Failure Notifications
+- **Automated triggers (`push` & `pull_request` on `main`)**: Runs Backend Tests (TimescaleDB 2.14.2 with `shm_admin`/`shm_app` RLS roles, Mailpit, Mosquitto ACL), Timing-Sensitive Crash/Sweeper Tests, Alembic `upgrade -> downgrade -> upgrade`, Frontend `oxlint` + `vite build`, and Security Scans (`secrets`, `bandit`, `pip-audit`).
+- **Large Dataset Suite (`workflow_dispatch`)**: Real KW51/Z24 archive tests (`-m real_data`) are run locally or via `Manual Large-Dataset Verification` on a self-hosted runner with datasets attached.
+- **Failure Alerts**: GitHub Actions sends native workflow failure emails to the pushing maintainer (`kowshik-codes3`), and `notify-on-failure` opens an assigned `[ci-failure]` issue on `main` push failures.

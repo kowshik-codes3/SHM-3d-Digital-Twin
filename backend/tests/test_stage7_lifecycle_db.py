@@ -614,6 +614,8 @@ async def test_j11_j12_feedback_isolation_routing_and_source_mode(clean_stage7_d
             assert len(prod_jobs) == 0, f"source_mode={mode} leaked into production EMAIL channel!"
 
         # False alarm feedback leaves DetectorVersion untouched
+        from app.db.models import AuditLog
+
         dv = DetectorVersion(
             structure_id="live_s",
             detector_id="spectral_tracking",
@@ -621,10 +623,25 @@ async def test_j11_j12_feedback_isolation_routing_and_source_mode(clean_stage7_d
             artifact_path="artifacts/live_s/v1",
             params_hash="deadbeef",
             git_hash="0123456789abcdef0123456789abcdef01234567",
-            status="ACTIVE",
+            status="CANDIDATE",
             metrics_summary={"tau": 28.91},
         )
         session.add(dv)
+        session.add(
+            AuditLog(
+                org_id="default_org",
+                user_id="test_fixture",
+                action="MODEL_PROMOTION",
+                target_type="DETECTOR_VERSION",
+                target_id="spectral_tracking:v1",
+                details={"structure_id": "live_s", "detector_id": "spectral_tracking", "version": "v1"},
+                created_at=t0,
+            )
+        )
+        await session.flush()
+        await session.execute(
+            text("SELECT promote_detector_version_secure('default_org', 'live_s', 'spectral_tracking', 'v1', 'test_fixture', 'Stage 7 lifecycle test fixture')")
+        )
         crit_live = await svc.ingest_event(session, _make_event(structure_id="live_s", detector_state="CRITICAL", affected_items=["NodeX"], ts=t0))
         await svc.apply_user_transition(
             session,

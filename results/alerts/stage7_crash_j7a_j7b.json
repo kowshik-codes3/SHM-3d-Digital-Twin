@@ -9,13 +9,13 @@
     },
     "max_inflight_observed": 50,
     "lost": 0,
-    "total_smtp_deliveries": 276,
-    "duplicate_deliveries": 36,
-    "dup_rate": 0.15,
-    "delivery_id_headers_present": 276,
-    "possible_duplicate_marked_count": 36,
+    "total_smtp_deliveries": 246,
+    "duplicate_deliveries": 6,
+    "dup_rate": 0.025,
+    "delivery_id_headers_present": 246,
+    "possible_duplicate_marked_count": 6,
     "deliveries_per_job_distribution": {
-      "7": 6,
+      "2": 6,
       "1": 234
     }
   },
@@ -24,10 +24,10 @@
     "events_injected": 25,
     "recovered": 25,
     "idempotent_rerun": 0,
-    "delay_min_sec": 0.338,
-    "delay_p50_sec": 0.972,
-    "delay_mean_sec": 0.978,
-    "delay_p95_sec": 1.568,
-    "delay_max_sec": 1.692
+    "delay_min_sec": 0.468,
+    "delay_p50_sec": 1.11,
+    "delay_mean_sec": 1.118,
+    "delay_p95_sec": 1.737,
+    "delay_max_sec": 1.768
   }
 }

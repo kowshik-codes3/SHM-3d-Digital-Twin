@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { API_BASE_URL } from '../config';
+import { apiFetch, canUser } from '../api/client';
 
 const FALSE_ALARM_REASONS = [
   'TRAIN_PASSAGE',
@@ -33,7 +33,7 @@ export default function AlertDetailModal({
     if (!alert?.id) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/alerts/${alert.id}`);
+      const res = await apiFetch(`/api/v1/alerts/${alert.id}`);
       if (res.ok) {
         const data = await res.json();
         setDetail(data);
@@ -73,7 +73,7 @@ export default function AlertDetailModal({
   const postAction = async (endpoint, body) => {
     setActionMsg(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/alerts/${data.id}/${endpoint}`, {
+      const res = await apiFetch(`/api/v1/alerts/${data.id}/${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

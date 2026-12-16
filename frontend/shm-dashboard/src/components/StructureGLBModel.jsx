@@ -10,9 +10,10 @@
  * - Computes structure bounding box and scales sensor sphere markers proportionally
  */
 
-import React, { useMemo, useEffect, useRef } from 'react';
-import { useGLTF } from '@react-three/drei';
+import React, { useMemo, useEffect, useState, useRef } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { apiFetch } from '../api/client';
 
 const STATUS_COLORS = {
   NORMAL:   { color: '#475569', emissive: '#000000', emissiveIntensity: 0 },
@@ -31,9 +32,46 @@ export default function StructureGLBModel({
   onBoundsComputed,    // (bounds: { min, max, dimensions, radius }) => void
   highlightMeshName,
 }) {
-  const { scene } = useGLTF(modelUrl);
-  const clonedScene = useMemo(() => scene.clone(true), [scene]);
+  const [scene, setScene] = useState(null);
   const meshMapRef = useRef(new Map());
+
+  // Fetch GLB with HttpOnly cookies + auto-refresh via apiFetch, then parse with GLTFLoader
+  useEffect(() => {
+    let cancelled = false;
+    setScene(null);
+    if (!modelUrl) return undefined;
+
+    (async () => {
+      try {
+        const res = await apiFetch(modelUrl);
+        if (!res.ok) {
+          console.warn(`GLB model fetch returned ${res.status} for ${modelUrl}`);
+          return;
+        }
+        const buf = await res.arrayBuffer();
+        if (cancelled) return;
+        const loader = new GLTFLoader();
+        loader.parse(
+          buf,
+          '',
+          (gltf) => {
+            if (!cancelled && gltf?.scene) {
+              setScene(gltf.scene);
+            }
+          },
+          (err) => console.warn('GLB parse failed:', err)
+        );
+      } catch (err) {
+        if (!cancelled) console.warn('GLB fetch error:', err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [modelUrl]);
+
+  const clonedScene = useMemo(() => (scene ? scene.clone(true) : null), [scene]);
 
   // Compute scene bounding box once
   useEffect(() => {
@@ -149,6 +187,8 @@ export default function StructureGLBModel({
     const meshName = e.object?.name || 'Unnamed_Part';
     onSurfaceClick(clickedPoint, meshName);
   };
+
+  if (!clonedScene) return null;
 
   return (
     <primitive

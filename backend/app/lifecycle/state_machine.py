@@ -41,6 +41,7 @@ class StructureLifecycleState(str, Enum):
     RECALIBRATING = "RECALIBRATING"
     PAUSED = "PAUSED"
     RETIRED = "RETIRED"
+    NO_VALID_CALIBRATION = "NO_VALID_CALIBRATION"
 
 
 class IllegalStateTransitionError(ValueError):
@@ -63,38 +64,53 @@ VALID_TRANSITIONS: Dict[StructureLifecycleState, Set[StructureLifecycleState]] =
     StructureLifecycleState.LEARNING: {
         StructureLifecycleState.READY_TO_CALIBRATE,
         StructureLifecycleState.LEARNING_STALLED,
+        StructureLifecycleState.NO_VALID_CALIBRATION,
         StructureLifecycleState.RETIRED,
     },
     StructureLifecycleState.LEARNING_STALLED: {
         StructureLifecycleState.LEARNING,
+        StructureLifecycleState.NO_VALID_CALIBRATION,
         StructureLifecycleState.RETIRED,
     },
     StructureLifecycleState.READY_TO_CALIBRATE: {
         StructureLifecycleState.CALIBRATING,
         StructureLifecycleState.LEARNING,
+        StructureLifecycleState.NO_VALID_CALIBRATION,
         StructureLifecycleState.RETIRED,
     },
     StructureLifecycleState.CALIBRATING: {
         StructureLifecycleState.REVIEW,
         StructureLifecycleState.LEARNING,
         StructureLifecycleState.READY_TO_CALIBRATE,
+        StructureLifecycleState.NO_VALID_CALIBRATION,
     },
     StructureLifecycleState.REVIEW: {
         StructureLifecycleState.LIVE,
         StructureLifecycleState.LEARNING,
         StructureLifecycleState.CALIBRATING,
+        StructureLifecycleState.NO_VALID_CALIBRATION,
     },
     StructureLifecycleState.LIVE: {
         StructureLifecycleState.RECALIBRATING,
         StructureLifecycleState.PAUSED,
+        StructureLifecycleState.NO_VALID_CALIBRATION,
         StructureLifecycleState.RETIRED,
     },
     StructureLifecycleState.RECALIBRATING: {
         StructureLifecycleState.REVIEW,
         StructureLifecycleState.LIVE,
+        StructureLifecycleState.NO_VALID_CALIBRATION,
     },
     StructureLifecycleState.PAUSED: {
         StructureLifecycleState.LIVE,
+        StructureLifecycleState.NO_VALID_CALIBRATION,
+        StructureLifecycleState.RETIRED,
+    },
+    StructureLifecycleState.NO_VALID_CALIBRATION: {
+        StructureLifecycleState.LEARNING,
+        StructureLifecycleState.READY_TO_CALIBRATE,
+        StructureLifecycleState.CALIBRATING,
+        StructureLifecycleState.RECALIBRATING,
         StructureLifecycleState.RETIRED,
     },
     StructureLifecycleState.RETIRED: set(),  # Terminal state
@@ -157,6 +173,9 @@ def compute_payload_status(
     if state_val in (StructureLifecycleState.LIVE.value, StructureLifecycleState.RECALIBRATING.value):
         return combined_detector_state
 
+    if state_val == StructureLifecycleState.NO_VALID_CALIBRATION.value:
+        return "LOW_CONFIDENCE"
+
     return state_val
 
 
@@ -167,6 +186,7 @@ async def transition_structure_lifecycle(
     user_id: str,
     reason: str,
     metadata: Optional[Dict[str, Any]] = None,
+    auth_origin: str = "authenticated",
 ) -> StructureLifecycleState:
     """Safely transition a structure's lifecycle state with transactional audit logging.
     
@@ -216,6 +236,7 @@ async def transition_structure_lifecycle(
         action="LIFECYCLE_TRANSITION",
         target_type="STRUCTURE",
         target_id=structure_id,
+        auth_origin=auth_origin,
         details={
             "from_state": current_state_enum.value,
             "to_state": target_state_enum.value,

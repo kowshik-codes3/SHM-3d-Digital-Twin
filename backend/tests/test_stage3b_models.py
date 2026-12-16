@@ -229,6 +229,7 @@ def test_ifc_converter_execution(tmp_path: Path):
     assert res.duration_seconds < 10.0
 
 
+@pytest.mark.external_cad
 def test_step_converter_execution(tmp_path: Path):
     step_path = Path("backend/tests/fixtures/sample_box.step")
     if not step_path.is_file():
@@ -247,6 +248,7 @@ def test_step_converter_execution(tmp_path: Path):
     assert out_glb.stat().st_size > 0
 
 
+@pytest.mark.external_cad
 def test_blender_converter_execution(tmp_path: Path):
     obj_path = Path("backend/tests/fixtures/test_beam.obj")
     if not obj_path.is_file():
@@ -309,7 +311,9 @@ def test_model_job_manager_lifecycle(tmp_path: Path):
 # ── 6. FastAPI Endpoints ──────────────────────────────────────────────────────
 
 def test_api_structure_model_routes():
+    from tests.conftest import login_suite_admin_sync
     with TestClient(app) as client:
+        login_suite_admin_sync(client)
         # 1. GET procedural model for kw51
         res = client.get("/api/v1/structures/kw51/model")
         assert res.status_code == 200
