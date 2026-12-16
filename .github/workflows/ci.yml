@@ -159,9 +159,13 @@ jobs:
         env:
           CI_REPORT_MARKERS: "real_data,timing_sensitive"
         run: |
-          python scripts/ci_test_summary.py results/ci_backend_junit.xml \
-            "Backend PyTest + Branch Coverage" \
-            "timing_sensitive tests run in dedicated timing-sensitive-tests job; real_data KW51/Z24 archive tests run locally or via manual-real-data workflow."
+          if [ -f results/ci_backend_junit.xml ]; then
+            python scripts/ci_test_summary.py results/ci_backend_junit.xml \
+              "Backend PyTest + Branch Coverage" \
+              "timing_sensitive tests run in dedicated timing-sensitive-tests job; real_data KW51/Z24 archive tests run locally or via manual-real-data workflow."
+          else
+            echo "JUnit XML not generated because an earlier step failed." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Stop Mosquitto CI container
         if: always()

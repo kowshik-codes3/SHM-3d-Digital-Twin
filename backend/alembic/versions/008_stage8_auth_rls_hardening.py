@@ -7,6 +7,7 @@ Create Date: 2026-12-15
 
 from __future__ import annotations
 
+import os
 from typing import Sequence, Union
 
 from alembic import op
@@ -68,15 +69,16 @@ TIMESCALE_CAGGS: tuple[str, ...] = (
 
 
 def upgrade() -> None:
-    # 1. Create non-superuser runtime role shm_app (NOBYPASSRLS) idempotently
+    # 1. Create non-superuser runtime role shm_app (NOBYPASSRLS) idempotently without clobbering existing CI/prod password
+    app_pwd = os.environ.get("DATABASE_APP_PASSWORD", "shm_app_pass").replace("'", "''")
     op.execute(
-        """
+        f"""
         DO $$
         BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'shm_app') THEN
-                CREATE ROLE shm_app LOGIN PASSWORD 'shm_app_pass' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+                CREATE ROLE shm_app LOGIN PASSWORD '{app_pwd}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
             ELSE
-                ALTER ROLE shm_app WITH LOGIN PASSWORD 'shm_app_pass' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+                ALTER ROLE shm_app WITH LOGIN PASSWORD '{app_pwd}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
             END IF;
         END $$;
         """
