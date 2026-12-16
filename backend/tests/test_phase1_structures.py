@@ -27,9 +27,9 @@ def test_structure_config_properties():
 
 
 def test_artifact_manager_resolution(tmp_path):
-    """Verify ArtifactManager migrates legacy artifacts and populates metadata.json."""
-    am = ArtifactManager()
-    bundle = am.load_artifacts("bridge_demo_01", version="v1")
+    """Verify ArtifactManager migrates/synthesizes default artifacts and populates metadata.json."""
+    am = ArtifactManager(base_artifacts_dir=tmp_path)
+    bundle = am.load_artifacts("bridge_demo_01", version="v1", config=DEFAULT_BRIDGE_CONFIG)
     assert bundle.structure_id == "bridge_demo_01"
     assert bundle.version == "v1"
     assert bundle.model is not None

@@ -366,7 +366,8 @@ def test_secrets_multifernet_rotation_and_config_fail_loudly(monkeypatch):
     assert "hooks.slack.com" not in scrubbed and "tok_abc123" not in scrubbed
 
     # Production requires PUBLIC_BASE_URL
-    prod_bad = AppSettings(ENVIRONMENT="production", PUBLIC_BASE_URL="")
+    monkeypatch.delenv("PUBLIC_BASE_URL", raising=False)
+    prod_bad = AppSettings(_env_file=None, ENVIRONMENT="production", PUBLIC_BASE_URL="")
     with pytest.raises(RuntimeError, match="PUBLIC_BASE_URL is required"):
         prod_bad.get_public_base_url()
     prod_ok = AppSettings(ENVIRONMENT="production", PUBLIC_BASE_URL="https://twin.example.org/")

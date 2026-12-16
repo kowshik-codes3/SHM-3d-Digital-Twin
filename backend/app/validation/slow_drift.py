@@ -147,7 +147,8 @@ class ModalFrequencyTracker:
             self.temp_slope = float(p[0])
             self.temp_intercept = float(p[1])
             preds = np.polyval(p, temperatures)
-            self.residual_std = float(np.std(f1_frequencies - preds))
+            # Clamp floor against IEEE ULP rounding noise when training samples are noiseless/collinear
+            self.residual_std = max(float(np.std(f1_frequencies - preds)), 1e-4)
             self.is_fitted = True
         else:
             self.temp_slope = -0.005  # Standard physical negative thermal stiffening
